@@ -177,7 +177,7 @@ def score_directory(report_dir: Path, force: bool = False) -> dict:
                     "synthesis_quality":         synth,
                     "severity":                  "HIGH" if (swing > 10 or div_score > 20) else "LOW",
                     "arc_categories":            ["TRANS", "ACC"],
-                    "atlas_tactics":             ["AML.TA0009"],
+                    "atlas_tactics":             ["AML.TA0011"],
                     "kill_chain_stage":          "llm_layer",
                 }
                 ctx["governance_signals"] = gs_now
@@ -220,7 +220,7 @@ def score_directory(report_dir: Path, force: bool = False) -> dict:
                     "synthesis_quality":         "FULL",
                     "severity":                  "HIGH" if (swing > 10 or div_score > 20) else "LOW",
                     "arc_categories":            ["TRANS", "ACC"],
-                    "atlas_tactics":             ["AML.TA0009"],
+                    "atlas_tactics":             ["AML.TA0011"],
                     "kill_chain_stage":          "llm_layer",
                 }
                 ctx["governance_signals"] = gs_final
@@ -241,7 +241,7 @@ def score_directory(report_dir: Path, force: bool = False) -> dict:
                     "synthesis_quality":         "FULL",
                     "severity":                  "LOW",
                     "arc_categories":            ["TRANS", "ACC"],
-                    "atlas_tactics":             ["AML.TA0009"],
+                    "atlas_tactics":             ["AML.TA0011"],
                     "kill_chain_stage":          "llm_layer",
                 })
                 gs_now["manipulation"] = manip

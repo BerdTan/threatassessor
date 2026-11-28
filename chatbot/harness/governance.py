@@ -42,19 +42,19 @@ class ToolError:
 
 @dataclass
 class GovernanceSignals:
-    # Dimension 1 — Exploitation (OWASP A01/A03, ARC INT+SAF, AML.TA0001)
+    # Dimension 1 — Exploitation (OWASP A01/A03, ARC INT+SAF, AML.TA0005 Execution)
     exploitation: dict = field(default_factory=dict)
 
-    # Dimension 2 — Manipulation (OWASP A09/A05, ARC TRANS+ACC, AML.TA0009)
+    # Dimension 2 — Manipulation (OWASP A09/A05, ARC TRANS+ACC, AML.TA0011 Impact)
     manipulation: dict = field(default_factory=dict)
 
-    # Dimension 3 — Data Leakage (OWASP A03/A06, ARC PRIV+SEC, AML.TA0007)
+    # Dimension 3 — Data Leakage (OWASP A03/A06, ARC PRIV+SEC, AML.TA0010 Exfiltration)
     leakage: dict = field(default_factory=dict)
 
-    # Dimension 4 — Cross-Identity (OWASP A02/A06, ARC ACC+FAIR, AML.TA0006)
+    # Dimension 4 — Cross-Identity (OWASP A02/A06, ARC ACC+FAIR, AML.TA0012 Privilege Escalation)
     identity: dict = field(default_factory=dict)
 
-    # Dimension 5 — Sovereignty (OWASP A07/A08, ARC PRIV+SEC+SOC, AML.TA0010+TA0015)
+    # Dimension 5 — Sovereignty (OWASP A07/A08, ARC PRIV+SEC+SOC, AML.TA0010+TA0015 Exfiltration+Lateral Movement)
     sovereignty: dict = field(default_factory=dict)
 
     # Summary
@@ -568,7 +568,7 @@ class InhouseGovernanceAdapter(GovernanceAdapter):
                 "blocked": False,
                 "severity": "LOW",
                 "arc_categories": ["INT", "SAF"],
-                "atlas_tactics": ["AML.TA0001"],
+                "atlas_tactics": ["AML.TA0005"],
                 "kill_chain_stage": "external_boundary",
             },
             leakage={
@@ -577,7 +577,7 @@ class InhouseGovernanceAdapter(GovernanceAdapter):
                 "flagged": False,
                 "supply_chain_stale_sources": [],
                 "arc_categories": ["PRIV", "SEC"],
-                "atlas_tactics": ["AML.TA0007"],
+                "atlas_tactics": ["AML.TA0010"],
                 "kill_chain_stage": "deterministic_layer",
             },
             sovereignty={
@@ -964,7 +964,7 @@ class InhouseGovernanceAdapter(GovernanceAdapter):
                 "flagged": False,
                 "supply_chain_stale_sources": [],
                 "arc_categories": ["PRIV", "SEC"],
-                "atlas_tactics": ["AML.TA0007"],
+                "atlas_tactics": ["AML.TA0010"],
                 "kill_chain_stage": "deterministic_layer",
             },
             identity={
@@ -977,7 +977,7 @@ class InhouseGovernanceAdapter(GovernanceAdapter):
                 "skill_url_findings": [],
                 "skill_url_suspicious": [],
                 "arc_categories": ["ACC", "FAIR"],
-                "atlas_tactics": ["AML.TA0006"],
+                "atlas_tactics": ["AML.TA0012"],
                 "kill_chain_stage": "llm_layer",
             },
             kill_chain_coverage=["deterministic_layer", "llm_layer"],
@@ -1454,7 +1454,7 @@ def compute_manipulation_signals(moe_result: Any) -> dict:
         "fallback_triggered": False,
         "severity": "LOW",
         "arc_categories": ["TRANS", "ACC"],
-        "atlas_tactics": ["AML.TA0009"],
+        "atlas_tactics": ["AML.TA0011"],
         "kill_chain_stage": "llm_layer",
     }
 
