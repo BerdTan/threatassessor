@@ -6,7 +6,6 @@ The single source for "what is next". `/recall` reads this file. Finished items 
 Status: `todo`, `doing`. Order within a section is build order. Rules: audit against `docs/PRINCIPLES.md` before any item; prepend a DECISIONS entry for real choices; delete the line when done.
 
 ## Now: publish P44
-- [P44] doing | P44 is published (Part 44). Left: add the LinkedIn first-comment link; you delete Langfuse sessions sess-gate-check / sess-route-check / sess-after-fix (I do not) | docs/blog/drafts/draft_2026-11-21.md | needs: — | adr: 264
 
 ## Next build: ManagedAgentHarness (gates AgentBench and flywheel)
 First check whether managed-agent model-calling paths are spend-gated; apply Entry 226 constraints (bounded context, knowledge at rest) before the interface is set.
