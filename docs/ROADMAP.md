@@ -5,8 +5,6 @@ The single source for "what is next". `/recall` reads this file. Finished items 
 **Line format:** `- [ID] status | label | file hint | needs: ID,ID | adr: N,N`
 Status: `todo`, `doing`. Order within a section is build order. Rules: audit against `docs/PRINCIPLES.md` before any item; prepend a DECISIONS entry for real choices; delete the line when done.
 
-## Now: publish P44
-
 ## Next build: ManagedAgentHarness (gates AgentBench and flywheel)
 First check whether managed-agent model-calling paths are spend-gated; apply Entry 226 constraints (bounded context, knowledge at rest) before the interface is set.
 - [H9] todo | AgentPrepStage: policy load + credential provisioning (confirm_isolation wired) | chatbot/agents/managed/harness.py | needs: — | adr: 221,226
