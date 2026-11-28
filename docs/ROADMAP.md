@@ -33,7 +33,7 @@ First check whether managed-agent model-calling paths are spend-gated; apply Ent
 
 ## TA-firewall and verifier hardening
 - [FW-H] todo | TA-firewall hardening: steer-vs-block experiment, per-caller keys, run events for boxing/taco/perspective, verify_api_key on /analyze/artifact, MCP/CLI entry points, full_moe weight decision, new DETECT rules, TMeval Phase 3 throttle/replay cases | chatbot/harness/spend_gate.py + policies/soc_detection_rules.yaml | needs: H13 | adr: 264
-- [TP-1] todo | TAprover remaining: cvss_validity, control_existence, exporter M-IDs | .claude/skills/taprover/ | needs: — | adr: 249,262,263
+- [TP-1] todo | TA-posture audit, remaining rows (markdown render fixed, Entry 274): T1.001/T1.002 input path, T2.001/T2.002 brain ingest, T3.002 MCP tools, T5.001 prompt disclosure, T9.001 skills/critic tampering; record each as covered / gap / not applicable with evidence | docs/DECISIONS.md | needs: —
 
 ## Backlog (not priority)
 - [V-1] todo | Verifier source-existence check: a claim's cited Entry / commit / test / file must exist (enforcement side of PRINCIPLES #10) | scripts/validation/ + taprover | needs: TP-1

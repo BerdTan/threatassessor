@@ -112,7 +112,7 @@ class StreamingRenderer {
 
             await new Promise(resolve => setTimeout(resolve, 100));
 
-            const html = marked.parse(markdown);
+            const html = window.safeMarkdown(markdown);
             this.container.innerHTML = html;
 
             const loader = document.getElementById('streaming-loader');

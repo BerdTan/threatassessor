@@ -25,7 +25,7 @@ class ArtifactViewer {
 
         // Option 1: Render as HTML
         if (window.marked) {
-            this.container.innerHTML = marked.parse(content);
+            this.container.innerHTML = window.safeMarkdown(content);
         } else {
             // Option 2: Show raw with syntax highlighting
             this.container.innerHTML = `<pre><code class="language-markdown">${this.escapeHtml(content)}</code></pre>`;

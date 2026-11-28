@@ -7499,7 +7499,7 @@ class Dashboard {
                 `;
             } else {
                 const text = await response.text();
-                const rendered = window.marked ? marked.parse(text) : `<pre style="white-space: pre-wrap;">${this.escapeHtml(text)}</pre>`;
+                const rendered = window.marked ? window.safeMarkdown(text) : `<pre style="white-space: pre-wrap;">${this.escapeHtml(text)}</pre>`;
                 htmlContent = `<div class="markdown-content" style="line-height: 1.7; color: var(--text-color);">${rendered}</div>`;
             }
 

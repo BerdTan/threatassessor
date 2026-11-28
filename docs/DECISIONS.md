@@ -4,7 +4,15 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
-### Entry 273 — TW-6: DETECT-INJ-013 untrusted_content_to_retrieval_store (closes IoPC T2.001); fixtures first
+### Entry 274 — TP-1: dashboard rendered report markdown as unsanitised HTML (IoPC T5.003 against TA itself) (2026-11-28)
+
+**Found:** `marked.parse()` output went straight into `innerHTML` in `streaming-renderer.js`, `artifact-viewer.js` and `dashboard.js` (marked 9.1.6 passes raw HTML through). A node label from a .mmd reaches the report markdown verbatim (`report/injection_block/*.md` holds `<script>alert('xss')</script>`). Same class DETECT-INJ-012 flags in other people's architectures.
+**Verified:** with the real marked 9.1.6, `<img src=x onerror=alert(1)>` came out as a live tag before the fix. Not exercised in a browser; the claim is about the emitted HTML.
+**Fix:** `chatbot/api/static/js/safe-markdown.js` (`safeMarkdown`): raw HTML is escaped; links/images keep only http(s), mailto, relative and `#` targets. The three call sites use it. Test: `node tests/js/safe_markdown.test.js <marked@9.1.6 marked.min.js>` (5 hostile inputs + a benign render); not in pytest because marked is loaded from a CDN, not vendored.
+**Limits:** markdown only. Other `innerHTML` uses interpolate `_esc`/`_escHtml` values, sampled not exhaustively; some `${e.message}` error toasts are unescaped (low risk, not fixed). No CSP header checked.
+**Alternatives rejected:** DOMPurify (extra CDN dependency for a narrow need).
+
+## Entry 273 — TW-6: DETECT-INJ-013 untrusted_content_to_retrieval_store (closes IoPC T2.001); fixtures first
 
 **Date:** 2026-11-28
 **Status:** Built. Rule, governance signal, simulator scenario, 7 tests, crosswalk row, counts 72 to 73 rules and 66 to 67 scenarios.
