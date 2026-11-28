@@ -14,6 +14,8 @@ Read this file at the start of every session. After any significant decision abo
   - Weak: `prompt_filtering`→GA-16 (GA-16 is web content only; GA-19 mentions malicious input manipulating behaviour and fits better, so GA-19 first); `input_validation`→GA-16 (same); `content_moderation`→GA-20 (quality, not safety; drop); `human_in_loop`/`human_oversight`→GA-23 (pre-deployment approval, not runtime oversight; drop or keep as secondary).
   - Poor: `pii_detection`, `differential_privacy`, `data_minimization`→GA-9 (GA-9 is data classification for *external AI APIs*). DP-1 beside it is data residency, also a poor fit (pre-existing). Candidates: DP-7 (data loss prevention) for `pii_detection`; no good SSP control found for the other two.
 
+**Applied 2026-11-28 (user: do not force SSP to fit; it is not the only standard).** Removed the weak secondaries: GA-16 from `input_validation`; GA-23 from `human_in_loop`/`human_oversight`; GA-20 from `content_moderation`; GA-9 from `pii_detection`, `differential_privacy`, `data_minimization`. `prompt_filtering` is now AS-3 then GA-19. Left DP-1 as the generic fallback on those three; no better SSP control exists, and that is accepted rather than stretched.
+
 ### Entry 279 — Standing re-review for the IoPC crosswalk (2026-11-28)
 
 - **What:** `scripts/validation/check_crosswalk.py` now prints "Review due": the last check (`source.checked_at`) is older than `source.review_every_days` (30), and how many rows still have no human review (4 of 64 today). `--strict` exits 2 when stale, so a scheduled run can tell stale from broken. The date logic is `review_due(cw, today)`, tested with an injected clock.
