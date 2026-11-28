@@ -57,3 +57,18 @@ def sanitise_content(text: str, max_len: int = _CONTENT_MAX_DEFAULT) -> str:
         text = str(text)
     cleaned = _INJECTION_RE.sub('[FILTERED]', text)
     return cleaned[:max_len]
+
+
+def leaks_system_prompt(reply: str, system_prompt: str, window: int = 10) -> bool:
+    """True if `reply` repeats any run of `window` consecutive words from `system_prompt`.
+
+    Catches verbatim or near-verbatim disclosure (IoPC T5.001). Case and punctuation are
+    ignored. A paraphrase or a translation is not caught.
+    """
+    import re
+    norm = lambda t: re.sub(r"[^a-z0-9]+", " ", str(t).lower()).split()
+    sp, rp = norm(system_prompt), norm(reply)
+    if len(sp) < window or len(rp) < window:
+        return False
+    shingles = {" ".join(sp[i:i + window]) for i in range(len(sp) - window + 1)}
+    return any(" ".join(rp[i:i + window]) in shingles for i in range(len(rp) - window + 1))

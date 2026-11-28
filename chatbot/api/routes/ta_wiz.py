@@ -261,6 +261,9 @@ def _call_llm(question: str, context: str, history_text: str, model: Optional[st
         model=model,
         max_tokens=2000,
     )
+    from chatbot.modules.prompt_safety import leaks_system_prompt
+    if leaks_system_prompt(resp.content, _SYSTEM_PROMPT):
+        return ("I'm TA-Wiz — I can only help with the workspace threat data.", "guardrail")
     return resp.content, resp.model
 
 

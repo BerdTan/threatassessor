@@ -26,7 +26,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from chatbot.adapters.base import ArchitectureGraph
-from chatbot.adapters.crawler import CrawledArtifact, RepoCrawler, clone_repo
+from chatbot.adapters.crawler import CrawledArtifact, RepoCrawler, clone_repo, validate_git_url
 from chatbot.api.dependencies import verify_api_key, spend_gate
 from chatbot.harness.caller_context import build_caller_context
 from chatbot.api.job_store import Job, get_job_store
@@ -516,6 +516,10 @@ async def taclaw_run(body: TAClawRequest, request: Request):
     if body.target_type == "git_url":
         if not body.target.startswith(("https://", "git@", "http://")):
             raise HTTPException(status_code=400, detail="git_url must start with https://, http://, or git@")
+        try:
+            validate_git_url(body.target)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=f"git_url rejected: {exc}")
     else:
         root = Path(body.target)
         if not root.exists():

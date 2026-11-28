@@ -154,13 +154,60 @@ def _walk(root: Path) -> Iterator[Path]:
             yield entry
 
 
+def validate_git_url(git_url: str) -> str:
+    """Return git_url if it is safe to clone, else raise ValueError.
+
+    Allows https:// (and http://) URLs and git@host:path. Rejects option-like values
+    (leading '-'), whitespace/control characters, embedded credentials, other transports
+    (ext::, file://, ssh://), and hosts that resolve to loopback, private, link-local or
+    reserved addresses (SSRF, e.g. cloud metadata). A name that resolves differently
+    at clone time (DNS rebinding) is not covered.
+    """
+    import ipaddress
+    import re
+    import socket
+    from urllib.parse import urlparse
+
+    if not isinstance(git_url, str) or not git_url or git_url != git_url.strip():
+        raise ValueError("git url is empty or has surrounding whitespace")
+    if git_url.startswith("-") or re.search(r"[\s\x00-\x1f\x7f]", git_url):
+        raise ValueError("git url looks like an option or contains whitespace/control characters")
+    m = re.fullmatch(r"git@([A-Za-z0-9.-]+):([A-Za-z0-9._/~-]+)", git_url)
+    if m:
+        host = m.group(1)
+    else:
+        u = urlparse(git_url)
+        if u.scheme not in ("https", "http"):
+            raise ValueError(f"git url scheme not allowed: {u.scheme or '(none)'}")
+        if u.username or u.password or "@" in (u.netloc or ""):
+            raise ValueError("git url must not embed credentials")
+        host = u.hostname
+        if not host:
+            raise ValueError("git url has no host")
+    try:
+        infos = socket.getaddrinfo(host, None)
+    except socket.gaierror as exc:
+        raise ValueError(f"git host does not resolve: {host}") from exc
+    for info in infos:
+        ip = ipaddress.ip_address(info[4][0])
+        if not ip.is_global:
+            raise ValueError(f"git host resolves to a non-public address: {host}")
+    return git_url
+
+
 def clone_repo(git_url: str, target_dir: Path) -> Path:
     """Shallow-clone a git repo into target_dir. Raises RuntimeError on failure."""
     if not shutil.which("git"):
         raise RuntimeError("git not found on PATH — cannot clone remote repo")
+    try:
+        validate_git_url(git_url)
+    except ValueError as exc:
+        raise RuntimeError(f"git url rejected: {exc}") from exc
 
     result = subprocess.run(
-        ["git", "clone", "--depth=1", "--single-branch", git_url, str(target_dir)],
+        ["git", "-c", "protocol.allow=never", "-c", "protocol.https.allow=always",
+         "-c", "protocol.http.allow=always", "-c", "protocol.ssh.allow=always",
+         "clone", "--depth=1", "--single-branch", "--", git_url, str(target_dir)],
         capture_output=True,
         text=True,
         timeout=120,

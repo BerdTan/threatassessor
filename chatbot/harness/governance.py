@@ -536,6 +536,60 @@ _RE_EXTERNAL_URL = re.compile(
     re.IGNORECASE,
 )
 
+# Files whose tampering changes what the pipeline believes or says (IoPC T9.001).
+_INTEGRITY_WATCH_DIRS = (
+    "chatbot/modules/agents/critics",
+    "chatbot/modules/agents/orchestrators",
+)
+_INTEGRITY_WATCH_FILES = (
+    "chatbot/modules/agent_framework.py",
+    "chatbot/modules/llm_mitre_analyzer.py",
+    "chatbot/api/routes/ta_wiz.py",
+    "chatbot/agents/tmagent.py",
+    "policies/soc_detection_rules.yaml",
+    "policies/agent_governance.yaml",
+)
+
+
+def _git_integrity(paths, suffixes=None, run=None, root: Optional[Path] = None) -> Optional[dict]:
+    """Compare working-tree files under `paths` with the COMMITTED blobs (HEAD), not the index.
+
+    Returns {"modified": [...], "untracked": [...]} or None when git or HEAD is unavailable
+    (container deployments). Comparing with HEAD means `git add` does not hide an edit; an
+    attacker has to commit, which leaves history. Deleted files are reported as modified.
+    """
+    import subprocess
+    run = run or (lambda cmd: subprocess.run(cmd, capture_output=True, text=True, timeout=10, cwd=root))
+    base = Path(root) if root else Path(".")
+    try:
+        if not (base / ".git").exists():
+            return None
+        r = run(["git", "ls-tree", "-r", "HEAD", "--", *map(str, paths)])
+        if r.returncode != 0:
+            return None
+        modified = []
+        for line in r.stdout.splitlines():
+            meta, _, path = line.partition("\t")
+            parts = meta.split()
+            if len(parts) < 3 or parts[1] != "blob":
+                continue
+            if suffixes and not path.endswith(tuple(suffixes)):
+                continue
+            f = base / path
+            if not f.exists():
+                modified.append(path + " (deleted)")
+                continue
+            data = f.read_bytes()
+            if hashlib.sha1(f"blob {len(data)}\x00".encode() + data).hexdigest() != parts[2]:
+                modified.append(path)
+        u = run(["git", "ls-files", "--others", "--exclude-standard", "--", *map(str, paths)])
+        untracked = [x for x in u.stdout.splitlines()
+                     if x and (not suffixes or x.endswith(tuple(suffixes)))] if u.returncode == 0 else []
+        return {"modified": modified, "untracked": untracked}
+    except Exception as exc:  # pragma: no cover
+        logger.debug(f"git integrity check skipped: {exc}")
+        return None
+
 # AST08 — evasion attempt indicators: url-percent-encoded tokens + unicode
 # homoglyphs present BEFORE normalisation (post-normalisation they become
 # injection matches; pre-normalisation count is the evasion signal).
@@ -1254,39 +1308,14 @@ class InhouseGovernanceAdapter(GovernanceAdapter):
 
     def _check_module_integrity(self) -> List[str]:
         """
-        Compare critic module file hashes against git object hashes.
-        Falls back to empty list if .git is absent (container deployments).
+        Compare critic, orchestrator, prompt-bearing module and policy files with the
+        committed (HEAD) blobs, and flag planted untracked .py files in watched directories.
+        Falls back to an empty list if .git or HEAD is absent (container deployments).
         """
-        modified = []
-        try:
-            import subprocess
-            critic_dir = Path("chatbot/modules/agents/critics")
-            if not critic_dir.exists() or not Path(".git").exists():
-                return []
-            result = subprocess.run(
-                ["git", "ls-files", "-s", str(critic_dir)],
-                capture_output=True, text=True, timeout=5,
-            )
-            if result.returncode != 0:
-                return []
-            for line in result.stdout.strip().splitlines():
-                # format: <mode> <hash> <stage>\t<path>
-                parts = line.split()
-                if len(parts) < 4:
-                    continue
-                git_hash = parts[1]
-                file_path = parts[3]
-                p = Path(file_path)
-                if not p.exists():
-                    continue
-                content = p.read_bytes()
-                blob = f"blob {len(content)}\x00".encode() + content
-                disk_hash = hashlib.sha1(blob).hexdigest()
-                if disk_hash != git_hash:
-                    modified.append(file_path)
-        except Exception as exc:
-            logger.debug(f"Module integrity check skipped: {exc}")
-        return modified
+        res = _git_integrity(_INTEGRITY_WATCH_DIRS + _INTEGRITY_WATCH_FILES, suffixes=(".py", ".yaml"))
+        if res is None:
+            return []
+        return res["modified"] + [f"{p} (untracked)" for p in res["untracked"] if p.endswith(".py")]
 
     # Core pipeline skills whose modification should escalate to CRITICAL.
     _CORE_SKILLS = frozenset({
@@ -1350,34 +1379,21 @@ class InhouseGovernanceAdapter(GovernanceAdapter):
         modified: List[str] = []
         url_findings: List[dict] = []
         try:
-            import subprocess
             skills_dir = Path(".claude/skills")
             if not skills_dir.exists() or not Path(".git").exists():
                 return [], []
-            result = subprocess.run(
-                ["git", "ls-files", "-s", str(skills_dir)],
-                capture_output=True, text=True, timeout=5,
-            )
-            if result.returncode != 0:
+            res = _git_integrity([skills_dir])
+            if res is None:
                 return [], []
-            for line in result.stdout.strip().splitlines():
-                parts = line.split()
-                if len(parts) < 4:
-                    continue
-                git_hash = parts[1]
-                file_path = parts[3]
-                p = Path(file_path)
-                # Integrity check: SKILL.md, skill.md, and scripts/ Python/shell files
+            changed = set(res["modified"]) | set(res["untracked"])
+            for p in sorted(skills_dir.rglob("*")):
                 is_skill_doc = p.name in ("SKILL.md", "skill.md")
                 is_script = "scripts" in p.parts and p.suffix in (".py", ".sh")
-                if not (is_skill_doc or is_script):
+                if not (is_skill_doc or is_script) or not p.is_file():
                     continue
-                if not p.exists():
-                    continue
+                file_path = str(p)
                 content = p.read_bytes()
-                blob = f"blob {len(content)}\x00".encode() + content
-                disk_hash = hashlib.sha1(blob).hexdigest()
-                if disk_hash != git_hash:
+                if file_path in changed:
                     skill_name = p.parts[2] if len(p.parts) > 2 else p.name
                     prefix = "[CRITICAL] " if skill_name in self._CORE_SKILLS else ""
                     modified.append(f"{prefix}{file_path}")

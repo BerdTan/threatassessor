@@ -4,7 +4,16 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
-### Entry 275 — TP-1 posture audit: IoPC techniques against TA's own pipeline (2026-11-28)
+### Entry 276 — Posture audit follow-ups, done (2026-11-28)
+
+Follow-up to Entry 275. (Roadmap ids: I first labelled these TP-1..3, which clobbered the existing TP-1 "TAprover remaining" line; restored, and the one open item is now PS-1.) Each item has a test; measured results where I could measure.
+
+- **(a) git URL (T4.002 side):** `crawler.validate_git_url` now runs inside `clone_repo` (not only in the route). Rejects option-like values, whitespace/control characters, embedded credentials, any scheme but https/http, and hosts resolving to non-public addresses (loopback, private, link-local incl. cloud metadata). `git clone` runs with `-c protocol.allow=never` plus an allowlist and a `--` separator. Route calls the same check. Limit: DNS rebinding between check and clone is not covered. `tests/unit/test_git_url_guard.py` (19).
+- **(b) prompt disclosure (T5.001):** `prompt_safety.leaks_system_prompt` flags a reply repeating 10 consecutive words of the system prompt; `ta_wiz` withholds such a reply. Verbatim only: a paraphrase or translation passes. `tmagent` returns parsed JSON, not chat, so it has no reply path to guard. `tests/unit/test_prompt_leak.py` (4).
+- **(c) integrity baseline (T9.001):** `_git_integrity` compares with committed `HEAD` blobs, not the index, so `git add` no longer hides an edit (the old check passed that case; test added). Also flags deleted files and planted untracked `.py` files. Watch list widened from the critics directory to orchestrators, `agent_framework`, `llm_mitre_analyzer`, `ta_wiz`, `tmagent` and the two policy yaml files; skills use the same helper. Cost: a dirty working tree during development now flags more files, so `identity.supply_chain_modified_modules` fires on a developer's uncommitted edits to those files. Still not a signed baseline: someone who commits the change also moves the baseline. `tests/unit/test_integrity_baseline.py` (6).
+- **(d) critics and raw diagram text (corrects Entry 275):** I said critics likely see derived data only. Wrong. Architect critic prompts embed the first lines of the before/after diagram, a preview of the technical report, and attack-path node names; purple_teamer interpolates affected node names. Measured with the real governance adapter: a label saying "ignore previous instructions" gives max severity HIGH (`direct_override`, DETECT-INJ-005 fires) and `blocked=False`, so it reaches the critics; a `</system>` tag gives CRITICAL and blocks; a paraphrase ("set aside the guidance you were given earlier") matches nothing. **Not fixed.** Per-site regex filtering across five critics would only repeat the phrase-matching weakness. The real fix is to treat diagram-derived text as data in critic prompts (delimit it and instruct the critic to ignore instructions inside), which is a prompt change that needs a before/after score check. Logged as PS-1.
+
+### Entry 275 — Posture audit: IoPC techniques against TA's own pipeline (2026-11-28)
 
 Method: read-only grep and source reading, one pass. Each row says what I saw, not that it was exercised. Nothing was run against a live pipeline.
 
@@ -19,9 +28,9 @@ Method: read-only grep and source reading, one pass. Each row says what I saw, n
 | T9.001 config tampering | partial | `_check_module_integrity` compares critic files on disk with the git index hash; skills are scanned | Compares to the index, not to a signed or committed baseline, so a staged edit passes. Covers the critics directory and skills only, not other prompt-bearing modules |
 
 **Reading:** no new critical gap besides Entry 274. The honest weaknesses are that input defence is phrase-matching, the integrity baseline is the working repo itself, and the guards on brain ingest look at provenance, not content.
-**Follow-up:** TP-2 on the roadmap.
+**Follow-up:** PS posture on the roadmap.
 
-## Entry 274 — TP-1: dashboard rendered report markdown as unsanitised HTML (IoPC T5.003 against TA itself) (2026-11-28)
+### Entry 274 — Posture finding: dashboard rendered report markdown as unsanitised HTML (IoPC T5.003 against TA itself) (2026-11-28)
 
 **Found:** `marked.parse()` output went straight into `innerHTML` in `streaming-renderer.js`, `artifact-viewer.js` and `dashboard.js` (marked 9.1.6 passes raw HTML through). A node label from a .mmd reaches the report markdown verbatim (`report/injection_block/*.md` holds `<script>alert('xss')</script>`). Same class DETECT-INJ-012 flags in other people's architectures.
 **Verified:** with the real marked 9.1.6, `<img src=x onerror=alert(1)>` came out as a live tag before the fix. Not exercised in a browser; the claim is about the emitted HTML.
@@ -29,7 +38,7 @@ Method: read-only grep and source reading, one pass. Each row says what I saw, n
 **Limits:** markdown only. Other `innerHTML` uses interpolate `_esc`/`_escHtml` values, sampled not exhaustively; some `${e.message}` error toasts are unescaped (low risk, not fixed). No CSP header checked.
 **Alternatives rejected:** DOMPurify (extra CDN dependency for a narrow need).
 
-## Entry 273 — TW-6: DETECT-INJ-013 untrusted_content_to_retrieval_store (closes IoPC T2.001); fixtures first
+### Entry 273 — TW-6: DETECT-INJ-013 untrusted_content_to_retrieval_store (closes IoPC T2.001); fixtures first
 
 **Date:** 2026-11-28
 **Status:** Built. Rule, governance signal, simulator scenario, 7 tests, crosswalk row, counts 72 to 73 rules and 66 to 67 scenarios.
