@@ -4,6 +4,14 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 278 — DETECT-INJ-014: persistent memory poisoning (IoPC T2.002), fixtures only (2026-11-28)
+
+- **What:** new rule `DETECT-INJ-014` (High, 74th rule). Fires when an LLM node reachable by untrusted content (shared INJ-010/011 source wording, not through a gate node) has a DIRECT edge to a memory or retrieval store that has an edge back to an LLM node. A gate node on the write edge silences it. Signal: `sovereignty.memory_writeback_paths`. Crosswalk row T2.002 → INJ-014 (narrower, medium, `model_reviewed`), alongside the existing QC-011 row.
+- **Corpus result, measured:** 0 of 38 architectures fire. I had said archs 22 and 30 would give first real positives; that was wrong. Both write to the vector store but nothing reads it back to an LLM, and neither has a source matching the untrusted wording. Loosening the source test to count `User`/`Internet` still gave 0, so the missing piece is the read-back edge, not the wording. INJ-014 is therefore fixture-only, like INJ-012/013, and its false-positive rate on real architectures is unmeasured.
+- **Tests:** 5 fixtures-backed tests in `tests/test_tawatch_mapping.py` (fires; quiet with a validator; quiet for internal input; quiet when write-only; no overlap with INJ-013 ingest), plus an incident-simulator scenario. Counts moved 73→74 rules, 67→68 scenarios.
+- **Limits:** sees the diagram, not what is stored, so poisoning already inside a store is invisible. A plain `User` or `Internet` node is not an untrusted source here, so a chatbot that remembers what users say is missed unless the diagram says e.g. "User Uploads". Memory shared across users is not distinguished from per-user memory.
+- **Still deferred:** T9.003, T1.005, T5.001 (named as open in the blog).
+
 ### Entry 277 — Fixed three failing unit tests that predated the posture work (2026-11-28)
 
 - **Prose adapter (real bug):** `prose.py` set `source_trust="crawled"`, a value `ArchitectureGraph` does not allow (`verified|unverified|adversarial`), so every prose input raised a pydantic error. It came in with the Tier 2 security hardening commit (ca0338b) and nothing noticed because two tests, `test_prose_fidelity_fallback` and `test_prose_fidelity_llm`, were left failing. Now `"unverified"`: prose is text a user supplied, not a verified source. `CrawledArtifact.source_trust = "crawled"` in `crawler.py` is a separate dataclass, not an `ArchitectureGraph`, and is untouched.

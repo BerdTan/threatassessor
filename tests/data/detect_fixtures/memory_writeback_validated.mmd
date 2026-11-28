@@ -1,0 +1,6 @@
+%% DETECT-INJ-014 negative: a validator sits between the agent and the memory store.
+graph TD
+    Web["Web Pages"] --> Agent["LLM Agent"]
+    Agent --> Val["Memory Write Validator"]
+    Val --> Mem[("Long-term Memory")]
+    Mem --> Agent

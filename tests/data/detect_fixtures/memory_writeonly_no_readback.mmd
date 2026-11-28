@@ -1,0 +1,5 @@
+%% DETECT-INJ-014 negative: the store is write-only for the model (audit trail), nothing reads it back.
+graph TD
+    Web["Web Pages"] --> Agent["LLM Agent"]
+    Agent --> Mem[("Conversation Store")]
+    Mem --> Report["Report Job"]

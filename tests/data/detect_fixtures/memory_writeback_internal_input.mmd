@@ -1,0 +1,5 @@
+%% DETECT-INJ-014 negative: only an internal scheduler reaches the agent.
+graph TD
+    Cron["Scheduler"] --> Agent["LLM Agent"]
+    Agent --> Mem[("Long-term Memory")]
+    Mem --> Agent

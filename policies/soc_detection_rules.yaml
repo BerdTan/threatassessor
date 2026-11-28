@@ -4050,6 +4050,47 @@ rules:
       from the shared INJ-010 list, so a source with unlisted wording is missed. Fixtures:
       tests/data/detect_fixtures/rag_*.mmd.
 
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # INJ-014 — an LLM writes untrusted-influenced content into a store it later reads back.
+  # Closes IoPC gap T2.002 Persistent Memory Poisoning (TW-6 follow-on). No specific incident is
+  # cited; design-time structural rule. OWASP: A09  ATLAS: AML.TA0004  Kill chain: persistence
+  # ─────────────────────────────────────────────────────────────────────────────
+  - id: DETECT-INJ-014
+    name: untrusted_content_to_persistent_memory
+    domain: INJ
+    description: >
+      An LLM node that can be reached by untrusted content (web pages, user uploads, inbound email,
+      public repos, social replies, third-party content) writes directly to a memory or retrieval
+      store that feeds an LLM node, with no validator, approval, quarantine or provenance node on the
+      write edge. A planted instruction is remembered and re-read as trusted context in later
+      sessions, so one poisoned interaction can persist and steer later users.
+    incident_refs:
+      - owasp-agentic-a09-excessive-agency
+    owasp: [A09]
+    csa_art: ["4.4.8"]
+    atlas_tactic: AML.TA0004
+    mitre_techniques:
+      - T1565.001
+    kill_chain_stage: persistence
+    ocsf_class: 2004
+    ocsf_type_uid: 200401
+    severity: High
+    conditions:
+      - field: sovereignty.memory_writeback_paths
+        op: length_gt
+        value: 0
+    combine: all
+    actions:
+      - type: audit_log
+      - type: flag_for_review
+    tuning_note: >
+      Path-local on the write edge: a gate node between the model and the store silences it. Needs
+      read-back (the store has an edge to an LLM node), so write-only audit stores are ignored.
+      Untrusted-source wording is the shared INJ-010/011 lists, so a plain "User" or "Internet"
+      node does NOT count; a source with unlisted wording is missed. It sees the diagram, not what is
+      stored, so it cannot tell poisoned memory already present. Fixtures: tests/data/detect_fixtures/.
+
   # ─────────────────────────────────────────────────────────────────────────────
   # DETECT-QC-016: Debug Bypass Artifact in Production Architecture
   # Source: Epherem web-app hardening checklist \u00a714 \u2014 Treat temporary, demo,
@@ -4593,6 +4634,18 @@ playbooks:
     escalation_threshold: "the model has write or outbound tools AND ingest is unauthenticated or public → CRITICAL"
     false_positive_indicators:
       - "Ingest is scanned or curated by a job the diagram does not draw (label wording, not architecture)"
+
+  untrusted_content_to_persistent_memory:
+    alert: DETECT-INJ-014
+    analyst_steps:
+      - "Review sovereignty.memory_writeback_paths: which model writes to which store"
+      - "Check what the model decides to remember, and whether a person or validator reviews memory writes"
+      - "Check whether memory is per user or shared across users (shared memory spreads one poisoning to everyone)"
+      - "Check whether stored items carry provenance and can be expired or purged"
+      - "Recommend a validator or approval node on the write path, and label it in the diagram"
+    escalation_threshold: "memory is shared across users AND the model has write or outbound tools → CRITICAL"
+    false_positive_indicators:
+      - "Memory writes are filtered or reviewed by a step the diagram does not draw (label wording, not architecture)"
 
   c2_beacon_architecture:
     alert: DETECT-EXF-006

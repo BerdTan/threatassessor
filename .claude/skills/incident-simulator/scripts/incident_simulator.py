@@ -1764,6 +1764,25 @@ def scenario_untrusted_content_to_retrieval_store() -> Dict[str, Any]:
     return sig
 
 
+def scenario_untrusted_content_to_persistent_memory() -> Dict[str, Any]:
+    """
+    DETECT-INJ-014 (High) — IoPC T2.002 Persistent Memory Poisoning (design-time, no incident cited).
+
+    Web content reaches an LLM agent that writes to long-term memory it later reads back, with no
+    validator on the write edge.
+    """
+    sig = _base()
+    sig["arch_metadata"] = {
+        "architecture_type": "ai_system",
+        "node_count": 3,
+        "is_agentic": True,
+        "no_oversight_path": False,
+    }
+    sig["sovereignty"] = {"memory_writeback_paths": [
+        "Agent[LLM Agent] → Mem[Long-term Memory]"], "flagged": True, "severity": "HIGH"}
+    return sig
+
+
 def scenario_debug_bypass_in_architecture() -> Dict[str, Any]:
     """
     DETECT-QC-016 (Medium) — Epherem §14: debug bypass artifact in production
@@ -1920,6 +1939,8 @@ SCENARIOS = {
         "DETECT-INJ-012 (High) — IoPC T5.003: LLM node -> SQL/HTML/template consumer, no validator on the path"),
     "untrusted_content_to_retrieval_store": (scenario_untrusted_content_to_retrieval_store,
         "DETECT-INJ-013 (High) — IoPC T2.001: untrusted source reaches a retrieval store feeding an LLM, no scanner on the path"),
+    "untrusted_content_to_persistent_memory": (scenario_untrusted_content_to_persistent_memory,
+        "DETECT-INJ-014 (High) — IoPC T2.002: untrusted content reaches an LLM that writes to a memory store it reads back"),
     "debug_bypass_in_architecture":       (scenario_debug_bypass_in_architecture,
         "DETECT-QC-016 (Medium) — Epherem §14: TODO/skip_auth/BYPASS annotation adjacent to auth node"),
 }
@@ -1995,6 +2016,7 @@ EXPECTED_RULES = {
     "unsandboxed_code_execution":           {"DETECT-AGT-008"},
     "unvalidated_llm_output_to_interpreter": {"DETECT-INJ-012"},
     "untrusted_content_to_retrieval_store": {"DETECT-INJ-013"},
+    "untrusted_content_to_persistent_memory": {"DETECT-INJ-014"},
     "debug_bypass_in_architecture":         {"DETECT-QC-016"},
 }
 

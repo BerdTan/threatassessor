@@ -472,6 +472,11 @@ _RE_RETRIEVAL_STORE_NODE = re.compile(
     r"|rag[\s_-]?(?:store|index|corpus)|pinecone|weaviate|chroma\w*|pgvector|faiss)\b",
     re.IGNORECASE,
 )
+_RE_MEMORY_STORE_NODE = re.compile(
+    r"\b(long[\s_-]?term[\s_-]?memory|agent[\s_-]?memory|persistent[\s_-]?memory|memory[\s_-]?(?:store|db|database|bank)"
+    r"|conversation[\s_-]?(?:memory|history|store)|chat[\s_-]?history)\b",
+    re.IGNORECASE,
+)
 _RE_INGEST_GATE_NODE = re.compile(
     r"\b(validat\w*|scanner|scan|quarantine|provenance|signed|attest\w*|curat\w*)\b",
     re.IGNORECASE,
@@ -682,6 +687,7 @@ class InhouseGovernanceAdapter(GovernanceAdapter):
                 "unsandboxed_code_exec_nodes": [],
                 "unvalidated_output_consumer_nodes": [],
                 "untrusted_retrieval_ingest_paths": [],
+                "memory_writeback_paths": [],
                 "untrusted_source_nodes": [],
                 "privileged_sink_nodes": [],
                 "token_forgery_risk": False,
@@ -1076,6 +1082,52 @@ class InhouseGovernanceAdapter(GovernanceAdapter):
                     sig.sovereignty["untrusted_retrieval_ingest_paths"].append(
                         f"{_src}[{node_labels.get(_src, '')[:30]}] ⇒ {_st}[{node_labels[_st][:40]}]")
         if sig.sovereignty["untrusted_retrieval_ingest_paths"]:
+            sig.sovereignty["flagged"] = True
+            if sig.sovereignty["severity"] != "HIGH":
+                sig.sovereignty["severity"] = "HIGH"
+
+        # INJ-014 — persistent memory poisoning (IoPC T2.002). An LLM node writes DIRECTLY to a memory or
+        # retrieval store, the store feeds an LLM node back, and untrusted content can reach the writing
+        # model without passing a gate. Path-local on the write edge: a validator/approval node between the
+        # model and the store removes it. Design-time shape only; it cannot see what is actually stored.
+        _mem_stores = {
+            nid for nid, lbl in node_labels.items()
+            if _RE_MEMORY_STORE_NODE.search(lbl) or _RE_RETRIEVAL_STORE_NODE.search(lbl)
+        } - llm_node_ids
+        _mem_readback = {
+            em.group(1) for em in _RE_EDGE.finditer(_edges_content)
+            if em.group(1) in _mem_stores and em.group(2) in llm_node_ids
+        }
+        _writers = {
+            (em.group(1), em.group(2)) for em in _RE_EDGE.finditer(_edges_content)
+            if em.group(1) in llm_node_ids and em.group(2) in _mem_readback
+        }
+        if _writers:
+            _gate14 = {
+                nid for nid, lbl in node_labels.items()
+                if _RE_APPROVAL_GATE_NODE.search(lbl) or _RE_CONTENT_GATE_NODE.search(lbl)
+                or _RE_INGEST_GATE_NODE.search(lbl)
+            }
+            _adj14: dict = {}
+            for em in _RE_EDGE.finditer(_edges_content):
+                _adj14.setdefault(em.group(1), []).append(em.group(2))
+            _reach14: set = set()
+            for _src in sorted(_social_ids):
+                _seen, _stack = {_src}, [_src]
+                while _stack:
+                    _cur = _stack.pop()
+                    for _nxt in _adj14.get(_cur, []):
+                        if _nxt in _seen or _nxt in _gate14:
+                            continue
+                        _seen.add(_nxt)
+                        if _nxt not in llm_node_ids:
+                            _stack.append(_nxt)
+                _reach14 |= _seen
+            for _w, _st in sorted(_writers):
+                if _w in _reach14:
+                    sig.sovereignty["memory_writeback_paths"].append(
+                        f"{_w}[{node_labels.get(_w, '')[:30]}] → {_st}[{node_labels[_st][:40]}]")
+        if sig.sovereignty["memory_writeback_paths"]:
             sig.sovereignty["flagged"] = True
             if sig.sovereignty["severity"] != "HIGH":
                 sig.sovereignty["severity"] = "HIGH"

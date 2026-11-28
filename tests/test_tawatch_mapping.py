@@ -231,3 +231,28 @@ def test_inj013_does_not_fire_on_llm_writeback_to_store():
     # LLM -> store is persistent-memory poisoning (T2.002), deliberately deferred (Entry 270/273).
     mmd = 'graph TD\nWeb["Web Pages"] --> Bot["LLM Agent"]\nBot --> VDB[("Vector Database")]\nVDB --> Bot\n'
     assert _sov(mmd)["untrusted_retrieval_ingest_paths"] == []
+
+
+def _mem(name):
+    return _sov((_FIX / name).read_text())["memory_writeback_paths"]
+
+
+def test_inj014_fires_on_untrusted_input_to_memory_writer():
+    assert _mem("memory_writeback_untrusted.mmd")
+
+
+def test_inj014_quiet_when_validator_on_write_edge():
+    assert _mem("memory_writeback_validated.mmd") == []
+
+
+def test_inj014_quiet_when_input_is_internal():
+    assert _mem("memory_writeback_internal_input.mmd") == []
+
+
+def test_inj014_quiet_when_store_never_read_back():
+    assert _mem("memory_writeonly_no_readback.mmd") == []
+
+
+def test_inj014_does_not_fire_on_inj013_ingest_fixtures():
+    # Ingest into a store (INJ-013) is not an LLM write-back; the two rules must not overlap.
+    assert _mem("rag_untrusted_ingest.mmd") == []

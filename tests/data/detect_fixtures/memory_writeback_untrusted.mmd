@@ -1,0 +1,5 @@
+%% DETECT-INJ-014 positive: web content reaches the agent, which writes to long-term memory it later reads back.
+graph TD
+    Web["Web Pages"] --> Agent["LLM Agent"]
+    Agent --> Mem[("Long-term Memory")]
+    Mem --> Agent
