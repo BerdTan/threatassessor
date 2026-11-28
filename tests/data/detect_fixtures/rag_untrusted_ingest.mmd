@@ -1,0 +1,6 @@
+%% DETECT-INJ-013 positive: web content is embedded and stored, then retrieved by the model.
+graph TD
+    Web["Web Pages"] --> Emb["Embedding Service"]
+    Emb --> VDB[("Vector Database")]
+    VDB --> Agent["LLM Agent"]
+    User["Analyst"] --> Agent

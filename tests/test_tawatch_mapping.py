@@ -197,3 +197,37 @@ def test_inj012_documented_non_coverage_generic_web_ui():
 def test_agt008_and_inj012_do_not_overlap_on_sql_fixture():
     s = _sov((_FIX / "sql_agent_unvalidated.mmd").read_text())
     assert s["unsandboxed_code_exec_nodes"] == []
+
+
+def _rag(name):
+    return _sov((_FIX / name).read_text())["untrusted_retrieval_ingest_paths"]
+
+
+def test_inj013_fires_through_embedding_service():
+    assert _rag("rag_untrusted_ingest.mmd")
+
+
+def test_inj013_fires_on_direct_user_upload_to_store():
+    assert _rag("rag_user_uploads_direct.mmd")
+
+
+def test_inj013_quiet_when_scanner_on_only_path():
+    assert _rag("rag_ingest_scanned.mmd") == []
+
+
+def test_inj013_fires_when_a_second_path_skips_the_scanner():
+    assert _rag("rag_scanned_with_bypass.mmd")
+
+
+def test_inj013_quiet_for_internal_source():
+    assert _rag("rag_internal_source.mmd") == []
+
+
+def test_inj013_quiet_when_store_feeds_no_llm():
+    assert _rag("doc_store_no_llm.mmd") == []
+
+
+def test_inj013_does_not_fire_on_llm_writeback_to_store():
+    # LLM -> store is persistent-memory poisoning (T2.002), deliberately deferred (Entry 270/273).
+    mmd = 'graph TD\nWeb["Web Pages"] --> Bot["LLM Agent"]\nBot --> VDB[("Vector Database")]\nVDB --> Bot\n'
+    assert _sov(mmd)["untrusted_retrieval_ingest_paths"] == []

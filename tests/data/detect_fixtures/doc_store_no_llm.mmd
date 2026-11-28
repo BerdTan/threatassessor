@@ -1,0 +1,4 @@
+%% DETECT-INJ-013 negative: uploads land in a document store that no model reads (not retrieval).
+graph TD
+    Up["User Uploads"] --> Docs["Document Store S3"]
+    Docs --> Report["Report Generator"]

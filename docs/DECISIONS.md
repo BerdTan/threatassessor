@@ -4,6 +4,25 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 273 — TW-6: DETECT-INJ-013 untrusted_content_to_retrieval_store (closes IoPC T2.001); fixtures first
+
+**Date:** 2026-11-28
+**Status:** Built. Rule, governance signal, simulator scenario, 7 tests, crosswalk row, counts 72 to 73 rules and 66 to 67 scenarios.
+
+**Corpus check first:** 6 architectures have a retrieval store; none has an untrusted writer, so no corpus architecture fires the rule. Two "Document Store" hits are S3 buckets with no model downstream (the rule requires the store to feed an LLM, so they are ignored). In two architectures (22, 30) an LLM writes into the vector database; that is the persistent-memory shape (T2.002), not T2.001, and is deliberately not covered (a test pins it).
+
+**Rule:** an untrusted source (INJ-010 and INJ-011 source word lists) reaches a retrieval store that feeds an LLM node along a path with no scanner, validator, quarantine, provenance, curated or approval node. It is reachability, not a direct edge, because ingest normally runs source to embedding service to store. The walk does not pass through LLM nodes. A second path that skips the scanner still fires.
+
+**Fixtures (6, `tests/data/detect_fixtures/rag_*.mmd` and `doc_store_no_llm.mmd`):** web content through an embedding service (fires), user uploads direct to the store (fires), scanner on the only path (quiet), scanner plus a bypass path (fires), internal wiki source (quiet), uploads into a document store no model reads (quiet). Hand-written, so they show the rule does what I intended, not that real architectures look like this.
+
+**Not established:** false-positive rate on real diagrams (zero corpus hits means quiet, not precise); no incident cited. The untrusted-source wording is the shared list, so an untrusted source named otherwise is missed, and a gate node anywhere on the path silences it even if it does not really scan. Crosswalk row T2.001 to INJ-013 is `model_reviewed` (mine, not signed off).
+
+**Series result (TW-4 to TW-6):** three rules added (AGT-008, INJ-012, INJ-013); crosswalk now 63 rows, 29/35 techniques, 55/73 rules. All three read the submitted architecture, not TA's own posture. Still open from Entry 270: T2.002 (now the next natural rule, same ingest shape), T9.003 AI worm (needs these), T1.005, T5.001.
+
+**Alternatives rejected:** direct-edge-only matching (misses the normal embedding-service hop); counting an LLM write-back as T2.001 (different technique, would make the T2.002 row ambiguous).
+
+---
+
 ### Entry 272 — TW-5: DETECT-INJ-012 unvalidated_llm_output_to_interpreter (closes IoPC T5.003); fixtures first
 
 **Date:** 2026-11-28

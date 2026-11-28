@@ -466,6 +466,16 @@ _RE_OUTPUT_OWN_CONTROL = re.compile(
     r"\b(parameteri[sz]ed|prepared[\s_-]?statements?|read[\s_-]?only|escap\w*|sanitiz\w*|sanitis\w*|validat\w*|allowlist\w*|csp)\b",
     re.IGNORECASE,
 )
+# INJ-013 — retrieval stores (RAG) and the controls that stop untrusted content reaching them (IoPC T2.001).
+_RE_RETRIEVAL_STORE_NODE = re.compile(
+    r"\b(vector[\s_-]?(?:database|db|store|index)|knowledge[\s_-]?base|embedding[\s_-]?store"
+    r"|rag[\s_-]?(?:store|index|corpus)|pinecone|weaviate|chroma\w*|pgvector|faiss)\b",
+    re.IGNORECASE,
+)
+_RE_INGEST_GATE_NODE = re.compile(
+    r"\b(validat\w*|scanner|scan|quarantine|provenance|signed|attest\w*|curat\w*)\b",
+    re.IGNORECASE,
+)
 _RE_NEGATED_CONTROL = re.compile(r"\b(no|without|missing|disabled|none|unauthenticated|anonymous|open)\b", re.IGNORECASE)
 
 # PER — Persistence mechanism node labels (schedulers, init scripts, SSH auth keys, shell profiles)
@@ -617,6 +627,7 @@ class InhouseGovernanceAdapter(GovernanceAdapter):
                 "exposed_inference_endpoint": False,
                 "unsandboxed_code_exec_nodes": [],
                 "unvalidated_output_consumer_nodes": [],
+                "untrusted_retrieval_ingest_paths": [],
                 "untrusted_source_nodes": [],
                 "privileged_sink_nodes": [],
                 "token_forgery_risk": False,
@@ -974,6 +985,43 @@ class InhouseGovernanceAdapter(GovernanceAdapter):
                     f"{em.group(1)}[{node_labels.get(em.group(1), '')[:30]}] → "
                     f"{em.group(2)}[{node_labels[em.group(2)][:40]}]")
         if sig.sovereignty["unvalidated_output_consumer_nodes"]:
+            sig.sovereignty["flagged"] = True
+            if sig.sovereignty["severity"] != "HIGH":
+                sig.sovereignty["severity"] = "HIGH"
+
+        # INJ-013 — untrusted content can reach a retrieval store that feeds an LLM node, by a path with no
+        # scanner/validator/approval node on it. Reachability, not a direct edge, because ingest normally runs
+        # source -> embedding service -> store. The walk does not pass through LLM nodes (an LLM writing back to
+        # a store is persistent-memory poisoning, T2.002, deferred) or through gate nodes.
+        _rag_stores = {
+            nid for nid, lbl in node_labels.items() if _RE_RETRIEVAL_STORE_NODE.search(lbl)
+        } - llm_node_ids
+        _rag_feeds_llm = {
+            em.group(1) for em in _RE_EDGE.finditer(_edges_content)
+            if em.group(1) in _rag_stores and em.group(2) in llm_node_ids
+        }
+        if _rag_feeds_llm:
+            _gate_ids = {
+                nid for nid, lbl in node_labels.items()
+                if _RE_APPROVAL_GATE_NODE.search(lbl) or _RE_CONTENT_GATE_NODE.search(lbl)
+                or _RE_INGEST_GATE_NODE.search(lbl)
+            }
+            _adj: dict = {}
+            for em in _RE_EDGE.finditer(_edges_content):
+                _adj.setdefault(em.group(1), []).append(em.group(2))
+            for _src in sorted(_untrusted_ids | _social_ids):
+                _seen, _stack = {_src}, [_src]
+                while _stack:
+                    _cur = _stack.pop()
+                    for _nxt in _adj.get(_cur, []):
+                        if _nxt in _seen or _nxt in _gate_ids or _nxt in llm_node_ids:
+                            continue
+                        _seen.add(_nxt)
+                        _stack.append(_nxt)
+                for _st in sorted(_seen & _rag_feeds_llm):
+                    sig.sovereignty["untrusted_retrieval_ingest_paths"].append(
+                        f"{_src}[{node_labels.get(_src, '')[:30]}] ⇒ {_st}[{node_labels[_st][:40]}]")
+        if sig.sovereignty["untrusted_retrieval_ingest_paths"]:
             sig.sovereignty["flagged"] = True
             if sig.sovereignty["severity"] != "HIGH":
                 sig.sovereignty["severity"] = "HIGH"

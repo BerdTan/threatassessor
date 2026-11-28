@@ -1,0 +1,6 @@
+%% DETECT-INJ-013 negative: an injection scanner is on the only ingest path.
+graph TD
+    Web["Web Pages"] --> Scan["Injection Scanner"]
+    Scan --> Emb["Embedding Service"]
+    Emb --> VDB[("Vector Database")]
+    VDB --> Agent["LLM Agent"]

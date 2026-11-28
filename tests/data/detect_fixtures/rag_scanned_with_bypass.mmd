@@ -1,0 +1,7 @@
+%% DETECT-INJ-013 positive: a scanned path exists, but a second path skips it.
+graph TD
+    Web["Web Pages"] --> Scan["Injection Scanner"]
+    Scan --> Emb["Embedding Service"]
+    Emb --> VDB[("Vector Database")]
+    Web --> VDB
+    VDB --> Agent["LLM Agent"]

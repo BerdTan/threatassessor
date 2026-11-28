@@ -1,0 +1,5 @@
+%% DETECT-INJ-013 negative: the source is internal and curated, not on the untrusted list.
+graph TD
+    Wiki["Internal Wiki Export"] --> Emb["Embedding Service"]
+    Emb --> VDB[("Vector Database")]
+    VDB --> Agent["LLM Agent"]

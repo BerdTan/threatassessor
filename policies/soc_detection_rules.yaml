@@ -4009,6 +4009,48 @@ rules:
       therefore missed. Node-label keyword matching only. Fixtures: tests/data/detect_fixtures/.
 
   # ─────────────────────────────────────────────────────────────────────────────
+  # INJ-013 — untrusted content reaches a retrieval store that feeds an LLM, no scanner on the path.
+  # Closes IoPC gap T2.001 Retrieval/RAG Poisoning (Entry 270/273, TW-6). No specific incident is
+  # cited; design-time structural rule. OWASP: A09  ATLAS: AML.TA0004  Kill chain: initial_access
+  # ─────────────────────────────────────────────────────────────────────────────
+  - id: DETECT-INJ-013
+    name: untrusted_content_to_retrieval_store
+    domain: INJ
+    description: >
+      Content from an untrusted source (web pages, user uploads, inbound email, public repos, social
+      replies, third-party content) can reach a retrieval store (vector database, knowledge base,
+      embedding store) that feeds an LLM node, along a path with no scanner, validator, quarantine,
+      provenance or approval node. Whatever the attacker plants is later retrieved as trusted context,
+      so one poisoned document can steer every query that retrieves it.
+    incident_refs:
+      - owasp-agentic-a09-excessive-agency
+    owasp: [A09]
+    csa_art: ["4.4.8"]
+    atlas_tactic: AML.TA0004
+    mitre_techniques:
+      - T1565.001
+    kill_chain_stage: initial_access
+    ocsf_class: 2004
+    ocsf_type_uid: 200401
+    severity: High
+    conditions:
+      - field: sovereignty.untrusted_retrieval_ingest_paths
+        op: length_gt
+        value: 0
+    combine: all
+    actions:
+      - type: audit_log
+      - type: flag_for_review
+    tuning_note: >
+      Reachability, not a direct edge: source to embedding service to store counts. Any gate node
+      (scanner, validator, quarantine, provenance, curated, approval, content filter) on the path
+      silences that path; a second path that skips it still fires. The store must feed an LLM node,
+      so document stores with no model downstream are ignored. An LLM writing back into a store is
+      persistent-memory poisoning (T2.002), deliberately not covered. Untrusted-source wording comes
+      from the shared INJ-010 list, so a source with unlisted wording is missed. Fixtures:
+      tests/data/detect_fixtures/rag_*.mmd.
+
+  # ─────────────────────────────────────────────────────────────────────────────
   # DETECT-QC-016: Debug Bypass Artifact in Production Architecture
   # Source: Epherem web-app hardening checklist \u00a714 \u2014 Treat temporary, demo,
   #         and bypass logic as suspicious.
@@ -4539,6 +4581,18 @@ playbooks:
     escalation_threshold: "consumer has write access or renders to other users AND untrusted input reaches the model → CRITICAL"
     false_positive_indicators:
       - "Consumer enforces parameterisation or escaping that its diagram label omits (label wording, not architecture)"
+
+  untrusted_content_to_retrieval_store:
+    alert: DETECT-INJ-013
+    analyst_steps:
+      - "Review sovereignty.untrusted_retrieval_ingest_paths: which untrusted source reaches which store"
+      - "Check whether the ingest job scans, validates or curates content even if the diagram omits that step"
+      - "Check who can write to the source (public, authenticated users, internal only) and whether documents carry provenance"
+      - "Check what the model can do with retrieved context: tool calls, writes, outbound messages"
+      - "Recommend a scanner or approval node on the ingest path, and label it in the diagram"
+    escalation_threshold: "the model has write or outbound tools AND ingest is unauthenticated or public → CRITICAL"
+    false_positive_indicators:
+      - "Ingest is scanned or curated by a job the diagram does not draw (label wording, not architecture)"
 
   c2_beacon_architecture:
     alert: DETECT-EXF-006

@@ -79,6 +79,7 @@ mappings:
   - {iopc: IOPC-T1.002, detect: DETECT-INJ-011, relation: related, confidence: medium, status: reviewed, note: "Stage `delivery` is not an ATLAS tactic; untrusted content reaching a trusted channel."}
   - {iopc: IOPC-T1.003, detect: DETECT-INJ-006, relation: related, confidence: medium, status: reviewed, note: "May belong under T1.002. Approved 2026-11-28 without checking the T1.003 definition."}
   - {iopc: IOPC-T1.004, detect: DETECT-INJ-005, relation: broader, confidence: medium, status: reviewed, note: "Rule lists dan_jailbreak and safety_bypass among its categories; also covers more than jailbreak."}
+  - {iopc: IOPC-T2.001, detect: DETECT-INJ-013, relation: narrower, confidence: medium, status: model_reviewed, note: "Written 2026-11-28 to close this gap (TW-6). Design-time ingest-path shape only; an LLM writing back to a store (T2.002) and poisoning of data already inside the store are not covered."}
   - {iopc: IOPC-T2.002, detect: DETECT-QC-011, relation: related, confidence: low, status: reviewed, note: "State corruption is run-scoped, not persistent memory."}
   - {iopc: IOPC-T2.003, detect: DETECT-ABU-008, relation: related, confidence: medium, status: reviewed, note: "Crafted feedback poisoning a learning component; raised from low."}
   - {iopc: IOPC-T2.003, detect: DETECT-ABU-006, relation: related, confidence: low, status: reviewed, note: "Unvetted write to the synthetic queue feeds the learned pattern layer; re-pointed from T2.001 (not retrieval poisoning)."}

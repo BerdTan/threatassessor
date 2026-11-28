@@ -1,0 +1,4 @@
+%% DETECT-INJ-013 positive: user uploads go straight into the retrieval store.
+graph TD
+    Up["User Uploads"] --> VDB[("Vector Database")]
+    VDB --> Bot["LLM Assistant"]
