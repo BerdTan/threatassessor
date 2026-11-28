@@ -6,11 +6,11 @@ The single source for "what is next". `/recall` reads this file. Finished items 
 Status: `todo`, `doing`. Order within a section is build order. Rules: audit against `docs/PRINCIPLES.md` before any item; prepend a DECISIONS entry for real choices; delete the line when done.
 
 ## Now: publish P44
-- [P44] doing | Publish P44: read draft end to end (check #7 diagram renders monospace), add LinkedIn first-comment link, add BLOG_INDEX row, delete Langfuse sessions sess-gate-check / sess-route-check / sess-after-fix | docs/blog/drafts/draft_2026-11-21.md | needs: — | adr: 264
+- [P44] doing | P44 is published (Part 44). Left: add the LinkedIn first-comment link; you delete Langfuse sessions sess-gate-check / sess-route-check / sess-after-fix (I do not) | docs/blog/drafts/draft_2026-11-21.md | needs: — | adr: 264
 
 ## Next build: ManagedAgentHarness (gates AgentBench and flywheel)
 First check whether managed-agent model-calling paths are spend-gated; apply Entry 226 constraints (bounded context, knowledge at rest) before the interface is set.
-- [H9] todo | AgentPrepStage: policy load + credential provisioning (confirm_isolation wired) | chatbot/agents/managed/harness.py | needs: P44 | adr: 221,226
+- [H9] todo | AgentPrepStage: policy load + credential provisioning (confirm_isolation wired) | chatbot/agents/managed/harness.py | needs: — | adr: 221,226
 - [H10] todo | AgentExecuteStage: extract tool loop from ManagedAgent.run(); supervisor relay reused | chatbot/agents/managed/harness.py | needs: H9 | adr: 221
 - [H11] todo | AgentAuditStage: output scan + token budget + credential expiry | chatbot/agents/managed/harness.py | needs: H10 | adr: 221
 - [H12] todo | AgentSynthStage: write report + signal EventBroker | chatbot/agents/managed/harness.py | needs: H11 | adr: 221
@@ -42,7 +42,7 @@ First check whether managed-agent model-calling paths are spend-gated; apply Ent
 - [V-1] todo | Verifier source-existence check: a claim's cited Entry / commit / test / file must exist (enforcement side of PRINCIPLES #10) | scripts/validation/ + taprover | needs: TP-1
 - [V-2] todo | More --prove-docs claim types: route counts (18 spend routes), rule counts (70 DETECT) against code | taprover | needs: V-1
 - [V-3] todo | Bring .claude/graphs/skills.mmd fully current | .claude/graphs/skills.mmd | needs: —
-- [LS-1] todo | LangSmith spike (user rotates key into .env as LANGSMITH_API_KEY; check variable names only) | — | needs: P44
+- [LS-1] todo | LangSmith spike (user rotates key into .env as LANGSMITH_API_KEY; check variable names only) | — | needs: —
 - [EW-1] todo | EvalWatch: ingest AI Risk Explorer evals catalogue to DETECT coverage view; gated on FW-D | chatbot/modules/evalwatch.py | needs: FW-D | adr: 253
 - [TW-1] doing | Human sign-off on IoPC crosswalk: 26 rows `model_reviewed` (with notes), 37 still `proposed`; review the rest against rule text and flip confirmed rows to `reviewed` | policies/watch/iopc_crosswalk.yaml | needs: — | adr: 267
 - [TW-2] todo | Decide on the 8 IoPC gaps (delayed activation, slopsquatting, AI recommendation poisoning, code exec, insecure output, fingerprinting, offline staging, AI worm) and the 9 low-confidence-only techniques: new DETECT rule, scope-out, or defer; one DECISIONS line each | policies/soc_detection_rules.yaml | needs: TW-1 | adr: 267
@@ -55,6 +55,6 @@ First check whether managed-agent model-calling paths are spend-gated; apply Ent
 - [MX-2] todo | Fix 3 pre-existing unit test failures | tests/unit/ | needs: —
 - [MX-3] todo | omnigent scratch experiment (check telemetry opt-out first) | — | needs: —
 - [FV-1] todo | TAfutureview ("see far, fight far, defend smart"): forward view per architecture from data TA holds (ATT&CK catalog drift, brain gap patterns, ingested eval catalogue). Every forward claim carries confidence + basis (observed trend / upstream forecast / TA model); predictions scored later against outcomes via Brier. Audit vs PRINCIPLES 3,4 first. Inspired by gods-eye-view (fused live layers, shows others' forecasts) | chatbot/modules/ (TBD) | needs: FW-D,EW-1
-- [PK-1] todo | Outward packaging so others can use TA without the repo: feasibility pass first (list repo imports each candidate must lose). Candidates: LLM spend-gate review skill, claim-audit skill, ATT&CK claim check (TAprover-lite; STIX fetch may trip Agensi network scan), roadmap-hygiene skill; plus taclaw PyPI and a reusable GitHub Action. Agensi: skills only (ZIP, SKILL.md, no executables/deps, <=100 files/5MB via agent, 70% payout, human review); read terms/policies before listing; start free; strip repo paths and Entry refs | .claude/skills/ + taclaw/ + .github/workflows/ta-review.yml | needs: P44
+- [PK-1] todo | Outward packaging so others can use TA without the repo: feasibility pass first (list repo imports each candidate must lose). Candidates: LLM spend-gate review skill, claim-audit skill, ATT&CK claim check (TAprover-lite; STIX fetch may trip Agensi network scan), roadmap-hygiene skill; plus taclaw PyPI and a reusable GitHub Action. Agensi: skills only (ZIP, SKILL.md, no executables/deps, <=100 files/5MB via agent, 70% payout, human review); read terms/policies before listing; start free; strip repo paths and Entry refs | .claude/skills/ + taclaw/ + .github/workflows/ta-review.yml | needs: —
 - [BL-2] todo | Blog candidate (after the P44 draft publishes, which keeps the outside taxonomy unnamed; this one names PromptIntel with credit "PromptIntel by SecurityBreak" + link): "I pointed an outside taxonomy at my own detection rules and it found my bugs" (IoPC crosswalk: 4 wrong rows caught, 54/60 atlas_tactic values wrong since commit 1, a second dashboard table with a third numbering, check that tested presence not value; fixed and guarded in TW-3). Write after TW-3 lands so the fix is in the story; fits P44 theme "do not assume" | docs/blog/drafts/ | needs: — | adr: 267
 - [BL-1] todo | Blog candidate: "one home per kind of information" (roadmap hygiene). Before snapshot saved in memory (project_roadmap_hygiene.md); write after a few weeks of use | docs/blog/drafts/ | needs: —

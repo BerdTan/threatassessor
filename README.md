@@ -245,11 +245,11 @@ python3 .claude/skills/check-model-routing/scripts/check-model-routing.py
 
 ## Build story
 
-43 parts on Medium, from diagram to detection layer, with every design decision exposed. The full table is in [`docs/BLOG_INDEX.md`](docs/BLOG_INDEX.md).
+44 parts on Medium, from diagram to detection layer, with every design decision exposed. The full table is in [`docs/BLOG_INDEX.md`](docs/BLOG_INDEX.md).
 
 Latest:
 
-- Part 40: [The Scanner Saw Clean. The Pipeline Already Had.](https://medium.com/@breadtan/the-scanner-saw-clean-the-pipeline-already-had-521b8c2fc678)
 - Part 41: [I Built the Benchmark. Then Lost to It.](https://medium.com/@breadtan/i-built-the-benchmark-then-lost-to-it-c611de098146)
 - Part 42: [My Incident Heatmap Was Lying to Me: Fixing It Produced New Detection Rules](https://medium.com/@breadtan/my-incident-heatmap-was-lying-to-me-fixing-it-produced-new-detection-rules-8ab099e6a439)
 - Part 43: [Built a Gym for My Skills. It Found Problems I Had Shipped.](https://medium.com/@breadtan/built-a-gym-for-my-skills-it-found-problems-i-had-shipped-4a004880719e)
+- Part 44: [My Dashboard Said Green for Weeks. A Verifier Said Otherwise.](https://medium.com/@breadtan/my-dashboard-said-green-for-weeks-a-verifier-said-otherwise-2f9d31af46ad)
