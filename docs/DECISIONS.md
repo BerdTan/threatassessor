@@ -4,6 +4,25 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 268 — SSP catalog refresh: site redesign broke the scraper; guard added
+
+**Date:** 2026-11-28
+**Status:** Done. Data refreshed, scraper fixed.
+
+**Problem:** The Singapore ICT&SS catalog (info.standards.tech.gov.sg, site says updated 19 Nov 2026) had moved on from our 2026-05-30 copy. A first run of `scrape_ssp_catalog.py` returned titles but empty statement/recommendation/risk text and 0 controls for all 8 profiles, because the redesign changed section labels from h3 to h2 and the parser stops at the next h2.
+
+**Decision:** Parse a control from its `XX-N:` heading until the next heading that looks like a control id (section labels may be h2 or h3); read the profile level from the same blocks; decode from bytes (the old `resp.text` produced mojibake). The scraper now declares itself (`ThreatAssessor-catalog-refresh/1.0`) instead of presenting a Chrome User-Agent: the site rejects the default python agent but accepts a declared one, so no disguise was needed. A new guard refuses to overwrite existing data when fewer than 80% of controls have body text, any profile is empty, or cybersecurity controls fall by more than 20% (`--force` overrides). It writes `ssp_meta.json` (fetch time, counts).
+
+**What changed upstream:** cybersecurity 156 to 172 controls (AC-18..24, DP-10, IS-15 added; GA-1..GA-8 retired and replaced by GA-9..GA-23); text edited in 25 cyber and 3 DSS controls; profile levels changed for 76 controls; generative_ai profile now 14 GA + DP-8, with only GA-9, 11, 21, 23 at L0.
+
+**Judgement, not upstream:** 12 entries in `control_name_mappings.json` pointed at retired GA-3, 4, 6, 7, 8; I re-pointed them by reading the new GA titles (for example human_oversight now GA-15, GA-23). Unreviewed by a person.
+
+**Checked:** GovTechSG/tech-standards (MIT, OSCAL) is a 2025-05 snapshot of 137 controls with no Gen AI profile, so it cannot replace the scrape. The catalog JSON files are gitignored, so the refresh is not in git; rerun the scraper to reproduce.
+
+**Alternatives rejected:** keep the Chrome User-Agent (evades a bot filter); use the OSCAL repo as the source (stale).
+
+---
+
 ### Entry 267 — TAwatch as feed translator: PromptIntel IoPC crosswalk, adapter contract, licence limits
 
 **Date:** 2026-11-27

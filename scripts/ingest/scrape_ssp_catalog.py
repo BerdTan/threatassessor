@@ -35,6 +35,8 @@ logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
 log = logging.getLogger(__name__)
 
 BASE = "https://info.standards.tech.gov.sg"
+# Identify honestly: the site rejects the default python-requests agent but accepts a declared one.
+USER_AGENT = "ThreatAssessor-catalog-refresh/1.0 (research; open-source security tooling)"
 CYBER_CATEGORIES = ["ac", "as", "br", "cs", "ck", "dp", "dc", "ga", "hr", "is", "lm", "ns", "pm", "rs", "sc", "sd", "st"]
 DSS_CATEGORIES   = ["bd", "pr", "tx", "tl", "uu", "wo", "wp", "wr", "wu"]
 
@@ -71,7 +73,7 @@ def _get(url: str, session: requests.Session, retries: int = 3) -> Optional[Beau
         try:
             resp = session.get(url, timeout=15)
             resp.raise_for_status()
-            return BeautifulSoup(resp.text, "html.parser")
+            return BeautifulSoup(resp.content, "html.parser")  # bytes: let bs4 detect utf-8 (resp.text guessed latin-1 -> mojibake)
         except requests.RequestException as e:
             log.warning(f"Attempt {attempt+1}/{retries} failed for {url}: {e}")
             if attempt < retries - 1:
@@ -114,160 +116,84 @@ def _extract_references(soup_section) -> list:
     return [a.get_text(strip=True) for a in soup_section.find_all("a") if a.get_text(strip=True)]
 
 
+CONTROL_HEAD = re.compile(r'^([A-Za-z]{2}-\d+)\s*[:\-—]?\s*(.*)$')
+SECTION_KEYS = (("risk", "risk_statement"), ("recommendation", "recommendation"),
+                ("statement", "statement"), ("parameter", "parameters"), ("reference", "references"))
+
+
+def _section_key(label: str) -> Optional[str]:
+    low = label.lower()
+    for needle, key in SECTION_KEYS:
+        if needle in low:
+            return key
+    return None
+
+
+def _parse_controls(soup, catalog: str, code: str) -> list:
+    """Parse controls from a page. A control starts at an h2/h3 'XX-N: Title'; its
+    section labels (Control Statement / Recommendations / Risk Statement / Parameters)
+    are h2/h3 siblings too (h3 before the 2026-11 redesign, h2 now), so a control ends
+    only at the next heading that itself looks like a control id.
+    Also returns the profile level when the block carries 'Profile Level: N'."""
+    category_name = CATEGORY_NAMES.get(code.lower(), code.upper())
+    controls = []
+    for h in soup.find_all(["h2", "h3"]):
+        m = CONTROL_HEAD.match(h.get_text(" ", strip=True))
+        if not m or not m.group(1).upper().startswith(code.upper() + "-") and code != "*":
+            continue
+        content, params, key = {}, [], None
+        level = None
+        for sib in h.find_next_siblings():
+            if sib.name in ("h2", "h3") and CONTROL_HEAD.match(sib.get_text(" ", strip=True)):
+                break
+            text = sib.get_text(" ", strip=True)
+            lm = re.search(r'Profile Level:\s*(\d+)', text, re.IGNORECASE)
+            if lm and level is None:
+                level = int(lm.group(1))
+            if sib.name in ("h2", "h3", "h4"):
+                key = _section_key(text)
+            elif sib.name == "table":
+                if key == "parameters":
+                    params.extend(_extract_parameters(sib))
+            elif key and key != "parameters":
+                content[key] = (content.get(key, "") + " " + text).strip()
+        controls.append({
+            "id": m.group(1).upper(), "catalog": catalog, "category": code.lower(),
+            "category_name": category_name, "title": m.group(2).strip(),
+            "statement": content.get("statement", ""),
+            "recommendation": content.get("recommendation", ""),
+            "risk_statement": content.get("risk_statement", ""),
+            "parameters": params, "references": [],
+            "_level": level,
+        })
+    return controls
+
+
 def _scrape_category(catalog: str, code: str, session: requests.Session) -> list:
     """Scrape all controls from one category page."""
-    url = urljoin(BASE, f"/control-catalog/{catalog}/{code}/")
-    soup = _get(url, session)
+    soup = _get(urljoin(BASE, f"/control-catalog/{catalog}/{code}/"), session)
     if not soup:
         return []
-
-    controls = []
-    category_name = CATEGORY_NAMES.get(code.lower(), code.upper())
-
-    # Controls are typically in article/section blocks or definition lists.
-    # Try multiple selectors in priority order.
-    blocks = (
-        soup.select("article.control, section.control, div.control") or
-        soup.select("[id^='%s-']" % code.lower()) or
-        soup.select("[id^='%s-']" % code.upper()) or
-        []
-    )
-
-    if not blocks:
-        # Fall back: look for heading tags h2/h3 that match pattern CODE-N
-        pattern = re.compile(r'^' + re.escape(code.upper()) + r'-\d+', re.IGNORECASE)
-        # Control h2 headings match pattern; h3 headings are section labels inside the block.
-        # All siblings live inside the same parent <div>, so we only stop on h2 (not h3/h4).
-        headings = soup.find_all("h2", string=pattern)
-        for h in headings:
-            control_id_raw = h.get_text(strip=True).split()[0]
-            control_id = _parse_control_id(control_id_raw)
-            title_parts = h.get_text(strip=True).split(None, 1)
-            # Strip trailing colon from title prefix
-            raw_title = title_parts[1] if len(title_parts) > 1 else ""
-            title = raw_title.lstrip(": ").strip()
-
-            # Walk siblings; h3 tags are section labels (Statement/Recommendations/Risk Statement)
-            sibling = h.find_next_sibling()
-            content: dict = {}
-            current_key: str | None = None
-            while sibling and sibling.name != "h2":
-                if sibling.name in ("h3", "h4"):
-                    ltext = sibling.get_text(strip=True).lower()
-                    if "risk" in ltext:
-                        current_key = "risk_statement"
-                    elif "recommendation" in ltext:
-                        current_key = "recommendation"
-                    elif "statement" in ltext:
-                        current_key = "statement"
-                    elif "parameter" in ltext:
-                        current_key = "parameters"
-                    elif "reference" in ltext:
-                        current_key = "references"
-                    else:
-                        current_key = None
-                elif current_key and sibling.name not in ("table",):
-                    existing = content.get(current_key, "")
-                    content[current_key] = (existing + " " + _text(sibling)).strip()
-                sibling = sibling.find_next_sibling()
-
-            controls.append({
-                "id": control_id,
-                "catalog": catalog,
-                "category": code.lower(),
-                "category_name": category_name,
-                "title": title,
-                "statement": content.get("statement", ""),
-                "recommendation": content.get("recommendation", ""),
-                "risk_statement": content.get("risk_statement", ""),
-                "parameters": [],
-                "references": [],
-            })
-        log.info(f"  {catalog}/{code}: {len(controls)} controls (heading-based parse)")
-        return controls
-
-    # Block-based parse
-    for block in blocks:
-        raw_id = block.get("id", "") or ""
-        if not raw_id:
-            heading = block.find(["h2", "h3", "h4"])
-            raw_id = heading.get_text(strip=True).split()[0] if heading else ""
-        control_id = _parse_control_id(raw_id) if raw_id else ""
-        if not control_id:
-            continue
-
-        def _field(label: str) -> str:
-            el = block.find(string=re.compile(label, re.IGNORECASE))
-            if el and el.parent:
-                sib = el.parent.find_next_sibling()
-                return _text(sib) if sib else ""
-            return ""
-
-        title_el = block.find(["h2", "h3", "h4"])
-        title_text = _text(title_el) if title_el else ""
-        # Strip leading control ID from title
-        title = re.sub(r'^' + re.escape(control_id) + r'\s*[-—]?\s*', '', title_text, flags=re.IGNORECASE).strip()
-
-        params_table = block.find("table", id=re.compile("param", re.IGNORECASE))
-        refs_section = block.find(attrs={"class": re.compile("reference", re.IGNORECASE)})
-
-        controls.append({
-            "id": control_id,
-            "catalog": catalog,
-            "category": code.lower(),
-            "category_name": category_name,
-            "title": title,
-            "statement": _field("statement"),
-            "recommendation": _field("recommendation"),
-            "risk_statement": _field("risk"),
-            "parameters": _extract_parameters(params_table),
-            "references": _extract_references(refs_section),
-        })
-
+    controls = _parse_controls(soup, catalog, code)
+    for c in controls:
+        c.pop("_level", None)
     log.info(f"  {catalog}/{code}: {len(controls)} controls")
     return controls
 
 
 def _scrape_ssp_profiles(session: requests.Session) -> dict:
-    """
-    Returns {profile_name: {control_id: level (0|1|2)}} for all 8 profiles.
-    Level 0 = cardinal/mandatory, 1 = basic hygiene, 2 = best practice.
-
-    Each SSP profile page lists controls as <h3>XX-N: Title</h3> blocks.
-    The level for each control is given by a <p><b>Profile Level:</b>N</p>
-    tag that appears in the siblings after the h3 heading.
-    """
+    """Returns {profile_name: {control_id: level}}. Each profile page lists its controls
+    as 'XX-N: Title' headings with a 'Profile Level: N' bullet (L0 mandatory, L1 hygiene)."""
     profiles = {}
-    control_pat = re.compile(r'^([A-Z]{2}-\d+)', re.IGNORECASE)
-    level_pat = re.compile(r'Profile Level:\s*(\d+)', re.IGNORECASE)
-
     for profile_name, path in SSP_PROFILES.items():
-        url = urljoin(BASE, path)
-        soup = _get(url, session)
-        if not soup:
-            profiles[profile_name] = {}
-            continue
-
-        profile_controls = {}
-
-        # Each control is introduced by an <h3> heading like "SC-2: Dependency Management".
-        # Walk forward from each h3 until the next h3, searching for "Profile Level: N".
-        for h3 in soup.find_all("h3"):
-            m = control_pat.match(h3.get_text(strip=True))
-            if not m:
-                continue
-            control_id = m.group(1).upper()
-            sibling = h3.find_next_sibling()
-            while sibling and sibling.name != "h3":
-                lm = level_pat.search(sibling.get_text(strip=True))
-                if lm:
-                    profile_controls[control_id] = int(lm.group(1))
-                    break
-                sibling = sibling.find_next_sibling()
-
-        profiles[profile_name] = profile_controls
-        log.info(f"  {profile_name}: {len(profile_controls)} controls mapped")
-
+        soup = _get(urljoin(BASE, path), session)
+        found = {}
+        if soup:
+            for c in _parse_controls(soup, "ssp", "*"):
+                if c["_level"] is not None:
+                    found[c["id"]] = c["_level"]
+        profiles[profile_name] = found
+        log.info(f"  {profile_name}: {len(found)} controls mapped")
     return profiles
 
 
@@ -282,23 +208,42 @@ def _build_profile_index(profiles: dict) -> dict:
     return index
 
 
+def _degradation(out_dir: Path, controls: list, raw_profiles: dict) -> list:
+    """Compare a fresh scrape with the files already on disk; return reasons it looks broken."""
+    problems = []
+    if controls:
+        filled = sum(1 for c in controls if c["statement"] and c["recommendation"]) / len(controls)
+        if filled < 0.8:
+            problems.append(f"only {filled:.0%} of controls have statement+recommendation text (parser likely stale)")
+    else:
+        problems.append("no controls parsed")
+    empty = [n for n, v in raw_profiles.items() if not v]
+    if empty:
+        problems.append(f"profiles with 0 controls: {', '.join(empty)}")
+    old = out_dir / "cybersecurity_catalog.json"
+    if old.exists():
+        n_old = len(json.loads(old.read_text()))
+        n_new = sum(1 for c in controls if c["catalog"] == "cybersecurity")
+        if n_new < 0.8 * n_old:
+            problems.append(f"cybersecurity controls fell from {n_old} to {n_new}")
+    return problems
+
+
 def main():
     parser = argparse.ArgumentParser(description="Scrape Singapore SSP control catalogs")
     parser.add_argument("--output-dir", default="chatbot/data/ssp",
                         help="Directory to write JSON files (default: chatbot/data/ssp)")
     parser.add_argument("--delay", type=float, default=0.5,
                         help="Seconds between requests (default: 0.5)")
+    parser.add_argument("--force", action="store_true",
+                        help="Write even if the scrape looks degraded vs the existing files")
     args = parser.parse_args()
 
     out_dir = Path(args.output_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
     session = requests.Session()
-    session.headers["User-Agent"] = (
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-        "AppleWebKit/537.36 (KHTML, like Gecko) "
-        "Chrome/124.0.0.0 Safari/537.36"
-    )
+    session.headers["User-Agent"] = USER_AGENT
 
     # --- Scrape cybersecurity catalog ---
     log.info("Scraping cybersecurity catalog...")
@@ -319,6 +264,14 @@ def main():
     raw_profiles = _scrape_ssp_profiles(session)
     profile_index = _build_profile_index(raw_profiles)
 
+    # --- Guard: a layout change must not silently replace good data with empty fields ---
+    problems = _degradation(out_dir, cyber_controls + dss_controls, raw_profiles)
+    if problems and not args.force:
+        for pr in problems:
+            log.error(pr)
+        log.error("Refusing to overwrite %s (use --force to override). Nothing written.", out_dir)
+        sys.exit(2)
+
     # --- Write outputs ---
     cyber_path = out_dir / "cybersecurity_catalog.json"
     dss_path   = out_dir / "dss_catalog.json"
@@ -328,6 +281,11 @@ def main():
     dss_path.write_text(json.dumps(dss_controls, indent=2, ensure_ascii=False))
     ssp_path.write_text(json.dumps(profile_index, indent=2, ensure_ascii=False))
 
+    (out_dir / "ssp_meta.json").write_text(json.dumps({
+        "source": BASE, "fetched_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "cybersecurity_controls": len(cyber_controls), "dss_controls": len(dss_controls),
+        "profiles": {k: len(v) for k, v in raw_profiles.items()},
+    }, indent=2))
     log.info(f"Wrote {len(cyber_controls)} cybersecurity controls → {cyber_path}")
     log.info(f"Wrote {len(dss_controls)} DSS controls → {dss_path}")
     log.info(f"Wrote profile index for {len(profile_index)} controls → {ssp_path}")

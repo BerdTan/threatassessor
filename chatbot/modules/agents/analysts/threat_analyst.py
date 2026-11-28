@@ -268,7 +268,7 @@ class ThreatAnalyst(AnalystAgent):
                         controls_present
                     )
 
-                    # Enrich AI controls with GenAI SSP profile (GA-1–GA-8)
+                    # Enrich AI controls with GenAI SSP profile (GA-9–GA-23; GA-1–GA-8 were retired upstream 2026-11)
                     try:
                         from chatbot.modules.ssp_control_mapper import get_ssp_mapper
                         enriched_ai_controls = get_ssp_mapper().enrich_recommendations(
