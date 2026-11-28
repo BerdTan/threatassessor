@@ -1,0 +1,17 @@
+{
+  "source": "https://info.standards.tech.gov.sg",
+  "site_last_updated": "2026-11-19",
+  "fetched_at": "2026-11-28T03:07:16Z",
+  "cybersecurity_controls": 172,
+  "dss_controls": 92,
+  "profiles": {
+    "low_risk_cloud": 118,
+    "low_risk_onprem": 104,
+    "medium_risk_cloud": 118,
+    "high_risk_cloud_cii": 138,
+    "generative_ai": 15,
+    "digital_services_others": 92,
+    "digital_services_high_impact": 92,
+    "sandbox": 117
+  }
+}

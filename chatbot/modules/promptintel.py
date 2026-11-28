@@ -154,3 +154,28 @@ def gap_report(translations: List[Translation]) -> Dict[str, Any]:
             "gaps": {k: sorted(v) for k, v in sorted(gaps.items())},
             "unknown_taxonomy_ids": {k: sorted(v) for k, v in sorted(unknown.items())},
             "credit": CREDIT}
+
+
+def export_block(detect_rule_ids: Iterable[str], translations: Optional[List[Translation]] = None,
+                 crosswalk: Optional[dict] = None) -> Optional[Dict[str, Any]]:
+    """Citation block for ta-export: ids, versions and URLs only, never feed content (licence).
+
+    `crosswalk_matches`: for each fired DETECT rule, the IoPC techniques our crosswalk links it to
+    (offline, re-verifiable against policies/watch/iopc_crosswalk.yaml and the pinned release).
+    `feed_records`: only when the caller fetched a live feed and passes translations.
+    Returns None when there is nothing to cite.
+    """
+    cw = crosswalk or load_crosswalk()
+    fired = set(detect_rule_ids)
+    matches = [{"detect": m["detect"], "iopc": m["iopc"], "relation": m["relation"],
+                "confidence": m["confidence"], "status": m["status"]}
+               for m in cw["mappings"] if m["detect"] in fired]
+    feed = [t.citation() for t in (translations or []) if t.detect_ids and fired & set(t.detect_ids)]
+    if not matches and not feed:
+        return None
+    s = cw["source"]
+    return {"source": s["name"], "publisher": s["publisher"], "taxonomy_url": s["url"],
+            "version": s["version"], "content_digest": s["content_digest"],
+            "crosswalk": "policies/watch/iopc_crosswalk.yaml", "credit": CREDIT,
+            "crosswalk_matches": sorted(matches, key=lambda m: (m["detect"], m["iopc"])),
+            "feed_records": feed}

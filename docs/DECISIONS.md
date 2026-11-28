@@ -15,7 +15,9 @@ Read this file at the start of every session. After any significant decision abo
 
 **Shared base:** not extracted. Only one adapter uses the contract so far (Entry 259, Principle 1); extract at EW-1.
 
-**Left:** live smoke test, NOVA local scan, ta-export record-id citations.
+**ta-export citations (done):** `export_block()` adds an optional `promptintel` block to the bundle: release version and digest, taxonomy URL, credit, `crosswalk_matches` (for each DETECT rule that fired, its IoPC ids from our crosswalk; offline, re-verifiable) and `feed_records` (citations only, filled only when the caller passes live translations; `build_export` itself never calls the network). No feed text is embedded. Checked on a real report (`03_aws_3tier_boxing_bot`: 1 match); 421 tests pass.
+
+**Skipped:** local NOVA scan. The rule pack is Enterprise-only and we have a Community key; revisit only with an Enterprise plan.
 
 ---
 

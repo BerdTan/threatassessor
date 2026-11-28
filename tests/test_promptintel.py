@@ -72,3 +72,20 @@ def test_no_disk_writes(tmp_path, monkeypatch):
 def test_revoked_records_skipped():
     recs = pi.records_from_feed({"data": [{"id": "a", "revoked": True}, {"id": "b"}]}, REL)
     assert [r.record_id for r in recs] == ["b"]
+
+
+def test_export_block_cites_without_content():
+    b = pi.export_block(["DETECT-INJ-001", "DETECT-ZZZ-999"])
+    assert b["version"] == "2.2.0" and b["content_digest"] and "PromptIntel by SecurityBreak" in b["credit"]
+    assert b["crosswalk_matches"] and all(m["detect"] == "DETECT-INJ-001" for m in b["crosswalk_matches"])
+    assert set(b) == {"source", "publisher", "taxonomy_url", "version", "content_digest", "crosswalk",
+                      "credit", "crosswalk_matches", "feed_records"}
+    assert pi.export_block(["DETECT-ZZZ-999"]) is None
+
+
+def test_export_block_feed_records_only_when_rule_fired():
+    ts = pi.translate(pi.records_from_feed(FEED, REL))
+    fired = ts[0].detect_ids[0]
+    b = pi.export_block([fired], ts)
+    assert b["feed_records"] and b["feed_records"][0]["record_id"] == "syn-1"
+    assert "description" not in b["feed_records"][0]

@@ -311,6 +311,7 @@ def build_export(
     brain_quality: Optional[Dict] = None,
     brain_annotations: Optional[Dict] = None,
     tawatch_annotations: Optional[Dict] = None,
+    promptintel_translations: Optional[list] = None,
 ) -> Dict[str, Any]:
     """
     Assemble ta_export.json for one architecture.
@@ -347,6 +348,16 @@ def build_export(
         "security_findings": [f for f in ocsf if f.get("class_uid") == 2001],
         "otm":          _build_otm(gt, arch_name),
     }
+    # PromptIntel citations (PI-1): ids/versions/URLs only, no feed content (licence, Entry 267)
+    try:
+        from chatbot.modules.promptintel import export_block
+        fired = [f.get("unmapped", {}).get("rule_id") for f in export["detect_findings"]]
+        pi_block = export_block([r for r in fired if r], promptintel_translations)
+        if pi_block:
+            export["promptintel"] = pi_block
+    except Exception:
+        pass
+
     if brain_annotations:
         export["brain_annotations"] = brain_annotations
 

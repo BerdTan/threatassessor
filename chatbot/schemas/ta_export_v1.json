@@ -658,6 +658,14 @@
     },
     "otm": {
       "$ref": "#/$defs/OTMSection"
+    },
+    "promptintel": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "Optional. IoPC citations (ids, release version, digest, URLs; no feed content). Credit: PromptIntel by SecurityBreak.",
+      "additionalProperties": true
     }
   },
   "required": [
