@@ -379,7 +379,7 @@ def sync_skill_metadata() -> None:
 _REQUIRED_FIELDS = [
     "id", "name", "domain", "description", "severity",
     "conditions", "actions", "kill_chain_stage",
-    "ocsf_type_uid", "csa_art", "atlas_tactic",
+    "ocsf_type_uid", "csa_art",
 ]
 # Core vocab from YAML header; block_deployment/flag_for_review are extended SOC-label
 # actions used in rules without a hard pipeline execution path (evaluator passes them
@@ -414,15 +414,47 @@ _LINEAGE_SOURCES = {
 }
 
 
+def _load_atlas_tactics() -> dict:
+    """ATLAS tactic id -> stage-style name, from the local ATLAS data (no network)."""
+    import yaml
+    path = REPO_ROOT / "chatbot" / "data" / "atlas" / "tactics.yaml"
+    return {t["id"]: re.sub(r"\W+", "_", t["name"].lower()) for t in yaml.safe_load(path.read_text())}
+
+
+def _atlas_tactic_problem(rule: dict, atlas: dict) -> str:
+    """Return why a rule's atlas_tactic is wrong, or '' if it is acceptable.
+
+    The value must be a real ATLAS tactic id. When kill_chain_stage is itself an ATLAS
+    tactic name the two must agree. A blank is allowed only with atlas_tactic_note.
+    """
+    tactic = rule.get("atlas_tactic")
+    stage = rule.get("kill_chain_stage")
+    if tactic == "":
+        return "" if rule.get("atlas_tactic_note") else "blank without atlas_tactic_note"
+    if tactic not in atlas:
+        return f"{tactic!r} is not an ATLAS tactic id"
+    if stage in atlas.values() and atlas[tactic] != stage and not rule.get("atlas_tactic_note"):
+        return f"{tactic} is {atlas[tactic]!r} but kill_chain_stage is {stage!r}"
+    return ""
+
+
 def _dq_schema(rules: list) -> tuple[int, int]:
-    """Check 1 — required field presence. Returns (pass_count, fail_count)."""
+    """Check 1 — required field presence and atlas_tactic value. Returns (pass_count, fail_count)."""
     print(f"  {BOLD('1. Schema completeness')}\n")
     passed = failed = 0
+    atlas = _load_atlas_tactics()
     for r in rules:
         missing = [f for f in _REQUIRED_FIELDS if not r.get(f)]
+        if "atlas_tactic" not in r:
+            missing.append("atlas_tactic")
         if missing:
             failed += 1
             print(f"     {RED('✗')} {r.get('id','?'):<16}  missing: {', '.join(missing)}")
+            continue
+        problem = _atlas_tactic_problem(r, atlas)
+        if problem:
+            failed += 1
+            print(f"     {RED('✗')} {r.get('id','?'):<16}  atlas_tactic: {problem}")
         else:
             passed += 1
     if failed == 0:

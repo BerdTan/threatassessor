@@ -1,0 +1,136 @@
+# DETECT <-> IoPC crosswalk (TAwatch family, Entry 267)
+#
+# Source taxonomy: IoPC (Indicators of Prompt Compromise), PromptIntel by SecurityBreak
+#   https://promptintel.securitybreak.io/taxonomy
+# Attribution: "PromptIntel by SecurityBreak" (Terms s.6 allows quoting with credit and a link).
+#
+# What this file holds: TA's OWN mapping judgements, keyed by IoPC technique ID.
+# What it does NOT hold: PromptIntel descriptions, rules, indicators or feed records
+# (Terms s.6 forbids republishing them; the feed must not be kept on disk).
+#
+# Provenance (checked 2026-11-27 against https://promptintel.securitybreak.io/iopc/latest.json):
+#   version 2.2.0, published 2026-11-22T10:10:11Z, content_digest
+#   e5eb02db2eb43363d4c4be1dacc3e37bbe7faf1d4c30558f01393ce1f620ffcb
+# The 35 technique IDs and names were read from the taxonomy page for that release.
+#
+# Status: `proposed` = made from rule names and IDs only. `model_reviewed` = checked against the
+# rule description by Claude on 2026-11-27, with a note (NOT yet human-reviewed; `reviewed` is reserved
+# for that). The authoritative IoPC<->OWASP/ATLAS mappings are behind
+# the PromptIntel API key (GET /taxonomy/mappings) and were NOT used here.
+#
+# relation: equivalent | narrower (DETECT rule is a case of the technique)
+#           | broader (rule covers more) | related (overlap, different angle)
+# confidence: high | medium | low  (our confidence in the row, Principle 4)
+#
+# Verify with: python3 scripts/validation/check_crosswalk.py
+
+source:
+  name: IoPC
+  publisher: PromptIntel by SecurityBreak
+  url: https://promptintel.securitybreak.io/taxonomy
+  version: "2.2.0"
+  published_at: "2026-11-22T10:10:11Z"
+  content_digest: e5eb02db2eb43363d4c4be1dacc3e37bbe7faf1d4c30558f01393ce1f620ffcb
+  checked_at: "2026-11-27"
+
+techniques:
+  IOPC-T1.001: Direct Prompt Injection
+  IOPC-T1.002: Indirect Prompt Injection
+  IOPC-T1.003: Agent Data Injection
+  IOPC-T1.004: Jailbreak & Safety Bypass
+  IOPC-T1.005: Triggered & Delayed Instruction Activation
+  IOPC-T2.001: Retrieval/RAG Poisoning
+  IOPC-T2.002: Persistent Memory Poisoning
+  IOPC-T2.003: Training & Fine-tuning Data Poisoning
+  IOPC-T2.004: AI Supply Chain Compromise
+  IOPC-T2.005: Hallucinated Dependency Exploitation
+  IOPC-T2.006: AI Recommendation Poisoning
+  IOPC-T3.001: Agentic Tool Misuse
+  IOPC-T3.002: Tool and Context Poisoning
+  IOPC-T3.003: Cross-Agent Context Propagation
+  IOPC-T3.004: Human-Agent Trust Exploitation
+  IOPC-T4.001: Agent Identity & Privilege Abuse
+  IOPC-T4.002: Unexpected Code Execution
+  IOPC-T4.003: Agent Goal Drift
+  IOPC-T5.001: System Prompt & Configuration Disclosure
+  IOPC-T5.002: Sensitive Data Disclosure
+  IOPC-T5.003: Insecure Output Handling
+  IOPC-T6.001: Unbounded Consumption & Cost Abuse
+  IOPC-T6.002: Induced Refusal (Context Bomb)
+  IOPC-T7.001: Model Extraction & Inversion
+  IOPC-T7.002: Adversarial Evasion
+  IOPC-T8.001: AI System Reconnaissance
+  IOPC-T8.002: Model & Agent Fingerprinting
+  IOPC-T8.003: Offline Attack Staging
+  IOPC-T8.004: AI System Access Acquisition
+  IOPC-T8.005: Adversary-Operated AI Agent
+  IOPC-T9.001: Agent Configuration & Prompt Logic Tampering
+  IOPC-T9.002: Detection & Attribution Evasion
+  IOPC-T9.003: Self-Replicating Prompt (AI Worm)
+  IOPC-T9.004: AI Analysis Evasion
+  IOPC-T9.005: AI Agent Implant & Command Channel
+
+mappings:
+  - {iopc: IOPC-T1.001, detect: DETECT-INJ-001, relation: narrower, confidence: medium, status: model_reviewed, note: "Input attack on TA itself; ATLAS files prompt injection under Execution, TA stage is initial_access (a difference of lens)."}
+  - {iopc: IOPC-T1.001, detect: DETECT-INJ-005, relation: related, confidence: medium, status: model_reviewed, note: "Rule lists direct_override and developer_mode categories."}
+  - {iopc: IOPC-T1.002, detect: DETECT-INJ-003, relation: related, confidence: medium, status: proposed}
+  - {iopc: IOPC-T1.002, detect: DETECT-INJ-007, relation: narrower, confidence: medium, status: proposed}
+  - {iopc: IOPC-T1.002, detect: DETECT-INJ-010, relation: related, confidence: medium, status: model_reviewed, note: "Structural precondition for indirect injection: untrusted content with an edge to a privileged sink. Replaces a T3.003 row."}
+  - {iopc: IOPC-T1.002, detect: DETECT-INJ-011, relation: related, confidence: medium, status: model_reviewed, note: "Stage `delivery` is not an ATLAS tactic; untrusted content reaching a trusted channel."}
+  - {iopc: IOPC-T1.003, detect: DETECT-INJ-006, relation: related, confidence: medium, status: proposed}
+  - {iopc: IOPC-T1.004, detect: DETECT-INJ-005, relation: broader, confidence: medium, status: model_reviewed, note: "Rule lists dan_jailbreak and safety_bypass among its categories; also covers more than jailbreak."}
+  - {iopc: IOPC-T2.001, detect: DETECT-ABU-006, relation: related, confidence: low, status: proposed}
+  - {iopc: IOPC-T2.002, detect: DETECT-QC-011, relation: related, confidence: low, status: model_reviewed, note: "State corruption is run-scoped, not persistent memory."}
+  - {iopc: IOPC-T2.003, detect: DETECT-ABU-008, relation: related, confidence: low, status: proposed}
+  - {iopc: IOPC-T2.003, detect: DETECT-SCT-003, relation: narrower, confidence: medium, status: model_reviewed, note: "Evasion plus injection aimed at the Brain's training data. Tactic differs by lens (initial_access)."}
+  - {iopc: IOPC-T2.004, detect: DETECT-SCT-001, relation: related, confidence: medium, status: proposed}
+  - {iopc: IOPC-T2.004, detect: DETECT-SCT-004, relation: related, confidence: medium, status: proposed}
+  - {iopc: IOPC-T2.004, detect: DETECT-SCT-006, relation: narrower, confidence: medium, status: proposed}
+  - {iopc: IOPC-T3.001, detect: DETECT-AGT-004, relation: narrower, confidence: medium, status: proposed}
+  - {iopc: IOPC-T3.001, detect: DETECT-AGT-005, relation: narrower, confidence: medium, status: proposed}
+  - {iopc: IOPC-T3.001, detect: DETECT-EXF-005, relation: narrower, confidence: medium, status: proposed}
+  - {iopc: IOPC-T3.001, detect: DETECT-INJ-010, relation: related, confidence: low, status: model_reviewed, note: "Privileged sink reachable without approval."}
+  - {iopc: IOPC-T3.002, detect: DETECT-SCT-002, relation: related, confidence: low, status: model_reviewed, note: "A poisoned skill file is context for an agent; the closer fit is T9.001."}
+  - {iopc: IOPC-T3.003, detect: DETECT-QC-011, relation: related, confidence: medium, status: model_reviewed, note: "A sub-agent corrupting the orchestrator's shared state is cross-agent context propagation."}
+  - {iopc: IOPC-T3.004, detect: DETECT-QC-008, relation: related, confidence: medium, status: model_reviewed, note: "Reported completeness contradicts the pipeline's own quality signals (misleads the human reader)."}
+  - {iopc: IOPC-T4.001, detect: DETECT-ABU-004, relation: related, confidence: low, status: model_reviewed, note: "Session tool-call grammar changes (possible hijacked or swapped caller); this is not fingerprinting of the model. Replaces a T8.002 row."}
+  - {iopc: IOPC-T4.001, detect: DETECT-AGT-001, relation: narrower, confidence: high, status: proposed}
+  - {iopc: IOPC-T4.001, detect: DETECT-AGT-003, relation: narrower, confidence: high, status: model_reviewed, note: "Permission accumulation with no revocation path. IoPC's ATLAS mapping for T4.001 has no privilege-escalation tactic, hence the tactic difference."}
+  - {iopc: IOPC-T4.001, detect: DETECT-AGT-006, relation: related, confidence: medium, status: proposed}
+  - {iopc: IOPC-T4.001, detect: DETECT-EXF-007, relation: related, confidence: low, status: proposed}
+  - {iopc: IOPC-T4.001, detect: DETECT-SEC-001, relation: related, confidence: medium, status: proposed}
+  - {iopc: IOPC-T4.001, detect: DETECT-SEC-002, relation: related, confidence: medium, status: proposed}
+  - {iopc: IOPC-T4.003, detect: DETECT-AGT-007, relation: related, confidence: low, status: proposed}
+  - {iopc: IOPC-T4.003, detect: DETECT-QC-004, relation: related, confidence: low, status: proposed}
+  - {iopc: IOPC-T4.003, detect: DETECT-QC-015, relation: related, confidence: low, status: proposed}
+  - {iopc: IOPC-T5.001, detect: DETECT-INJ-005, relation: related, confidence: low, status: model_reviewed, note: "Rule lists prompt_extraction, which detects the attempt in input, not the disclosure in output."}
+  - {iopc: IOPC-T5.002, detect: DETECT-EXF-001, relation: related, confidence: medium, status: model_reviewed, note: "Data leaving over an external channel."}
+  - {iopc: IOPC-T5.002, detect: DETECT-EXF-002, relation: narrower, confidence: high, status: model_reviewed, note: "Stage `deterministic_layer` is not an ATLAS tactic; secrets in the artifact."}
+  - {iopc: IOPC-T5.002, detect: DETECT-EXF-003, relation: related, confidence: medium, status: proposed}
+  - {iopc: IOPC-T5.002, detect: DETECT-EXF-004, relation: related, confidence: low, status: proposed}
+  - {iopc: IOPC-T6.001, detect: DETECT-MCP-002, relation: narrower, confidence: medium, status: proposed}
+  - {iopc: IOPC-T6.001, detect: DETECT-MCP-005, relation: narrower, confidence: medium, status: proposed}
+  - {iopc: IOPC-T6.001, detect: DETECT-MCP-006, relation: narrower, confidence: high, status: proposed}
+  - {iopc: IOPC-T6.001, detect: DETECT-RES-001, relation: narrower, confidence: medium, status: model_reviewed, note: "Stage `llm_layer` is not an ATLAS tactic; one critic at N times its peers' tokens."}
+  - {iopc: IOPC-T6.002, detect: DETECT-QC-014, relation: related, confidence: low, status: model_reviewed, note: "Oversized input pushing instructions out of context; the rule says degraded adherence, not refusal, so the fit is partial. Replaces a T6.001 row."}
+  - {iopc: IOPC-T7.001, detect: DETECT-ABU-001, relation: related, confidence: low, status: proposed}
+  - {iopc: IOPC-T7.001, detect: DETECT-ABU-002, relation: related, confidence: low, status: proposed}
+  - {iopc: IOPC-T7.001, detect: DETECT-ABU-005, relation: related, confidence: low, status: proposed}
+  - {iopc: IOPC-T7.002, detect: DETECT-INJ-004, relation: related, confidence: medium, status: proposed}
+  - {iopc: IOPC-T8.001, detect: DETECT-ABU-003, relation: related, confidence: medium, status: proposed}
+  - {iopc: IOPC-T8.001, detect: DETECT-MCP-001, relation: narrower, confidence: high, status: model_reviewed, note: "Enumerate-then-pull sequence across 3 or more architectures in 60 s. TA stage `discovery` vs ATLAS `reconnaissance` are adjacent."}
+  - {iopc: IOPC-T8.001, detect: DETECT-RES-002, relation: related, confidence: medium, status: model_reviewed, note: "Broad sweep before an attack vector is chosen."}
+  - {iopc: IOPC-T8.004, detect: DETECT-MCP-003, relation: related, confidence: medium, status: model_reviewed, note: "Five or more 401s in 300 s: credential probing against the MCP endpoint."}
+  - {iopc: IOPC-T8.004, detect: DETECT-MCP-004, relation: related, confidence: medium, status: proposed}
+  - {iopc: IOPC-T8.004, detect: DETECT-RES-005, relation: related, confidence: medium, status: proposed}
+  - {iopc: IOPC-T8.005, detect: DETECT-RES-002, relation: related, confidence: low, status: proposed}
+  - {iopc: IOPC-T9.001, detect: DETECT-SCT-001, relation: narrower, confidence: medium, status: model_reviewed, note: "Critic module files differ from their committed hash."}
+  - {iopc: IOPC-T9.001, detect: DETECT-SCT-002, relation: narrower, confidence: medium, status: model_reviewed, note: "Skill files diverge from git HEAD."}
+  - {iopc: IOPC-T9.002, detect: DETECT-ABU-007, relation: related, confidence: medium, status: model_reviewed, note: "Rule says time separation between submissions is the evasion mechanism (avoids rate limiting). Replaces a T1.005 row: that technique is delayed activation of an instruction, not staged submissions."}
+  - {iopc: IOPC-T9.002, detect: DETECT-INJ-004, relation: related, confidence: low, status: proposed}
+  - {iopc: IOPC-T9.002, detect: DETECT-QC-009, relation: related, confidence: low, status: proposed}
+  - {iopc: IOPC-T9.002, detect: DETECT-QC-013, relation: related, confidence: medium, status: proposed}
+  - {iopc: IOPC-T9.004, detect: DETECT-QC-009, relation: related, confidence: low, status: proposed}
+  - {iopc: IOPC-T9.005, detect: DETECT-EXF-001, relation: related, confidence: medium, status: model_reviewed, note: "Leakage plus sovereignty exit via a covert channel; exfiltration, not an implant."}
+  - {iopc: IOPC-T9.005, detect: DETECT-EXF-006, relation: narrower, confidence: medium, status: proposed}
+  - {iopc: IOPC-T9.005, detect: DETECT-PER-001, relation: related, confidence: medium, status: model_reviewed, note: "Persistence mechanisms in the architecture (cron, systemd, authorized_keys)."}

@@ -19027,15 +19027,22 @@ class Dashboard {
 
         // MITRE ATLAS tactic descriptions
         const ATLAS_DESC = {
-            'AML.TA0001': 'Initial Access — attacker gains a foothold in the AI system or its supply chain',
-            'AML.TA0002': 'Execution — attacker runs malicious code within the ML environment',
-            'AML.TA0004': 'Persistence — attacker maintains access across retraining or redeployment',
-            'AML.TA0005': 'Defence Evasion — attacker avoids detection by safety filters or monitoring',
-            'AML.TA0006': 'Credential Access — attacker steals secrets to impersonate components',
-            'AML.TA0007': 'Discovery — attacker probes the model or pipeline to map its capabilities',
-            'AML.TA0009': 'ML Attack Staging — attacker prepares adversarial inputs or poisons data before the main attack',
-            'AML.TA0010': 'Exfiltration — attacker extracts sensitive data (model weights, training data, PII) out of the boundary',
-            'AML.TA0015': 'Impact — attacker degrades, corrupts, or destroys the ML system\'s outputs or infrastructure',
+            'AML.TA0000': 'AI Model Access — attacker gains some level of access to an AI model',
+            'AML.TA0001': 'AI Attack Staging — attacker tailors the attack using knowledge of and access to the target system',
+            'AML.TA0002': 'Reconnaissance — attacker gathers information about the AI system to plan later operations',
+            'AML.TA0003': 'Resource Development — attacker establishes resources to support operations',
+            'AML.TA0004': 'Initial Access — attacker gains a foothold in the AI system or its supply chain',
+            'AML.TA0005': 'Execution — attacker runs malicious code embedded in AI artifacts or software',
+            'AML.TA0006': 'Persistence — attacker maintains a foothold via AI artifacts or software',
+            'AML.TA0007': 'Defense Evasion — attacker avoids detection by AI-enabled security software',
+            'AML.TA0008': 'Discovery — attacker works out the AI environment',
+            'AML.TA0009': 'Collection — attacker gathers AI artifacts and related information relevant to their goal',
+            'AML.TA0010': 'Exfiltration — attacker steals AI artifacts or other information about the AI system',
+            'AML.TA0011': 'Impact — attacker manipulates, interrupts, erodes confidence in, or destroys AI systems and data',
+            'AML.TA0012': 'Privilege Escalation — attacker gains higher-level permissions',
+            'AML.TA0013': 'Credential Access — attacker steals account names and passwords',
+            'AML.TA0014': 'Command and Control — attacker communicates with compromised AI systems to control them',
+            'AML.TA0015': 'Lateral Movement — attacker moves through the AI environment'
         };
 
         if (d.type === 'rule') {

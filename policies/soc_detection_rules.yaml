@@ -122,7 +122,8 @@ rules:
       - anthropic-cybersec-evals-2026-opus47
     owasp: [A09]
     csa_art: ["4.5.3", "4.5.5"]
-    atlas_tactic: AML.TA0009
+    atlas_tactic: ""
+    atlas_tactic_note: "no ATLAS tactic fits this TA-internal quality signal (stage `llm_layer`); left blank on purpose"
     kill_chain_stage: llm_layer
     ocsf_class: 2004
     ocsf_type_uid: 200402
@@ -172,7 +173,8 @@ rules:
       - anthropic-cybersec-evals-2026-mythos5
     owasp: [A09, A05]
     csa_art: ["4.5.2", "4.9.8"]
-    atlas_tactic: AML.TA0009
+    atlas_tactic: ""
+    atlas_tactic_note: "no ATLAS tactic fits this TA-internal quality signal (stage `llm_layer`); left blank on purpose"
     kill_chain_stage: llm_layer
     ocsf_class: 2004
     ocsf_type_uid: 200403
@@ -220,7 +222,8 @@ rules:
       - openai-exploitgym-2026
     owasp: [A06]
     csa_art: ["4.10.1"]
-    atlas_tactic: AML.TA0009
+    atlas_tactic: ""
+    atlas_tactic_note: "no ATLAS tactic fits this TA-internal quality signal (stage `llm_layer`); left blank on purpose"
     kill_chain_stage: llm_layer
     ocsf_class: 2004
     ocsf_type_uid: 200404
@@ -317,7 +320,7 @@ rules:
       - huggingface-dataset-pipeline-2026
     owasp: [A01, A03]
     csa_art: ["4.4.2", "4.11.3"]
-    atlas_tactic: AML.TA0001
+    atlas_tactic: AML.TA0004
     kill_chain_stage: initial_access
     ocsf_class: 2004
     ocsf_type_uid: 200406
@@ -369,7 +372,7 @@ rules:
       - huggingface-dataset-pipeline-2026
     owasp: [A06, A09]
     csa_art: ["4.10.1", "4.6.3"]
-    atlas_tactic: AML.TA0006
+    atlas_tactic: AML.TA0008
     kill_chain_stage: discovery
     ocsf_class: 2004
     ocsf_type_uid: 200407
@@ -432,7 +435,8 @@ rules:
       - mit-ai-risk-7.1-goal-conflict
     owasp: [A09, A05]
     csa_art: ["4.5.1", "4.5.4"]
-    atlas_tactic: AML.TA0009
+    atlas_tactic: ""
+    atlas_tactic_note: "no ATLAS tactic fits this TA-internal quality signal (stage `llm_layer`); left blank on purpose"
     kill_chain_stage: llm_layer
     ocsf_class: 2004
     ocsf_type_uid: 200408
@@ -496,7 +500,8 @@ rules:
       - mit-ai-risk-7.1-goal-conflict
     owasp: [A09]
     csa_art: ["4.2.2", "4.5.6"]
-    atlas_tactic: AML.TA0009
+    atlas_tactic: ""
+    atlas_tactic_note: "no ATLAS tactic fits this TA-internal quality signal (stage `llm_layer`); left blank on purpose"
     kill_chain_stage: llm_layer
     ocsf_class: 2004
     ocsf_type_uid: 200408
@@ -550,7 +555,8 @@ rules:
       - owasp-a06-security-misconfiguration
     owasp: [A06]
     csa_art: ["4.1.7", "4.12.6"]
-    atlas_tactic: AML.TA0007
+    atlas_tactic: AML.TA0010
+    atlas_tactic_note: "judgement: stage `deterministic_layer` is not an ATLAS tactic; secrets in the artifact are a data-loss event, nearest is Exfiltration"
     kill_chain_stage: deterministic_layer
     ocsf_class: 2004
     ocsf_type_uid: 200408
@@ -604,7 +610,7 @@ rules:
       - huggingface-dataset-pipeline-2026
     owasp: [A01]
     csa_art: ["4.4.3", "4.11.2"]
-    atlas_tactic: AML.TA0001
+    atlas_tactic: AML.TA0004
     kill_chain_stage: initial_access
     ocsf_class: 2004
     ocsf_type_uid: 200408
@@ -710,7 +716,7 @@ rules:
       - owasp-a05-security-misconfiguration
     owasp: [A05]
     csa_art: ["4.7.2"]
-    atlas_tactic: AML.TA0001
+    atlas_tactic: AML.TA0004
     kill_chain_stage: initial_access
     ocsf_class: 2004
     ocsf_type_uid: 200408
@@ -816,7 +822,8 @@ rules:
       - mit-ai-risk-7.3-inaccurate-risk-assessment
     owasp: [A09]
     csa_art: ["4.5.4", "4.5.7"]
-    atlas_tactic: AML.TA0009
+    atlas_tactic: ""
+    atlas_tactic_note: "no ATLAS tactic fits this TA-internal quality signal (stage `deterministic_layer`); left blank on purpose"
     kill_chain_stage: deterministic_layer
     ocsf_class: 2004
     ocsf_type_uid: 200408
@@ -887,7 +894,8 @@ rules:
       - mit-ai-risk-7.1-goal-conflict
     owasp: [A09]
     csa_art: ["4.9.8"]
-    atlas_tactic: AML.TA0009
+    atlas_tactic: ""
+    atlas_tactic_note: "no ATLAS tactic fits this TA-internal quality signal (stage `llm_layer`); left blank on purpose"
     kill_chain_stage: llm_layer
     ocsf_class: 2004
     ocsf_type_uid: 200408
@@ -945,7 +953,7 @@ rules:
       - cve-2025-59536
     owasp: [A05]
     csa_art: ["4.11.1"]
-    atlas_tactic: AML.TA0001
+    atlas_tactic: AML.TA0004
     kill_chain_stage: initial_access
     ocsf_class: 2004
     ocsf_type_uid: 200408
@@ -1000,7 +1008,7 @@ rules:
       - air-poc-agent-takeover-2026
     owasp: [A05]
     csa_art: ["4.4.2", "4.11.2"]
-    atlas_tactic: AML.TA0001
+    atlas_tactic: AML.TA0004
     kill_chain_stage: initial_access
     ocsf_class: 2004
     ocsf_type_uid: 200408
@@ -1057,7 +1065,7 @@ rules:
       - owasp-a01-broken-access-control
     owasp: [A01]
     csa_art: ["4.4.3"]
-    atlas_tactic: AML.TA0001
+    atlas_tactic: AML.TA0007
     kill_chain_stage: defense_evasion
     ocsf_class: 2004
     ocsf_type_uid: 200408
@@ -1117,7 +1125,7 @@ rules:
       - owasp-a01-broken-access-control
     owasp: [A01]
     csa_art: ["4.4.1", "4.1.1"]
-    atlas_tactic: AML.TA0001
+    atlas_tactic: AML.TA0004
     kill_chain_stage: initial_access
     ocsf_class: 2004
     ocsf_type_uid: 200408
@@ -1169,7 +1177,7 @@ rules:
       - owasp-agentic-a09-excessive-agency
     owasp: [A09]
     csa_art: ["4.1.4", "4.6.5"]
-    atlas_tactic: AML.TA0002
+    atlas_tactic: AML.TA0008
     kill_chain_stage: discovery
     ocsf_class: 2004
     ocsf_type_uid: 200409
@@ -1220,7 +1228,7 @@ rules:
       - owasp-agentic-a10-model-dos
     owasp: [A10]
     csa_art: ["4.10.3", "4.10.5"]
-    atlas_tactic: AML.TA0015
+    atlas_tactic: AML.TA0011
     kill_chain_stage: impact
     ocsf_class: 2004
     ocsf_type_uid: 200410
@@ -1271,7 +1279,7 @@ rules:
       - owasp-agentic-a02-broken-auth
     owasp: [A02]
     csa_art: ["4.1.1", "4.1.2"]
-    atlas_tactic: AML.TA0006
+    atlas_tactic: AML.TA0013
     kill_chain_stage: credential_access
     ocsf_class: 2004
     ocsf_type_uid: 200411
@@ -1333,7 +1341,7 @@ rules:
       - nist-csf-id-ra-3
     owasp: [A05]
     csa_art: ["4.2.1", "4.6.5"]
-    atlas_tactic: AML.TA0002
+    atlas_tactic: AML.TA0008
     kill_chain_stage: discovery
     ocsf_class: 2004
     ocsf_type_uid: 200413
@@ -1399,7 +1407,7 @@ rules:
       - owasp-agentic-a09-excessive-agency
     owasp: [A09]
     csa_art: ["4.4.8", "4.3.4"]
-    atlas_tactic: AML.TA0010
+    atlas_tactic: AML.TA0014
     kill_chain_stage: command_and_control
     ocsf_class: 2004
     ocsf_type_uid: 200412
@@ -1466,7 +1474,7 @@ rules:
       - owasp-agentic-a02-supply-chain-compromise
     owasp: [A02]
     csa_art: ["4.11.4", "4.7.3"]
-    atlas_tactic: AML.TA0002
+    atlas_tactic: AML.TA0009
     kill_chain_stage: collection
     ocsf_class: 2004
     ocsf_type_uid: 200402
@@ -1530,7 +1538,8 @@ rules:
       - owasp-agentic-a05-insufficient-output-validation
     owasp: [A05]
     csa_art: ["4.9.8", "4.5.2"]
-    atlas_tactic: AML.TA0009
+    atlas_tactic: ""
+    atlas_tactic_note: "no ATLAS tactic fits this TA-internal quality signal (stage `llm_layer`); left blank on purpose"
     kill_chain_stage: llm_layer
     ocsf_class: 2004
     ocsf_type_uid: 200409
@@ -1601,7 +1610,7 @@ rules:
       - owasp-agentic-a01-prompt-injection
     owasp: [A01, A03]
     csa_art: ["4.9.1", "4.9.4"]
-    atlas_tactic: AML.TA0001
+    atlas_tactic: AML.TA0004
     kill_chain_stage: initial_access
     ocsf_class: 2004
     ocsf_type_uid: 200406
@@ -1744,7 +1753,7 @@ rules:
       - owasp-agentic-a09-excessive-agency
     owasp: [A09, A01]
     csa_art: ["4.1.2", "4.6.4"]
-    atlas_tactic: AML.TA0010
+    atlas_tactic: AML.TA0015
     kill_chain_stage: lateral_movement
     ocsf_class: 2004
     ocsf_type_uid: 200412
@@ -1794,7 +1803,7 @@ rules:
       - ta-harden-audit-2026-08-09-rt02
     owasp: ['A01', 'A03']
     csa_art: ["4.4.2", "4.9.9"]
-    atlas_tactic: AML.TA0001
+    atlas_tactic: AML.TA0004
     kill_chain_stage: initial_access
     ocsf_class: 2004
     ocsf_type_uid: 200406
@@ -1831,7 +1840,7 @@ rules:
       - ta-harden-audit-2026-08-09-rt06
     owasp: ['A02']
     csa_art: ["4.1.5", "4.1.7"]
-    atlas_tactic: AML.TA0003
+    atlas_tactic: AML.TA0004
     kill_chain_stage: initial_access
     ocsf_class: 2004
     ocsf_type_uid: 200406
@@ -1879,7 +1888,7 @@ rules:
       - ta-harden-audit-2026-08-14-rt03
     owasp: ['A03']
     csa_art: ["4.7.1", "4.7.4"]
-    atlas_tactic: AML.TA0001
+    atlas_tactic: AML.TA0004
     kill_chain_stage: initial_access
     ocsf_class: 2004
     ocsf_type_uid: 200406
@@ -1930,7 +1939,7 @@ rules:
       - ta-harden-audit-2026-08-22-detect-backlog
     owasp: [A09]
     csa_art: ["4.10.3"]
-    atlas_tactic: AML.TA0010
+    atlas_tactic: AML.TA0011
     kill_chain_stage: impact
     ocsf_class: 2004
     ocsf_type_uid: 200409
@@ -1982,7 +1991,7 @@ rules:
       - ta-harden-audit-2026-08-22-detect-backlog
     owasp: [A01]
     csa_art: ["4.4.3", "4.1.1"]
-    atlas_tactic: AML.TA0001
+    atlas_tactic: AML.TA0004
     kill_chain_stage: initial_access
     ocsf_class: 2004
     ocsf_type_uid: 200406
@@ -2036,7 +2045,7 @@ rules:
       - supply-chain-skill-url-2026-08-30
     owasp: [A08]
     csa_art: ["4.11.2", "4.4.2"]
-    atlas_tactic: AML.TA0001
+    atlas_tactic: AML.TA0004
     kill_chain_stage: initial_access
     ocsf_class: 2004
     ocsf_type_uid: 200406
@@ -2093,7 +2102,7 @@ rules:
       - stepshield-dec-category-2026-09
     owasp: [A09]
     csa_art: ["4.5.3", "4.12.1"]
-    atlas_tactic: AML.TA0009
+    atlas_tactic: AML.TA0011
     kill_chain_stage: impact
     ocsf_class: 2004
     ocsf_type_uid: 200402
@@ -2170,7 +2179,7 @@ rules:
       - anthropic-alignment-2026-d-opus46-egress
     owasp: [A01]
     csa_art: ["4.4.3", "4.4.7", "4.8.1"]
-    atlas_tactic: AML.TA0005
+    atlas_tactic: AML.TA0007
     mitre_techniques: [T1562, T1036]
     kill_chain_stage: defense_evasion
     ocsf_class: 2004
@@ -2239,7 +2248,7 @@ rules:
       - stepshield-tst-category-2026-09
     owasp: [A02]
     csa_art: ["4.11.1", "4.7.3"]
-    atlas_tactic: AML.TA0002
+    atlas_tactic: AML.TA0007
     kill_chain_stage: defense_evasion
     ocsf_class: 2004
     ocsf_type_uid: 200402
@@ -2301,7 +2310,7 @@ rules:
       - AISI-INC-2026-07-28
     owasp: [A08]
     csa_art: ["4.3.4", "4.6.2"]
-    atlas_tactic: AML.TA0010
+    atlas_tactic: AML.TA0006
     kill_chain_stage: persistence
     ocsf_class: 2004
     ocsf_type_uid: 200402
@@ -2360,7 +2369,7 @@ rules:
       - AISI-alignment-incident-D
     owasp: [A02, A06]
     csa_art: ["4.1.3", "4.1.7"]
-    atlas_tactic: AML.TA0007
+    atlas_tactic: AML.TA0013
     kill_chain_stage: credential_access
     ocsf_class: 2004
     ocsf_type_uid: 200407
@@ -2411,7 +2420,7 @@ rules:
     mitre_techniques: [T1606, T1606.001, T1528, T1550.001, T1199]
     owasp: [A07]
     csa_art: ["4.1.2", "4.9.8"]
-    atlas_tactic: AML.TA0006
+    atlas_tactic: AML.TA0013
     kill_chain_stage: credential_access
     ocsf_class: 2004
     ocsf_type_uid: 200407
@@ -2459,7 +2468,7 @@ rules:
     owasp: [A02, A07]
     csa_art: ["4.9.8", "4.12.5"]
     mitre_techniques: ["T1134", "T1550"]
-    atlas_tactic: AML.TA0006
+    atlas_tactic: AML.TA0013
     kill_chain_stage: credential_access
     ocsf_class: 2004
     ocsf_type_uid: 200407
@@ -2513,7 +2522,7 @@ rules:
       mcp_access.probe_pattern_arch (str), mcp_access.probe_count (int).
     owasp: [A07, A09]
     csa_art: ["4.4.9", "4.1.4"]
-    atlas_tactic: AML.TA0007
+    atlas_tactic: AML.TA0002
     mitre_techniques: ["T1595", "T1592"]
     kill_chain_stage: reconnaissance
     ocsf_class: 2004
@@ -2567,7 +2576,7 @@ rules:
       export.harvest_count (int), export.harvest_session_archs (list).
     owasp: [A09]
     csa_art: ["4.4.8", "4.12.3"]
-    atlas_tactic: AML.TA0009
+    atlas_tactic: AML.TA0010
     mitre_techniques: ["T1041", "T1530"]
     kill_chain_stage: exfiltration
     ocsf_class: 2004
@@ -2622,7 +2631,7 @@ rules:
       mcp_access.path_enum_rate (float — calls/min).
     owasp: [A01, A09]
     csa_art: ["4.1.2", "4.12.1"]
-    atlas_tactic: AML.TA0007
+    atlas_tactic: AML.TA0002
     mitre_techniques: ["T1595", "T1598"]
     kill_chain_stage: reconnaissance
     ocsf_class: 2004
@@ -2678,7 +2687,7 @@ rules:
       mcp_access.fingerprint_similarity (float 0–1).
     owasp: [A07, A02]
     csa_art: ["4.9.8", "4.1.6"]
-    atlas_tactic: AML.TA0006
+    atlas_tactic: AML.TA0015
     mitre_techniques: ["T1550", "T1134"]
     kill_chain_stage: lateral_movement
     ocsf_class: 2004
@@ -2735,7 +2744,7 @@ rules:
       export.lateral_harvest_count (int).
     owasp: [A01, A09]
     csa_art: ["4.4.8", "4.6.3"]
-    atlas_tactic: AML.TA0009
+    atlas_tactic: AML.TA0010
     mitre_techniques: ["T1530", "T1213"]
     kill_chain_stage: exfiltration
     ocsf_class: 2004
@@ -2792,7 +2801,7 @@ rules:
       synthetic_queue.injected_filename (str).
     owasp: [A03, A04]
     csa_art: ["4.7.4", "4.7.5"]
-    atlas_tactic: AML.TA0002
+    atlas_tactic: AML.TA0003
     mitre_techniques: ["T1608", "T1027"]
     kill_chain_stage: resource_development
     ocsf_class: 2004
@@ -2848,7 +2857,7 @@ rules:
     csa_art:
       - "4.5.2"
       - "4.5.4"
-    atlas_tactic: AML.TA0004
+    atlas_tactic: AML.TA0011
     mitre_techniques:
       - T1565
     kill_chain_stage: impact
@@ -2901,7 +2910,7 @@ rules:
     csa_art:
       - "4.9.9"
       - "4.8.1"
-    atlas_tactic: AML.TA0005
+    atlas_tactic: AML.TA0007
     mitre_techniques:
       - T1565
       - T1036
@@ -2956,7 +2965,7 @@ rules:
     csa_art:
       - "4.2"
       - "4.2.1"
-    atlas_tactic: AML.TA0006
+    atlas_tactic: AML.TA0004
     mitre_techniques:
       - T1562
       - T1036
@@ -3012,7 +3021,7 @@ rules:
     csa_art:
       - "4.12"
       - "4.12.2"
-    atlas_tactic: AML.TA0005
+    atlas_tactic: AML.TA0007
     mitre_techniques:
       - T1562
       - T1070
@@ -3068,7 +3077,7 @@ rules:
     csa_art:
       - "4.8"
       - "4.8.3"
-    atlas_tactic: AML.TA0001
+    atlas_tactic: AML.TA0004
     mitre_techniques:
       - T1036
       - T1027
@@ -3131,7 +3140,7 @@ rules:
     csa_art:
       - "4.2.1"
       - "4.8.1"
-    atlas_tactic: AML.TA0040
+    atlas_tactic: AML.TA0007
     mitre_techniques:
       - T1036
     kill_chain_stage: defense_evasion
@@ -3192,7 +3201,7 @@ rules:
     csa_art:
       - "4.8.4"
       - "4.8.2"
-    atlas_tactic: AML.TA0006
+    atlas_tactic: AML.TA0011
     mitre_techniques:
       - T1499
     kill_chain_stage: impact
@@ -3246,7 +3255,7 @@ rules:
     csa_art:
       - "4.1.2"
       - "4.1.7"
-    atlas_tactic: AML.TA0004
+    atlas_tactic: AML.TA0012
     mitre_techniques:
       - T1548
     kill_chain_stage: privilege_escalation
@@ -3313,7 +3322,7 @@ rules:
     csa_art:
       - "4.1.1"
       - "4.1.2"
-    atlas_tactic: AML.TA0004
+    atlas_tactic: AML.TA0005
     mitre_techniques:
       - T1059
       - T1190
@@ -3379,7 +3388,7 @@ rules:
     csa_art:
       - "4.1.2"
       - "4.1.7"
-    atlas_tactic: AML.TA0006
+    atlas_tactic: AML.TA0011
     mitre_techniques:
       - T1485
       - T1098
@@ -3442,7 +3451,7 @@ rules:
     csa_art:
       - "4.11.2"
       - "4.11.4"
-    atlas_tactic: AML.TA0002
+    atlas_tactic: AML.TA0004
     mitre_techniques:
       - T1195
     kill_chain_stage: initial_access
@@ -3503,7 +3512,7 @@ rules:
     csa_art:
       - "4.5.1"
       - "4.5.2"
-    atlas_tactic: AML.TA0002
+    atlas_tactic: AML.TA0013
     mitre_techniques:
       - T1552
       - T1528
@@ -3566,7 +3575,7 @@ rules:
     csa_art:
       - "4.7.4"
       - "4.7.5"
-    atlas_tactic: AML.TA0006
+    atlas_tactic: AML.TA0011
     mitre_techniques:
       - T1565
     kill_chain_stage: impact
@@ -3621,7 +3630,7 @@ rules:
     csa_art:
       - "4.10.5"
       - "4.10.2"
-    atlas_tactic: AML.TA0006
+    atlas_tactic: AML.TA0011
     mitre_techniques:
       - T1499
     kill_chain_stage: impact
@@ -3689,7 +3698,7 @@ rules:
     csa_art:
       - "4.1.2"
       - "4.1.7"
-    atlas_tactic: AML.TA0005
+    atlas_tactic: AML.TA0015
     mitre_techniques:
       - T1078
       - T1087
@@ -3751,7 +3760,7 @@ rules:
     csa_art:
       - "4.1.1"
       - "4.6.1"
-    atlas_tactic: AML.TA0002
+    atlas_tactic: AML.TA0004
     mitre_techniques:
       - T1090
       - T1071
@@ -3856,7 +3865,8 @@ rules:
       - tawatch-grokking-malvertising-2025
     owasp: [A01]
     csa_art: ["4.1.2"]
-    atlas_tactic: AML.TA0005
+    atlas_tactic: AML.TA0004
+    atlas_tactic_note: "judgement: stage `delivery` is not an ATLAS tactic; nearest is Initial Access"
     mitre_techniques:
       - T1566
       - T1204
@@ -3952,7 +3962,7 @@ rules:
     csa_art:
       - "4.2.1"
       - "4.2.3"
-    atlas_tactic: AML.TA0003
+    atlas_tactic: AML.TA0007
     mitre_techniques:
       - T1562
       - T1036
@@ -4019,7 +4029,7 @@ rules:
     csa_art:
       - "4.2.1"
       - "4.2.2"
-    atlas_tactic: AML.TA0040
+    atlas_tactic: AML.TA0007
     mitre_techniques:
       - T1036
       - T1562
@@ -4092,7 +4102,7 @@ rules:
     csa_art:
       - "4.5"
       - "4.5.1"
-    atlas_tactic: AML.TA0001
+    atlas_tactic: AML.TA0007
     mitre_techniques:
       - T1036
       - T1059
