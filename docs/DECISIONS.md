@@ -4,6 +4,24 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 270 — TW-2: what to do about IoPC gaps and low-confidence techniques
+
+**Date:** 2026-11-28
+**Status:** Decided (you agreed to my recommendations after reading them). Rules not yet built (TW-4, TW-5, TW-6).
+
+**Test applied:** a gap is worth a rule only if a diagram or a TA runtime signal can show it.
+
+**New rule (one line each):** T4.002 Unexpected Code Execution: agent/LLM node with a code-exec path and no sandbox node. T5.003 Insecure Output Handling: LLM output reaches a SQL/shell/HTML consumer with no validation node. T2.001 RAG Poisoning: retrieval store with an untrusted write path and no validation before the model.
+**Deferred:** T9.003 AI Worm (needs the T2.001 and T4.002 rules first); T1.005 Delayed Activation (needs content scanning for triggers; weak signal); T2.002 Persistent Memory Poisoning (pairs with T2.001; revisit after TW-6); T5.001 System Prompt Disclosure (governance has a leakage dimension but no direct rule).
+**Scoped out:** T8.002 Fingerprinting (happens on the target's endpoint, not TA); T2.005 Slopsquatting (a diagram cannot show a hallucinated package name; SCT-006 covers pinning); T2.006 AI Recommendation Poisoning (consumer-facing, no TA signal); T8.003 Offline Attack Staging (attacker-side, unobservable).
+**Accepted as is (low-confidence-only):** T3.002 (SCT-002), T9.004 (QC-009), T7.001 (ABU-001, ABU-002; note TA is not a model-serving system so these approximate it), T6.002 (QC-014; consider raising to medium when next touched).
+
+**Not established:** the three rule designs. Whether the corpus architectures contain code-exec, retrieval-store or output-consumer nodes in a form the evaluator can match has not been checked; that is the first step of each rule.
+
+**Alternatives rejected:** building all nine rules (four have no observable); leaving all gaps open (three have clear structural signals).
+
+---
+
 ### Entry 269 — PI-1 part 1: PromptIntel adapter (in-memory, fixtures only)
 
 **Date:** 2026-11-28
