@@ -4,6 +4,16 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 280 — PS-1 prompt fencing, SSP mapping review, flake recheck (2026-11-28)
+
+- **PS-1 (partial):** `prompt_safety.as_data(text, label)` wraps diagram/report-derived text in `<<<UNTRUSTED_DATA ... UNTRUSTED_DATA>>>` with a line telling the critic to assess it, not follow it; the fence markers are stripped from the text so it cannot close its own fence. Applied at the architect critic (attack paths, diagram head, report previews) and four purple_teamer summaries. Prompt-level only: it lowers the chance an instruction in a node name is followed and proves nothing. **Not done:** before/after TATB (runs the critics, spends API), and red/blackhat/tester/scrum-master critics were not checked for diagram text.
+- **Flake:** `test_single_role_manipulation_is_medium_not_high` passed in 3 more full-file runs. Still unexplained, not reproduced.
+- **`ssp_meta.json`:** already tracked (e8e32b0); the "untracked" note was stale.
+- **SSP re-pointed mappings, reviewed against catalog text (for sign-off, file NOT changed):**
+  - Fit: `output_filtering`→GA-19 (safety of output), `human_in_loop`/`human_oversight`→GA-15 (consequential actions), `context_grounding`/`robustness_testing`→GA-18 (accuracy), `rag_verification`→GA-17 (partial: GA-17 is provenance of *web* content).
+  - Weak: `prompt_filtering`→GA-16 (GA-16 is web content only; GA-19 mentions malicious input manipulating behaviour and fits better, so GA-19 first); `input_validation`→GA-16 (same); `content_moderation`→GA-20 (quality, not safety; drop); `human_in_loop`/`human_oversight`→GA-23 (pre-deployment approval, not runtime oversight; drop or keep as secondary).
+  - Poor: `pii_detection`, `differential_privacy`, `data_minimization`→GA-9 (GA-9 is data classification for *external AI APIs*). DP-1 beside it is data residency, also a poor fit (pre-existing). Candidates: DP-7 (data loss prevention) for `pii_detection`; no good SSP control found for the other two.
+
 ### Entry 279 — Standing re-review for the IoPC crosswalk (2026-11-28)
 
 - **What:** `scripts/validation/check_crosswalk.py` now prints "Review due": the last check (`source.checked_at`) is older than `source.review_every_days` (30), and how many rows still have no human review (4 of 64 today). `--strict` exits 2 when stale, so a scheduled run can tell stale from broken. The date logic is `review_due(cw, today)`, tested with an injected clock.

@@ -99,6 +99,7 @@ ACTIONABILITY REQUIREMENT — every recommendation and roadmap item must name:
   BAD:  "Improve logging and monitoring on storage nodes."
 """
 
+from chatbot.modules.prompt_safety import as_data
 import json
 import logging
 from collections import defaultdict
@@ -539,20 +540,20 @@ class PurpleTeamerCritic(CriticAgent):
 Context: {mode_context}
 
 ## Attack Paths
-{paths_summary}
+{as_data(paths_summary, "attack_paths")}
 ## Controls Recommended ({len(control_recs)} total)
 {', '.join(cr.get('control','?') for cr in control_recs[:12])}
 
 ## Pre-computed Deterministic Facts
 
 ### Lens A — Uncovered Techniques (no mitigation exists):
-{cov_summary or '  All techniques covered.'}
+{as_data(cov_summary, "coverage_gaps") if cov_summary else '  All techniques covered.'}
 
 ### Lens B — Detection Blindspots (CRITICAL/HIGH paths, prevention-only downstream):
-{det_summary or '  All high-value paths have detection coverage.'}
+{as_data(det_summary, "detection_blindspots") if det_summary else '  All high-value paths have detection coverage.'}
 
 ### Lens C — ADR Coherence Failures (control recommended but techniques still unmapped):
-{adr_summary or '  All ADR recommendations address their target techniques.'}
+{as_data(adr_summary, "adr_failures") if adr_summary else '  All ADR recommendations address their target techniques.'}
 
 ## Prior Critic Gaps (do NOT repeat these — find NEW issues in your lenses):
 {prior_gaps or '  No prior critic context available.'}

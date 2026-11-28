@@ -29,6 +29,7 @@ Output: CritiqueScore with validation gaps and confidence adjustment
 VERSION: 3.0 - Phase 3D Week 2 (Validation-only refactor)
 """
 
+from chatbot.modules.prompt_safety import as_data
 import logging
 from typing import Dict, List, Optional
 
@@ -592,7 +593,7 @@ You MUST respond with valid JSON in this exact format:
             lines.append(f"    Hops: {hop_count} | Criticality: {criticality}")
             lines.append(f"    Techniques: {', '.join(techniques)}")
 
-        return "\n".join(lines)
+        return as_data("\n".join(lines), "attack_paths")
 
     def _format_controls(self, artifact: Dict) -> str:
         """Format controls artifact."""
@@ -714,7 +715,7 @@ You MUST respond with valid JSON in this exact format:
 
         return f"""  ✅ {label} diagram present
   Nodes: ~{node_count} | NEW controls: {new_control_count}
-  (First 3 lines: {content.split(chr(10))[:3]})"""
+  (First 3 lines: {as_data(str(content.split(chr(10))[:3]), label.lower() + "_diagram")})"""
 
     def _format_report(self, content: Optional[str], label: str, max_lines: int = 20) -> str:
         """Format report artifact."""
@@ -727,7 +728,7 @@ You MUST respond with valid JSON in this exact format:
 
         return f"""  ✅ {label} report present ({total_lines} lines)
   Preview (first {max_lines} lines):
-{preview}
+{as_data(preview, label.lower() + "_report")}
   ... ({total_lines - max_lines} more lines)"""
 
 
