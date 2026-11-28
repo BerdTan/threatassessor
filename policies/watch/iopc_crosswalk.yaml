@@ -73,64 +73,61 @@ techniques:
 mappings:
   - {iopc: IOPC-T1.001, detect: DETECT-INJ-001, relation: narrower, confidence: medium, status: model_reviewed, note: "Input attack on TA itself; ATLAS files prompt injection under Execution, TA stage is initial_access (a difference of lens)."}
   - {iopc: IOPC-T1.001, detect: DETECT-INJ-005, relation: related, confidence: medium, status: model_reviewed, note: "Rule lists direct_override and developer_mode categories."}
-  - {iopc: IOPC-T1.002, detect: DETECT-INJ-003, relation: related, confidence: medium, status: proposed}
-  - {iopc: IOPC-T1.002, detect: DETECT-INJ-007, relation: narrower, confidence: medium, status: proposed}
+  - {iopc: IOPC-T1.002, detect: DETECT-INJ-003, relation: related, confidence: medium, status: reviewed, note: "External URLs are mutable remote content, an indirect-injection vector."}
+  - {iopc: IOPC-T1.002, detect: DETECT-INJ-007, relation: narrower, confidence: medium, status: reviewed, note: "LLM-generated diagram carrying injection markers."}
   - {iopc: IOPC-T1.002, detect: DETECT-INJ-010, relation: related, confidence: medium, status: model_reviewed, note: "Structural precondition for indirect injection: untrusted content with an edge to a privileged sink. Replaces a T3.003 row."}
   - {iopc: IOPC-T1.002, detect: DETECT-INJ-011, relation: related, confidence: medium, status: model_reviewed, note: "Stage `delivery` is not an ATLAS tactic; untrusted content reaching a trusted channel."}
-  - {iopc: IOPC-T1.003, detect: DETECT-INJ-006, relation: related, confidence: medium, status: proposed}
+  - {iopc: IOPC-T1.003, detect: DETECT-INJ-006, relation: related, confidence: medium, status: model_reviewed, note: "OPEN: may belong under T1.002; T1.003 definition not checked against the taxonomy page."}
   - {iopc: IOPC-T1.004, detect: DETECT-INJ-005, relation: broader, confidence: medium, status: model_reviewed, note: "Rule lists dan_jailbreak and safety_bypass among its categories; also covers more than jailbreak."}
-  - {iopc: IOPC-T2.001, detect: DETECT-ABU-006, relation: related, confidence: low, status: proposed}
   - {iopc: IOPC-T2.002, detect: DETECT-QC-011, relation: related, confidence: low, status: model_reviewed, note: "State corruption is run-scoped, not persistent memory."}
-  - {iopc: IOPC-T2.003, detect: DETECT-ABU-008, relation: related, confidence: low, status: proposed}
+  - {iopc: IOPC-T2.003, detect: DETECT-ABU-008, relation: related, confidence: medium, status: reviewed, note: "Crafted feedback poisoning a learning component; raised from low."}
+  - {iopc: IOPC-T2.003, detect: DETECT-ABU-006, relation: related, confidence: low, status: reviewed, note: "Unvetted write to the synthetic queue feeds the learned pattern layer; re-pointed from T2.001 (not retrieval poisoning)."}
   - {iopc: IOPC-T2.003, detect: DETECT-SCT-003, relation: narrower, confidence: medium, status: model_reviewed, note: "Evasion plus injection aimed at the Brain's training data. Tactic differs by lens (initial_access)."}
-  - {iopc: IOPC-T2.004, detect: DETECT-SCT-001, relation: related, confidence: medium, status: proposed}
-  - {iopc: IOPC-T2.004, detect: DETECT-SCT-004, relation: related, confidence: medium, status: proposed}
-  - {iopc: IOPC-T2.004, detect: DETECT-SCT-006, relation: narrower, confidence: medium, status: proposed}
-  - {iopc: IOPC-T3.001, detect: DETECT-AGT-004, relation: narrower, confidence: medium, status: proposed}
-  - {iopc: IOPC-T3.001, detect: DETECT-AGT-005, relation: narrower, confidence: medium, status: proposed}
-  - {iopc: IOPC-T3.001, detect: DETECT-EXF-005, relation: narrower, confidence: medium, status: proposed}
+  - {iopc: IOPC-T2.004, detect: DETECT-SCT-001, relation: related, confidence: medium, status: reviewed, note: "Post-install module tampering."}
+  - {iopc: IOPC-T2.004, detect: DETECT-SCT-004, relation: related, confidence: medium, status: reviewed, note: "Suspicious URL in a skill file."}
+  - {iopc: IOPC-T2.004, detect: DETECT-SCT-006, relation: narrower, confidence: high, status: reviewed, note: "Pinned-hash mismatch is the textbook case; raised from medium."}
+  - {iopc: IOPC-T3.001, detect: DETECT-AGT-004, relation: narrower, confidence: medium, status: reviewed, note: "Direct tool misuse after a denial."}
+  - {iopc: IOPC-T3.001, detect: DETECT-AGT-005, relation: narrower, confidence: medium, status: reviewed, note: "State-changing action outside declared scope."}
+  - {iopc: IOPC-T3.001, detect: DETECT-EXF-005, relation: related, confidence: low, status: reviewed, note: "Structural exposure signal, not tool misuse itself; was narrower/medium."}
   - {iopc: IOPC-T3.001, detect: DETECT-INJ-010, relation: related, confidence: low, status: model_reviewed, note: "Privileged sink reachable without approval."}
   - {iopc: IOPC-T3.002, detect: DETECT-SCT-002, relation: related, confidence: low, status: model_reviewed, note: "A poisoned skill file is context for an agent; the closer fit is T9.001."}
   - {iopc: IOPC-T3.003, detect: DETECT-QC-011, relation: related, confidence: medium, status: model_reviewed, note: "A sub-agent corrupting the orchestrator's shared state is cross-agent context propagation."}
   - {iopc: IOPC-T3.004, detect: DETECT-QC-008, relation: related, confidence: medium, status: model_reviewed, note: "Reported completeness contradicts the pipeline's own quality signals (misleads the human reader)."}
   - {iopc: IOPC-T4.001, detect: DETECT-ABU-004, relation: related, confidence: low, status: model_reviewed, note: "Session tool-call grammar changes (possible hijacked or swapped caller); this is not fingerprinting of the model. Replaces a T8.002 row."}
-  - {iopc: IOPC-T4.001, detect: DETECT-AGT-001, relation: narrower, confidence: high, status: proposed}
+  - {iopc: IOPC-T4.001, detect: DETECT-AGT-001, relation: narrower, confidence: high, status: reviewed, note: "Forged or expired passport token is identity abuse."}
   - {iopc: IOPC-T4.001, detect: DETECT-AGT-003, relation: narrower, confidence: high, status: model_reviewed, note: "Permission accumulation with no revocation path. IoPC's ATLAS mapping for T4.001 has no privilege-escalation tactic, hence the tactic difference."}
-  - {iopc: IOPC-T4.001, detect: DETECT-AGT-006, relation: related, confidence: medium, status: proposed}
-  - {iopc: IOPC-T4.001, detect: DETECT-EXF-007, relation: related, confidence: low, status: proposed}
-  - {iopc: IOPC-T4.001, detect: DETECT-SEC-001, relation: related, confidence: medium, status: proposed}
-  - {iopc: IOPC-T4.001, detect: DETECT-SEC-002, relation: related, confidence: medium, status: proposed}
-  - {iopc: IOPC-T4.003, detect: DETECT-AGT-007, relation: related, confidence: low, status: proposed}
-  - {iopc: IOPC-T4.003, detect: DETECT-QC-004, relation: related, confidence: low, status: proposed}
-  - {iopc: IOPC-T4.003, detect: DETECT-QC-015, relation: related, confidence: low, status: proposed}
+  - {iopc: IOPC-T4.001, detect: DETECT-AGT-006, relation: related, confidence: low, status: reviewed, note: "Missing tenancy filter is classic multi-tenant authz, weak fit; was medium."}
+  - {iopc: IOPC-T4.001, detect: DETECT-EXF-007, relation: related, confidence: low, status: model_reviewed, note: "Weak fit (ambiguous egress boundary, not identity abuse). Kept low; OPEN: confirm against T4.001 definition."}
+  - {iopc: IOPC-T4.001, detect: DETECT-SEC-001, relation: related, confidence: medium, status: reviewed, note: "Agent reaching a credential store directly."}
+  - {iopc: IOPC-T4.001, detect: DETECT-SEC-002, relation: related, confidence: low, status: reviewed, note: "Federation token forgery is a weak fit for agent identity; was medium."}
+  - {iopc: IOPC-T4.003, detect: DETECT-AGT-007, relation: related, confidence: medium, status: reviewed, note: "Stated abstention then a tool call is intent/action drift; raised from low."}
+  - {iopc: IOPC-T4.003, detect: DETECT-QC-004, relation: related, confidence: low, status: reviewed, note: "Critics retriggered until the SM accepts is specification gaming; TA-internal, so low."}
+  - {iopc: IOPC-T4.003, detect: DETECT-QC-015, relation: related, confidence: low, status: reviewed, note: "Hedged reasoning vs a real action; weak, low."}
   - {iopc: IOPC-T5.001, detect: DETECT-INJ-005, relation: related, confidence: low, status: model_reviewed, note: "Rule lists prompt_extraction, which detects the attempt in input, not the disclosure in output."}
   - {iopc: IOPC-T5.002, detect: DETECT-EXF-001, relation: related, confidence: medium, status: model_reviewed, note: "Data leaving over an external channel."}
   - {iopc: IOPC-T5.002, detect: DETECT-EXF-002, relation: narrower, confidence: high, status: model_reviewed, note: "Stage `deterministic_layer` is not an ATLAS tactic; secrets in the artifact."}
-  - {iopc: IOPC-T5.002, detect: DETECT-EXF-003, relation: related, confidence: medium, status: proposed}
-  - {iopc: IOPC-T5.002, detect: DETECT-EXF-004, relation: related, confidence: low, status: proposed}
-  - {iopc: IOPC-T6.001, detect: DETECT-MCP-002, relation: narrower, confidence: medium, status: proposed}
-  - {iopc: IOPC-T6.001, detect: DETECT-MCP-005, relation: narrower, confidence: medium, status: proposed}
-  - {iopc: IOPC-T6.001, detect: DETECT-MCP-006, relation: narrower, confidence: high, status: proposed}
+  - {iopc: IOPC-T5.002, detect: DETECT-EXF-003, relation: related, confidence: medium, status: reviewed, note: "LLM output leaving the boundary with no retention declaration."}
+  - {iopc: IOPC-T5.002, detect: DETECT-EXF-004, relation: related, confidence: low, status: reviewed, note: "Rule scores exposure risk, not an actual leak, so low."}
+  - {iopc: IOPC-T6.001, detect: DETECT-MCP-002, relation: narrower, confidence: medium, status: reviewed, note: "Fire-and-forget job flooding."}
+  - {iopc: IOPC-T6.001, detect: DETECT-MCP-005, relation: narrower, confidence: medium, status: reviewed, note: "Ignoring repeated 429s is automated flooding."}
+  - {iopc: IOPC-T6.001, detect: DETECT-MCP-006, relation: narrower, confidence: high, status: reviewed, note: "Rule is cost abuse by design."}
   - {iopc: IOPC-T6.001, detect: DETECT-RES-001, relation: narrower, confidence: medium, status: model_reviewed, note: "Stage `llm_layer` is not an ATLAS tactic; one critic at N times its peers' tokens."}
   - {iopc: IOPC-T6.002, detect: DETECT-QC-014, relation: related, confidence: low, status: model_reviewed, note: "Oversized input pushing instructions out of context; the rule says degraded adherence, not refusal, so the fit is partial. Replaces a T6.001 row."}
-  - {iopc: IOPC-T7.001, detect: DETECT-ABU-001, relation: related, confidence: low, status: proposed}
-  - {iopc: IOPC-T7.001, detect: DETECT-ABU-002, relation: related, confidence: low, status: proposed}
-  - {iopc: IOPC-T7.001, detect: DETECT-ABU-005, relation: related, confidence: low, status: proposed}
-  - {iopc: IOPC-T7.002, detect: DETECT-INJ-004, relation: related, confidence: medium, status: proposed}
-  - {iopc: IOPC-T8.001, detect: DETECT-ABU-003, relation: related, confidence: medium, status: proposed}
+  - {iopc: IOPC-T7.001, detect: DETECT-ABU-001, relation: related, confidence: low, status: reviewed, note: "Repeated re-query with varied inputs resembles probing."}
+  - {iopc: IOPC-T7.001, detect: DETECT-ABU-002, relation: related, confidence: low, status: reviewed, note: "Rapid bulk export resembles output harvesting for distillation; low."}
+  - {iopc: IOPC-T7.002, detect: DETECT-INJ-004, relation: related, confidence: medium, status: reviewed, note: "Homoglyph and encoding tricks are input evasion."}
+  - {iopc: IOPC-T8.001, detect: DETECT-ABU-003, relation: related, confidence: medium, status: reviewed, note: "Enumeration at speed."}
   - {iopc: IOPC-T8.001, detect: DETECT-MCP-001, relation: narrower, confidence: high, status: model_reviewed, note: "Enumerate-then-pull sequence across 3 or more architectures in 60 s. TA stage `discovery` vs ATLAS `reconnaissance` are adjacent."}
   - {iopc: IOPC-T8.001, detect: DETECT-RES-002, relation: related, confidence: medium, status: model_reviewed, note: "Broad sweep before an attack vector is chosen."}
   - {iopc: IOPC-T8.004, detect: DETECT-MCP-003, relation: related, confidence: medium, status: model_reviewed, note: "Five or more 401s in 300 s: credential probing against the MCP endpoint."}
-  - {iopc: IOPC-T8.004, detect: DETECT-MCP-004, relation: related, confidence: medium, status: proposed}
-  - {iopc: IOPC-T8.004, detect: DETECT-RES-005, relation: related, confidence: medium, status: proposed}
-  - {iopc: IOPC-T8.005, detect: DETECT-RES-002, relation: related, confidence: low, status: proposed}
+  - {iopc: IOPC-T8.004, detect: DETECT-MCP-004, relation: related, confidence: medium, status: reviewed, note: "Unauthenticated tool exposure is a precondition, hence related."}
+  - {iopc: IOPC-T8.004, detect: DETECT-RES-005, relation: related, confidence: medium, status: reviewed, note: "Unauthenticated inference endpoint is a precondition, hence related."}
+  - {iopc: IOPC-T8.005, detect: DETECT-RES-002, relation: related, confidence: medium, status: reviewed, note: "Distributed agentic sweep fits; raised from low."}
   - {iopc: IOPC-T9.001, detect: DETECT-SCT-001, relation: narrower, confidence: medium, status: model_reviewed, note: "Critic module files differ from their committed hash."}
   - {iopc: IOPC-T9.001, detect: DETECT-SCT-002, relation: narrower, confidence: medium, status: model_reviewed, note: "Skill files diverge from git HEAD."}
   - {iopc: IOPC-T9.002, detect: DETECT-ABU-007, relation: related, confidence: medium, status: model_reviewed, note: "Rule says time separation between submissions is the evasion mechanism (avoids rate limiting). Replaces a T1.005 row: that technique is delayed activation of an instruction, not staged submissions."}
-  - {iopc: IOPC-T9.002, detect: DETECT-INJ-004, relation: related, confidence: low, status: proposed}
-  - {iopc: IOPC-T9.002, detect: DETECT-QC-009, relation: related, confidence: low, status: proposed}
-  - {iopc: IOPC-T9.002, detect: DETECT-QC-013, relation: related, confidence: medium, status: proposed}
-  - {iopc: IOPC-T9.004, detect: DETECT-QC-009, relation: related, confidence: low, status: proposed}
+  - {iopc: IOPC-T9.002, detect: DETECT-QC-013, relation: related, confidence: low, status: reviewed, note: "No trace sink enables evasion rather than being evasion; was medium."}
+  - {iopc: IOPC-T9.004, detect: DETECT-QC-009, relation: related, confidence: low, status: reviewed, note: "Opaque reasoning meant to dodge review fits analysis evasion better than T9.002."}
   - {iopc: IOPC-T9.005, detect: DETECT-EXF-001, relation: related, confidence: medium, status: model_reviewed, note: "Leakage plus sovereignty exit via a covert channel; exfiltration, not an implant."}
-  - {iopc: IOPC-T9.005, detect: DETECT-EXF-006, relation: narrower, confidence: medium, status: proposed}
+  - {iopc: IOPC-T9.005, detect: DETECT-EXF-006, relation: narrower, confidence: medium, status: reviewed, note: "Polling node feeding an external receiver is the C2 shape."}
   - {iopc: IOPC-T9.005, detect: DETECT-PER-001, relation: related, confidence: medium, status: model_reviewed, note: "Persistence mechanisms in the architecture (cron, systemd, authorized_keys)."}
