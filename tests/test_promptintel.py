@@ -17,7 +17,7 @@ def test_records_skip_missing_id_and_carry_contract():
     assert [r.record_id for r in recs] == ["syn-1", "syn-2", "syn-3", "syn-4"]
     r = recs[0]
     assert (r.source_version, r.source_digest) == (REL["version"], REL["content_digest"])
-    assert r.url.endswith("/syn-1") and r.fetched_at.startswith("2026-11-28")
+    assert r.url.endswith("/prompt/syn-1") and r.fetched_at.startswith("2026-11-28")
 
 
 def test_translate_and_gaps():
@@ -67,3 +67,8 @@ def test_no_disk_writes(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     pi.gap_report(pi.translate(pi.records_from_feed(FEED, REL)))
     assert list(tmp_path.iterdir()) == []
+
+
+def test_revoked_records_skipped():
+    recs = pi.records_from_feed({"data": [{"id": "a", "revoked": True}, {"id": "b"}]}, REL)
+    assert [r.record_id for r in recs] == ["b"]

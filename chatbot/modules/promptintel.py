@@ -99,14 +99,14 @@ def records_from_feed(feed: Any, release: Any, fetched_at: Optional[str] = None)
     out = []
     for it in items or []:
         rid = it.get("id")
-        if not rid:
-            continue
+        if not rid or it.get("revoked"):
+            continue   # no id, or the publisher revoked it
         out.append(FeedRecord(
             source_id="promptintel-agent-feed",
             source_version=str(rel.get("version", "")),
             source_digest=str(rel.get("content_digest", "")),
             record_id=str(rid), taxonomy_ids=tuple(it.get("technique_ids") or ()),
-            url=f"https://promptintel.securitybreak.io/prompts/{rid}",
+            url=f"https://promptintel.securitybreak.io/prompt/{rid}",
             fetched_at=ts, severity=str(it.get("severity", "")), category=str(it.get("category", ""))))
     return out
 
