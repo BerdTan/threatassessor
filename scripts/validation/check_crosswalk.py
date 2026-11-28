@@ -7,6 +7,7 @@ Prints coverage: IoPC techniques with no DETECT rule (gaps) and DETECT rules wit
 IoPC technique (TA-internal or out of IoPC scope). Exit 1 on any error.
 """
 import sys
+from datetime import date, timedelta
 from pathlib import Path
 
 import yaml
@@ -15,6 +16,29 @@ ROOT = Path(__file__).resolve().parents[2]
 RELATIONS = {"equivalent", "narrower", "broader", "related"}
 CONFIDENCE = {"high", "medium", "low"}
 STATUS = {"proposed", "model_reviewed", "reviewed"}
+DEFAULT_REVIEW_DAYS = 30
+
+
+def review_due(cw: dict, today: date = None) -> list:
+    """Reasons the mapping should be looked at again. Empty list = nothing due.
+
+    A crosswalk is a judgement made on one date against one taxonomy release, so it goes stale by
+    itself. Reasons: the last check is older than source.review_every_days, or rows still wait for
+    a human (status != reviewed). The taxonomy-release trigger needs the feed and is
+    promptintel.version_drift(); this function needs no network.
+    """
+    today = today or date.today()
+    src = cw["source"]
+    out = []
+    every = int(src.get("review_every_days", DEFAULT_REVIEW_DAYS))
+    last = date.fromisoformat(str(src["checked_at"]))
+    due = last + timedelta(days=every)
+    if today >= due:
+        out.append(f"last check {last} is {(today - last).days} days old (review every {every}); due {due}")
+    pending = [m for m in cw["mappings"] if m["status"] != "reviewed"]
+    if pending:
+        out.append(f"{len(pending)} of {len(cw['mappings'])} rows have no human review yet")
+    return out
 
 
 def main() -> int:
@@ -64,11 +88,17 @@ def main() -> int:
     for g in gaps:
         print("  -", g)
     print(f"\nDETECT rules with no IoPC technique ({len(unmapped)}): " + ", ".join(unmapped))
+    due = review_due(cw)
+    print("\nReview due:" if due else "\nReview due: nothing")
+    for d in due:
+        print("  -", d)
     if errors:
         print("\nERRORS:")
         for e in errors:
             print("  -", e)
         return 1
+    if "--strict" in sys.argv and any("days old" in d for d in due):
+        return 2  # stale: exit 2 so a scheduled run can tell stale from broken
     return 0
 
 

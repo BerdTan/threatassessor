@@ -256,3 +256,18 @@ def test_inj014_quiet_when_store_never_read_back():
 def test_inj014_does_not_fire_on_inj013_ingest_fixtures():
     # Ingest into a store (INJ-013) is not an LLM write-back; the two rules must not overlap.
     assert _mem("rag_untrusted_ingest.mmd") == []
+
+
+def test_crosswalk_review_due_is_clock_driven():
+    import importlib.util
+    from datetime import date
+    spec = importlib.util.spec_from_file_location(
+        "check_crosswalk", Path(__file__).resolve().parents[1] / "scripts/validation/check_crosswalk.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    cw = {"source": {"checked_at": "2026-11-01", "review_every_days": 30},
+          "mappings": [{"status": "reviewed"}]}
+    assert mod.review_due(cw, date(2026, 11, 20)) == []
+    assert any("days old" in r for r in mod.review_due(cw, date(2026, 12, 1)))
+    cw["mappings"].append({"status": "model_reviewed"})
+    assert any("no human review" in r for r in mod.review_due(cw, date(2026, 11, 20)))

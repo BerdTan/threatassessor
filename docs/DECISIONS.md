@@ -4,6 +4,12 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 279 — Standing re-review for the IoPC crosswalk (2026-11-28)
+
+- **What:** `scripts/validation/check_crosswalk.py` now prints "Review due": the last check (`source.checked_at`) is older than `source.review_every_days` (30), and how many rows still have no human review (4 of 64 today). `--strict` exits 2 when stale, so a scheduled run can tell stale from broken. The date logic is `review_due(cw, today)`, tested with an injected clock.
+- **Why:** the crosswalk is a judgement made on one date against one taxonomy release. Reviewing it changed it before (coverage fell 27→26), so it should expect to change again.
+- **Limits:** a calendar clock, not a content check. The taxonomy-release trigger is still `promptintel.version_drift()` and needs the API key and a live fetch. Nothing runs it on a schedule yet; it only fires when someone runs the script.
+
 ### Entry 278 — DETECT-INJ-014: persistent memory poisoning (IoPC T2.002), fixtures only (2026-11-28)
 
 - **What:** new rule `DETECT-INJ-014` (High, 74th rule). Fires when an LLM node reachable by untrusted content (shared INJ-010/011 source wording, not through a gate node) has a DIRECT edge to a memory or retrieval store that has an edge back to an LLM node. A gate node on the write edge silences it. Signal: `sovereignty.memory_writeback_paths`. Crosswalk row T2.002 → INJ-014 (narrower, medium, `model_reviewed`), alongside the existing QC-011 row.

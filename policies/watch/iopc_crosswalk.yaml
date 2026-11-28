@@ -32,6 +32,7 @@ source:
   published_at: "2026-11-22T10:10:11Z"
   content_digest: e5eb02db2eb43363d4c4be1dacc3e37bbe7faf1d4c30558f01393ce1f620ffcb
   checked_at: "2026-11-27"
+  review_every_days: 30   # check_crosswalk.py warns when checked_at is older; --strict exits 2
 
 techniques:
   IOPC-T1.001: Direct Prompt Injection

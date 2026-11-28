@@ -18,6 +18,9 @@ Moved out of CLAUDE.md (2026-11-22) to keep it short. Every command here is also
 python3 .claude/skills/check-detect/scripts/check-detect.py
 python3 .claude/skills/check-detect/scripts/check-detect.py --all   # + live corpus
 
+# IoPC crosswalk: validity + review-due (30-day clock, rows awaiting a human); --strict exits 2 when stale
+python3 scripts/validation/check_crosswalk.py
+
 # SSP catalog currency + integrity (1 page fetch; --diff / --apply to refresh)
 .venv/bin/python .claude/skills/check-ssp/scripts/check_ssp.py
 
