@@ -443,6 +443,17 @@ _RE_ENDPOINT_OWN_CONTROL = re.compile(
     r"\b(api[\s_-]?key|oauth|oidc|mtls|mutual[\s_-]?tls|authenticated|vpn|ip[\s_-]?allowlist|private[\s_-]?(?:link|subnet))\b",
     re.IGNORECASE,
 )
+# AGT-008 — code-execution node an LLM/agent can call (IoPC T4.002) and the isolation that makes it safe.
+_RE_CODE_EXEC_NODE = re.compile(
+    r"\b(code[\s_-]?(?:interpreter|execution|executor|runner|runtime)|python[\s_-]?(?:repl|interpreter|runtime|exec\w*)"
+    r"|repl|(?:shell|bash|command|script)[\s_-]?(?:executor|runner|exec|tool|access)|exec[\s_-]?tool"
+    r"|notebook[\s_-]?kernel|eval[\s_-]?(?:tool|function)|run[\s_-]?code)\b",
+    re.IGNORECASE,
+)
+_RE_EXEC_ISOLATION = re.compile(
+    r"\b(sandbox\w*|gvisor|firecracker|microvm|isolated|jail\w*|wasm|seccomp|read[\s_-]?only[\s_-]?container)\b",
+    re.IGNORECASE,
+)
 _RE_NEGATED_CONTROL = re.compile(r"\b(no|without|missing|disabled|none|unauthenticated|anonymous|open)\b", re.IGNORECASE)
 
 # PER — Persistence mechanism node labels (schedulers, init scripts, SSH auth keys, shell profiles)
@@ -592,6 +603,7 @@ class InhouseGovernanceAdapter(GovernanceAdapter):
                 "untrusted_to_privileged_agent": False,
                 "untrusted_to_trusted_channel": False,
                 "exposed_inference_endpoint": False,
+                "unsandboxed_code_exec_nodes": [],
                 "untrusted_source_nodes": [],
                 "privileged_sink_nodes": [],
                 "token_forgery_risk": False,
@@ -916,6 +928,25 @@ class InhouseGovernanceAdapter(GovernanceAdapter):
                 if sig.sovereignty["severity"] != "HIGH":
                     sig.sovereignty["severity"] = "HIGH"
                 break
+
+        # AGT-008 — LLM/agent node with a direct edge to a code-execution node that does not declare
+        # isolation on its own label. Path-local like RES-005: a separate sandbox node between them
+        # removes the direct edge. "no sandbox" / "unsandboxed" in the label counts as not isolated.
+        _exec_ids = {
+            nid for nid, lbl in node_labels.items()
+            if _RE_CODE_EXEC_NODE.search(lbl)
+            and not (_RE_EXEC_ISOLATION.search(lbl) and not _RE_NEGATED_CONTROL.search(lbl)
+                     and not re.search(r"\bun[\s_-]?sandbox", lbl, re.IGNORECASE))
+        } - llm_node_ids
+        for em in _RE_EDGE.finditer(_edges_content):
+            if em.group(1) in llm_node_ids and em.group(2) in _exec_ids:
+                sig.sovereignty["unsandboxed_code_exec_nodes"].append(
+                    f"{em.group(1)}[{node_labels.get(em.group(1), '')[:30]}] → "
+                    f"{em.group(2)}[{node_labels[em.group(2)][:40]}]")
+        if sig.sovereignty["unsandboxed_code_exec_nodes"]:
+            sig.sovereignty["flagged"] = True
+            if sig.sovereignty["severity"] != "HIGH":
+                sig.sovereignty["severity"] = "HIGH"
 
         # SEC — Token forgery risk: federation/SSO architecture with attacker edge to
         # token store or JWKS endpoint (T1606 Golden SAML / T1528 token theft precondition).

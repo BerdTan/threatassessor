@@ -100,6 +100,7 @@ mappings:
   - {iopc: IOPC-T4.001, detect: DETECT-EXF-007, relation: related, confidence: low, status: reviewed, note: "Weak fit (ambiguous egress boundary, not identity abuse). Kept low. Approved 2026-11-28 without checking the T4.001 definition."}
   - {iopc: IOPC-T4.001, detect: DETECT-SEC-001, relation: related, confidence: medium, status: reviewed, note: "Agent reaching a credential store directly."}
   - {iopc: IOPC-T4.001, detect: DETECT-SEC-002, relation: related, confidence: low, status: reviewed, note: "Federation token forgery is a weak fit for agent identity; was medium."}
+  - {iopc: IOPC-T4.002, detect: DETECT-AGT-008, relation: narrower, confidence: medium, status: model_reviewed, note: "Written 2026-11-28 to close this gap (TW-4). Covers only the design-time shape: agent to an executor with no declared isolation. Runtime unexpected execution is not covered."}
   - {iopc: IOPC-T4.003, detect: DETECT-AGT-007, relation: related, confidence: medium, status: reviewed, note: "Stated abstention then a tool call is intent/action drift; raised from low."}
   - {iopc: IOPC-T4.003, detect: DETECT-QC-004, relation: related, confidence: low, status: reviewed, note: "Critics retriggered until the SM accepts is specification gaming; TA-internal, so low."}
   - {iopc: IOPC-T4.003, detect: DETECT-QC-015, relation: related, confidence: low, status: reviewed, note: "Hedged reasoning vs a real action; weak, low."}

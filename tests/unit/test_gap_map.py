@@ -8,7 +8,7 @@ import gap_map  # noqa: E402
 
 def test_every_rule_classified_and_responded():
     rows = gap_map.build()["rows"]
-    assert len(rows) == 70
+    assert len(rows) == 71
     assert all(r["class"] in ("hijack", "drift") for r in rows)
     assert all(r["response"] in ("block", "throttle", "deploy_label", "alert_only") for r in rows)
 

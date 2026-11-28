@@ -4,6 +4,21 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 271 — TW-4: DETECT-AGT-008 unsandboxed_code_execution (closes IoPC T4.002)
+
+**Date:** 2026-11-28
+**Status:** Built. Rule, governance signal, simulator scenario, 4 unit tests, crosswalk row, rule counts 70 to 71.
+
+**What:** an LLM or agent node with a direct edge to a code-execution node (code interpreter, REPL, shell or script runner) whose own label declares no isolation (sandbox, gVisor, Firecracker, microVM, jail, WASM, seccomp). Signal `sovereignty.unsandboxed_code_exec_nodes`; High; kill chain `execution`; ATLAS AML.TA0005; MITRE T1059. Path-local like RES-005: an isolation node between them removes the direct edge, a second direct path still fires.
+
+**Checked first (as agreed):** of the corpus architectures only `21_agentic_ai_system` has a code-exec node, and it is labelled "Code Execution Sandbox", so the rule stays quiet there. No corpus architecture fires AGT-008. The rule is therefore tested by the simulator scenario and unit tests only, not by real corpus hits.
+
+**Not established / limits:** no incident is cited (design-time rule from the IoPC gap; `incident_refs` holds only the OWASP agentic A09 reference). Keyword matching on node labels only, so an executor whose label omits an isolation that is really enforced will false-positive, and one labelled "sandbox" that is not will be missed. The existing node-label parser cannot read labels containing parentheses (found while testing; not changed here). Crosswalk row T4.002 to AGT-008 is `model_reviewed` (mine, not yet signed off).
+
+**Alternatives rejected:** firing on any exec node regardless of label (every sandboxed design would alert); requiring an untrusted-input path (a second graph walk, kept for a possible escalation later).
+
+---
+
 ### Entry 270 — TW-2: what to do about IoPC gaps and low-confidence techniques
 
 **Date:** 2026-11-28

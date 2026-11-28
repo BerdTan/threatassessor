@@ -137,3 +137,25 @@ def test_res005_still_fires_when_a_second_direct_path_exists():
 
 def test_res005_quiet_when_endpoint_declares_its_own_control():
     assert _sov(_OPEN_KEYED)["exposed_inference_endpoint"] is False
+
+
+_EXEC = 'graph TD\nAgent["LLM Agent"] --> Interp["Python Code Interpreter"]\n'
+_EXEC_SANDBOX = 'graph TD\nAgent["LLM Agent"] --> Interp["Code Execution Sandbox"]\n'
+_EXEC_UNSANDBOXED = 'graph TD\nAgent["LLM Agent"] --> Interp["Code Execution without sandbox"]\n'
+_EXEC_GATED = 'graph TD\nAgent["LLM Agent"] --> Box["Isolation Layer"]\nBox --> Interp["Python Code Interpreter"]\n'
+
+
+def test_agt008_fires_on_agent_to_bare_interpreter():
+    assert _sov(_EXEC)["unsandboxed_code_exec_nodes"]
+
+
+def test_agt008_quiet_when_executor_declares_sandbox():
+    assert _sov(_EXEC_SANDBOX)["unsandboxed_code_exec_nodes"] == []
+
+
+def test_agt008_fires_when_label_says_no_sandbox():
+    assert _sov(_EXEC_UNSANDBOXED)["unsandboxed_code_exec_nodes"]
+
+
+def test_agt008_quiet_with_isolation_node_between():
+    assert _sov(_EXEC_GATED)["unsandboxed_code_exec_nodes"] == []

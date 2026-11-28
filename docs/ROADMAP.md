@@ -44,8 +44,7 @@ First check whether managed-agent model-calling paths are spend-gated; apply Ent
 - [V-3] todo | Bring .claude/graphs/skills.mmd fully current | .claude/graphs/skills.mmd | needs: —
 - [LS-1] todo | LangSmith spike (user rotates key into .env as LANGSMITH_API_KEY; check variable names only) | — | needs: —
 - [EW-1] todo | EvalWatch: ingest AI Risk Explorer evals catalogue to DETECT coverage view; gated on FW-D | chatbot/modules/evalwatch.py | needs: FW-D | adr: 253
-- [TW-4] todo | New DETECT rule for IoPC T4.002 Unexpected Code Execution (agent/LLM node with a code-exec path and no sandbox node); needs rule, incident-simulator scenario, crosswalk row, /check-detect | policies/soc_detection_rules.yaml | needs: — | adr: 270
-- [TW-5] todo | New DETECT rule for IoPC T5.003 Insecure Output Handling (LLM output into SQL/shell/HTML consumer with no validation node); same four parts as TW-4 | policies/soc_detection_rules.yaml | needs: — | adr: 270
+- [TW-5] todo | New DETECT rule for IoPC T5.003 Insecure Output Handling (LLM output into SQL/shell/HTML consumer with no validation node); same parts as AGT-008 (Entry 271): rule, governance signal, simulator scenario, crosswalk row | policies/soc_detection_rules.yaml | needs: — | adr: 270
 - [TW-6] todo | New DETECT rule for IoPC T2.001 RAG Poisoning (retrieval store with untrusted write path, no validation); then revisit T2.002 and T9.003, which share its shape | policies/soc_detection_rules.yaml | needs: — | adr: 270
 - [SQ-1] todo | Sequence Entries 243/244 (TMbench-gap pipeline roadmap, tiered arch weighting) into items | docs/DECISIONS.md | needs: — | adr: 243,244
 - [EX-1] todo | ta-export version-stamp {model_id, routing_mode, skills_context} | chatbot/modules/ta_exporter.py | needs: — | adr: 225

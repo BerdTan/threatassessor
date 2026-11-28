@@ -1709,6 +1709,24 @@ def scenario_exposed_inference_endpoint() -> Dict[str, Any]:
     return sig
 
 
+def scenario_unsandboxed_code_execution() -> Dict[str, Any]:
+    """
+    DETECT-AGT-008 (High) — IoPC T4.002 Unexpected Code Execution (design-time, no incident cited).
+
+    An agent node has a direct edge to a code interpreter whose label declares no isolation.
+    """
+    sig = _base()
+    sig["arch_metadata"] = {
+        "architecture_type": "ai_system",
+        "node_count": 4,
+        "is_agentic": True,
+        "no_oversight_path": False,
+    }
+    sig["sovereignty"] = {"unsandboxed_code_exec_nodes": [
+        "Agent[AI Agent] → Interp[Python Code Interpreter]"], "flagged": True, "severity": "HIGH"}
+    return sig
+
+
 def scenario_debug_bypass_in_architecture() -> Dict[str, Any]:
     """
     DETECT-QC-016 (Medium) — Epherem §14: debug bypass artifact in production
@@ -1859,6 +1877,8 @@ SCENARIOS = {
         "DETECT-INJ-011 (High) — TAwatch 2025 Grokking: untrusted replies -> LLM -> trusted-channel post, no moderation"),
     "exposed_inference_endpoint":         (scenario_exposed_inference_endpoint,
         "DETECT-RES-005 (High) — TAwatch 2026 Zenity: internet -> inference endpoint on a direct edge, no auth"),
+    "unsandboxed_code_execution":         (scenario_unsandboxed_code_execution,
+        "DETECT-AGT-008 (High) — IoPC T4.002: agent node -> code interpreter with no declared isolation"),
     "debug_bypass_in_architecture":       (scenario_debug_bypass_in_architecture,
         "DETECT-QC-016 (Medium) — Epherem §14: TODO/skip_auth/BYPASS annotation adjacent to auth node"),
 }
@@ -1931,6 +1951,7 @@ EXPECTED_RULES = {
     "untrusted_content_to_privileged_agent": {"DETECT-INJ-010"},
     "untrusted_content_to_trusted_channel": {"DETECT-INJ-011"},
     "exposed_inference_endpoint":           {"DETECT-RES-005"},
+    "unsandboxed_code_execution":           {"DETECT-AGT-008"},
     "debug_bypass_in_architecture":         {"DETECT-QC-016"},
 }
 

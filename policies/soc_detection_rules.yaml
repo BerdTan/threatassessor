@@ -3930,6 +3930,45 @@ rules:
       there. Node-label keyword matching only; it cannot see network configuration.
 
   # ─────────────────────────────────────────────────────────────────────────────
+  # AGT-008 — LLM/agent node can call a code-execution node with no declared isolation.
+  # Closes IoPC gap T4.002 Unexpected Code Execution (Entry 270, TW-4). No specific incident is
+  # cited; this is a design-time structural rule. OWASP: A09  Kill chain: execution
+  # ─────────────────────────────────────────────────────────────────────────────
+  - id: DETECT-AGT-008
+    name: unsandboxed_code_execution
+    domain: AGT
+    description: >
+      An LLM or agent node has a direct edge to a code-execution node (code interpreter, REPL,
+      shell or script runner) whose own label declares no isolation (sandbox, gVisor, Firecracker,
+      microVM, jail, WASM). Model output, which an attacker can steer through prompt injection,
+      then becomes code running with the host's privileges.
+    incident_refs:
+      - owasp-agentic-a09-excessive-agency
+    owasp: [A09]
+    csa_art: ["4.4.8"]
+    atlas_tactic: AML.TA0005
+    mitre_techniques:
+      - T1059
+    kill_chain_stage: execution
+    ocsf_class: 2004
+    ocsf_type_uid: 200401
+    severity: High
+    conditions:
+      - field: sovereignty.unsandboxed_code_exec_nodes
+        op: length_gt
+        value: 0
+    combine: all
+    actions:
+      - type: audit_log
+      - type: flag_for_review
+    tuning_note: >
+      Path-local: a sandbox or isolation node between the agent and the executor removes the direct
+      edge and silences the rule, while a second direct path still fires it. Put the isolation in the
+      executor's label (for example "Code Execution Sandbox") if it is enforced there. Node-label
+      keyword matching only; it cannot see how the executor is actually configured. No corpus
+      architecture fires it today (the one code-exec node, in 21_agentic_ai_system, is a sandbox).
+
+  # ─────────────────────────────────────────────────────────────────────────────
   # DETECT-QC-016: Debug Bypass Artifact in Production Architecture
   # Source: Epherem web-app hardening checklist \u00a714 \u2014 Treat temporary, demo,
   #         and bypass logic as suspicious.
@@ -4436,6 +4475,18 @@ playbooks:
     false_positive_indicators:
       - "Legitimate HTML comments in MMD files are very rare; a comment naming a specific AI agent is effectively never a false positive"
       - "Documentation examples showing what NOT to do — verify context before suppressing"
+
+  unsandboxed_code_execution:
+    alert: DETECT-AGT-008
+    analyst_steps:
+      - "Review sovereignty.unsandboxed_code_exec_nodes: which agent node reaches which executor"
+      - "Check whether the executor runs in a container, microVM or WASM runtime that the diagram label omits"
+      - "Check what the executor can reach: network egress, mounted secrets, the host filesystem"
+      - "Check whether untrusted content (documents, web pages, tool output) can reach the agent upstream"
+      - "If isolation exists, add it to the executor's label so the diagram says so; otherwise treat as a design finding"
+    escalation_threshold: "untrusted input reaches the agent upstream AND the executor has network egress or secrets → CRITICAL"
+    false_positive_indicators:
+      - "Executor label omits isolation that is enforced elsewhere (label wording, not architecture)"
 
   c2_beacon_architecture:
     alert: DETECT-EXF-006
