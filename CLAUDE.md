@@ -1,7 +1,7 @@
 # ThreatAssessor — Developer Quick Reference
 
 **Version:** 3.0  
-**Core:** `.mmd` / repo / IaC → threat model + MITRE ATT&CK + MoE review + 71 SOC DETECT rules + AIVSS + MCP (18 tools) + ta-export/1.0 + TA Brain (181 instances, brain_fast/api_only/full_moe) + TA-SIP (TF/CF/OAI/Prose/MMD → ArchitectureGraph) + TAgym (instrument gym flywheel)
+**Core:** `.mmd` / repo / IaC → threat model + MITRE ATT&CK + MoE review + 72 SOC DETECT rules + AIVSS + MCP (18 tools) + ta-export/1.0 + TA Brain (181 instances, brain_fast/api_only/full_moe) + TA-SIP (TF/CF/OAI/Prose/MMD → ArchitectureGraph) + TAgym (instrument gym flywheel)
 
 ---
 
@@ -55,12 +55,12 @@ tail -f logs/api.log            # logs
 - `chatbot/harness/policy_broker.py` — `PolicyBroker`, `BrokerDecision` (dynamic routing after QualityStage)
 - `chatbot/harness/event_broker.py` — `EventBrokerCritic`, pub/sub to SIEM/Langfuse/Webhook sinks
 - `chatbot/harness/smart_router.py` — `select_mode(arch_name)` → `RoutingDecision`; brain_fast / api_only / full_moe selection
-- `chatbot/harness/rule_evaluator.py` — `RuleEvaluator` (71 DETECT rules)
+- `chatbot/harness/rule_evaluator.py` — `RuleEvaluator` (72 DETECT rules)
 - `chatbot/harness/spend_gate.py` — `check()` returns a verdict (`allow<steer<throttle<block<kill`, fail-closed); `SPEND_ROUTES` lists the 18 gated REST routes; `MODE_WEIGHT` (full_moe=5, a guess)
 - `chatbot/harness/spend_ledger.py` — per-caller sliding-window requests/tokens (soft limits: `TM-CALLER` is self-asserted); `chatbot/harness/caller_context.py` — caller/session labels
 
 **SOC detection:**
-- `policies/soc_detection_rules.yaml` — 71 DETECT rules with OWASP/ATLAS/incident provenance
+- `policies/soc_detection_rules.yaml` — 72 DETECT rules with OWASP/ATLAS/incident provenance
 
 **REST API:**
 - `chatbot/api/app.py` — FastAPI factory
@@ -126,7 +126,7 @@ Full list in [`docs/CHECKS.md`](docs/CHECKS.md); each is also a skill. The ones 
 
 ```bash
 /docs-health          # CLAUDE.md, DECISIONS.md, memory staleness (read-only)
-/check-detect         # 71 DETECT rules regression (~15s, no API)
+/check-detect         # 72 DETECT rules regression (~15s, no API)
 /tmeval               # adversarial probe; Phase 3 = spend gate (use PYTHONPATH=. .venv/bin/python)
 /taprover             # claims vs ATT&CK; --prove-docs checks doc stage-order claims
 /session-cleanup      # housekeeping: docs-health + repo-organise

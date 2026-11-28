@@ -5,7 +5,7 @@ from chatbot.modules import promptintel as pi
 REL = {"version": "2.2.0", "content_digest": "e5eb02db2eb43363d4c4be1dacc3e37bbe7faf1d4c30558f01393ce1f620ffcb"}
 FEED = {"data": [
     {"id": "syn-1", "severity": "high", "category": "x", "technique_ids": ["IOPC-T1.002"]},
-    {"id": "syn-2", "technique_ids": ["IOPC-T5.003"]},
+    {"id": "syn-2", "technique_ids": ["IOPC-T8.003"]},
     {"id": "syn-3", "technique_ids": ["IOPC-T99.999"]},
     {"id": "syn-4", "technique_ids": []},
     {"technique_ids": ["IOPC-T1.002"]},
@@ -23,10 +23,10 @@ def test_records_skip_missing_id_and_carry_contract():
 def test_translate_and_gaps():
     ts = pi.translate(pi.records_from_feed(FEED, REL))
     assert ts[0].detect_ids and not ts[0].gap_ids
-    assert ts[1].gap_ids == ["IOPC-T5.003"] and not ts[1].detect_ids   # known IoPC gap
+    assert ts[1].gap_ids == ["IOPC-T8.003"] and not ts[1].detect_ids   # known IoPC gap
     assert ts[2].unknown_ids == ["IOPC-T99.999"]
     rep = pi.gap_report(ts)
-    assert rep["gaps"] == {"IOPC-T5.003": ["syn-2"]}
+    assert rep["gaps"] == {"IOPC-T8.003": ["syn-2"]}
     assert rep["unknown_taxonomy_ids"] == {"IOPC-T99.999": ["syn-3"]}
     assert rep["covered"] == 1 and "PromptIntel by SecurityBreak" in rep["credit"]
 

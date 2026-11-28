@@ -1,0 +1,5 @@
+%% DETECT-INJ-012 positive: model output goes straight into an HTML renderer.
+graph TD
+    User["Visitor"] --> Bot["LLM Chat Service"]
+    Bot --> Render["HTML Renderer"]
+    Render --> Page["Public Web Page"]

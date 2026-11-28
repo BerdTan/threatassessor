@@ -1,0 +1,5 @@
+%% DETECT-INJ-012 positive: model output is executed as SQL with nothing in between.
+graph TD
+    User["Analyst"] --> Agent["LLM Agent"]
+    Agent --> SQL["Text-to-SQL Executor"]
+    SQL --> DB[("Sales Database")]

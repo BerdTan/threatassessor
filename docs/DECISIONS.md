@@ -4,6 +4,23 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 272 — TW-5: DETECT-INJ-012 unvalidated_llm_output_to_interpreter (closes IoPC T5.003); fixtures first
+
+**Date:** 2026-11-28
+**Status:** Built. Rule, governance signal, simulator scenario, 7 fixture tests, crosswalk row, counts 71 to 72 rules and 65 to 66 scenarios.
+
+**Why fixtures first:** the corpus had no diagram where LLM output reaches a SQL, shell or HTML consumer (a deliberately broad pattern matched 0 of the 6 architectures with an LLM node), so the rule could not have been tested against anything real. Six small fixtures were written in `tests/data/detect_fixtures/` (not in `tests/data/architectures/`, so corpus-wide counts do not move): unvalidated SQL agent (fires), unvalidated HTML renderer (fires), SQL agent with a validator between (quiet), chatbot with a response filter between (quiet), SQL executor that declares read-only/parameterized (quiet), and a plain chatbot with a "Web UI" (quiet on purpose). These are hand-written, so they test that the rule does what I intended, not that real architectures look like this.
+
+**Scope of the rule:** the direct edge from an LLM node to a SQL executor, text-to-SQL, HTML/markdown renderer or template engine whose own label declares no control. Path-local, so a validator or filter node between removes the edge. Shells and interpreters stay with AGT-008 (Entry 271). A generic "Web UI" is excluded because nearly every chatbot has one; the cost is that a real rendering path labelled only "Web UI" is missed, and a test pins that non-coverage so it cannot change silently.
+
+**Not established:** the false-positive rate on real diagrams. No corpus architecture fires it, which says the rule is quiet on 40-odd diagrams that do not draw such a consumer, not that it is precise. No incident is cited. Crosswalk row T5.003 to INJ-012 is `model_reviewed` (mine, not signed off).
+
+**Scope note (from the user, 2026-11-28):** TW-4 to TW-6 are architecture-side rules (they read the submitted diagram). Some IoPC techniques also apply to TA itself as an AI system; a separate TA-posture pass was not started. The user wants this series of reflections written up as a blog after the tasks complete.
+
+**Alternatives rejected:** including generic Web UI (noise); folding shells into this rule (overlaps AGT-008); adding the fixtures to the architecture corpus (shifts corpus-wide assertions).
+
+---
+
 ### Entry 271 — TW-4: DETECT-AGT-008 unsandboxed_code_execution (closes IoPC T4.002)
 
 **Date:** 2026-11-28

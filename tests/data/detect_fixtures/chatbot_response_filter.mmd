@@ -1,0 +1,6 @@
+%% DETECT-INJ-012 negative: a response filter sits between the model and the renderer.
+graph TD
+    User["Visitor"] --> Bot["LLM Chat Service"]
+    Bot --> Filter["Response Filter"]
+    Filter --> Render["HTML Renderer"]
+    Render --> Page["Public Web Page"]

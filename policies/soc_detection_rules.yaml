@@ -3969,6 +3969,46 @@ rules:
       architecture fires it today (the one code-exec node, in 21_agentic_ai_system, is a sandbox).
 
   # ─────────────────────────────────────────────────────────────────────────────
+  # INJ-012 — LLM output reaches a SQL / HTML / template consumer with nothing in between.
+  # Closes IoPC gap T5.003 Insecure Output Handling (Entry 270/272, TW-5). No specific incident is
+  # cited; design-time structural rule. OWASP: A09  ATLAS: AML.TA0005  Kill chain: execution
+  # ─────────────────────────────────────────────────────────────────────────────
+  - id: DETECT-INJ-012
+    name: unvalidated_llm_output_to_interpreter
+    domain: INJ
+    description: >
+      An LLM node has a direct edge to a component that interprets its output as SQL, HTML or
+      template markup (text-to-SQL executor, SQL runner, HTML or markdown renderer, template
+      engine), and that component's own label declares no control (parameterised, read-only,
+      escaped, sanitised, validated, allowlist, CSP). Because model output can be steered by prompt
+      injection, the consumer then runs attacker-shaped SQL or renders attacker-shaped markup.
+    incident_refs:
+      - owasp-agentic-a09-excessive-agency
+    owasp: [A09]
+    csa_art: ["4.4.8"]
+    atlas_tactic: AML.TA0005
+    mitre_techniques:
+      - T1190
+    kill_chain_stage: execution
+    ocsf_class: 2004
+    ocsf_type_uid: 200401
+    severity: High
+    conditions:
+      - field: sovereignty.unvalidated_output_consumer_nodes
+        op: length_gt
+        value: 0
+    combine: all
+    actions:
+      - type: audit_log
+      - type: flag_for_review
+    tuning_note: >
+      Path-local: a validator, response-filter or query-validator node between the model and the
+      consumer removes the direct edge and silences the rule; a second direct path still fires it.
+      Deliberately narrow: shells and interpreters are DETECT-AGT-008, and a generic "Web UI" is not
+      listed because nearly every chatbot has one. A real rendering path labelled only "Web UI" is
+      therefore missed. Node-label keyword matching only. Fixtures: tests/data/detect_fixtures/.
+
+  # ─────────────────────────────────────────────────────────────────────────────
   # DETECT-QC-016: Debug Bypass Artifact in Production Architecture
   # Source: Epherem web-app hardening checklist \u00a714 \u2014 Treat temporary, demo,
   #         and bypass logic as suspicious.
@@ -4487,6 +4527,18 @@ playbooks:
     escalation_threshold: "untrusted input reaches the agent upstream AND the executor has network egress or secrets → CRITICAL"
     false_positive_indicators:
       - "Executor label omits isolation that is enforced elsewhere (label wording, not architecture)"
+
+  unvalidated_llm_output_to_interpreter:
+    alert: DETECT-INJ-012
+    analyst_steps:
+      - "Review sovereignty.unvalidated_output_consumer_nodes: which model node feeds which interpreter"
+      - "Check whether the consumer parameterises queries, escapes output or runs read-only, even if the label omits it"
+      - "Check what the consumer can reach: write access to the database, other users' pages, session data"
+      - "Check whether untrusted content can reach the model upstream (documents, web pages, user input)"
+      - "Recommend a validator or response filter node between the model and the consumer, and label the control"
+    escalation_threshold: "consumer has write access or renders to other users AND untrusted input reaches the model → CRITICAL"
+    false_positive_indicators:
+      - "Consumer enforces parameterisation or escaping that its diagram label omits (label wording, not architecture)"
 
   c2_beacon_architecture:
     alert: DETECT-EXF-006

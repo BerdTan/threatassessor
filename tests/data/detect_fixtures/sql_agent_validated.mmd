@@ -1,0 +1,6 @@
+%% DETECT-INJ-012 negative: an output validator sits between the model and the executor.
+graph TD
+    User["Analyst"] --> Agent["LLM Agent"]
+    Agent --> Val["Query Validator"]
+    Val --> SQL["Text-to-SQL Executor"]
+    SQL --> DB[("Sales Database")]

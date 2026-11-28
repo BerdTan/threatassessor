@@ -1,0 +1,5 @@
+%% DETECT-INJ-012 deliberate non-coverage: a generic web UI is not on the consumer list
+%% (every chatbot has one; flagging it would be noise). Documents the limit, see Entry 272.
+graph TD
+    User["Visitor"] --> Bot["LLM Chat Service"]
+    Bot --> UI["Web UI"]

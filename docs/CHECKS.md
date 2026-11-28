@@ -14,7 +14,7 @@ Moved out of CLAUDE.md (2026-11-22) to keep it short. Every command here is also
 /aivss-gate
 
 # ── SOC detection ────────────────────────────────────────────────────────────
-# Regression suite (71 rules, 65 scenarios)
+# Regression suite (72 rules, 66 scenarios)
 python3 .claude/skills/check-detect/scripts/check-detect.py
 python3 .claude/skills/check-detect/scripts/check-detect.py --all   # + live corpus
 

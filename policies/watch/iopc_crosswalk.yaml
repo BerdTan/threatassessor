@@ -109,6 +109,7 @@ mappings:
   - {iopc: IOPC-T5.002, detect: DETECT-EXF-002, relation: narrower, confidence: high, status: reviewed, note: "Stage `deterministic_layer` is not an ATLAS tactic; secrets in the artifact."}
   - {iopc: IOPC-T5.002, detect: DETECT-EXF-003, relation: related, confidence: medium, status: reviewed, note: "LLM output leaving the boundary with no retention declaration."}
   - {iopc: IOPC-T5.002, detect: DETECT-EXF-004, relation: related, confidence: low, status: reviewed, note: "Rule scores exposure risk, not an actual leak, so low."}
+  - {iopc: IOPC-T5.003, detect: DETECT-INJ-012, relation: narrower, confidence: medium, status: model_reviewed, note: "Written 2026-11-28 to close this gap (TW-5). Covers SQL, HTML/markdown and template consumers only, design-time; a generic Web UI and runtime output handling are not covered."}
   - {iopc: IOPC-T6.001, detect: DETECT-MCP-002, relation: narrower, confidence: medium, status: reviewed, note: "Fire-and-forget job flooding."}
   - {iopc: IOPC-T6.001, detect: DETECT-MCP-005, relation: narrower, confidence: medium, status: reviewed, note: "Ignoring repeated 429s is automated flooding."}
   - {iopc: IOPC-T6.001, detect: DETECT-MCP-006, relation: narrower, confidence: high, status: reviewed, note: "Rule is cost abuse by design."}

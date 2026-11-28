@@ -1727,6 +1727,24 @@ def scenario_unsandboxed_code_execution() -> Dict[str, Any]:
     return sig
 
 
+def scenario_unvalidated_llm_output_to_interpreter() -> Dict[str, Any]:
+    """
+    DETECT-INJ-012 (High) — IoPC T5.003 Insecure Output Handling (design-time, no incident cited).
+
+    A model node feeds a text-to-SQL executor directly, with no validator on the path.
+    """
+    sig = _base()
+    sig["arch_metadata"] = {
+        "architecture_type": "ai_system",
+        "node_count": 4,
+        "is_agentic": False,
+        "no_oversight_path": False,
+    }
+    sig["sovereignty"] = {"unvalidated_output_consumer_nodes": [
+        "Agent[LLM Agent] → SQL[Text-to-SQL Executor]"], "flagged": True, "severity": "HIGH"}
+    return sig
+
+
 def scenario_debug_bypass_in_architecture() -> Dict[str, Any]:
     """
     DETECT-QC-016 (Medium) — Epherem §14: debug bypass artifact in production
@@ -1879,6 +1897,8 @@ SCENARIOS = {
         "DETECT-RES-005 (High) — TAwatch 2026 Zenity: internet -> inference endpoint on a direct edge, no auth"),
     "unsandboxed_code_execution":         (scenario_unsandboxed_code_execution,
         "DETECT-AGT-008 (High) — IoPC T4.002: agent node -> code interpreter with no declared isolation"),
+    "unvalidated_llm_output_to_interpreter": (scenario_unvalidated_llm_output_to_interpreter,
+        "DETECT-INJ-012 (High) — IoPC T5.003: LLM node -> SQL/HTML/template consumer, no validator on the path"),
     "debug_bypass_in_architecture":       (scenario_debug_bypass_in_architecture,
         "DETECT-QC-016 (Medium) — Epherem §14: TODO/skip_auth/BYPASS annotation adjacent to auth node"),
 }
@@ -1952,6 +1972,7 @@ EXPECTED_RULES = {
     "untrusted_content_to_trusted_channel": {"DETECT-INJ-011"},
     "exposed_inference_endpoint":           {"DETECT-RES-005"},
     "unsandboxed_code_execution":           {"DETECT-AGT-008"},
+    "unvalidated_llm_output_to_interpreter": {"DETECT-INJ-012"},
     "debug_bypass_in_architecture":         {"DETECT-QC-016"},
 }
 

@@ -454,6 +454,18 @@ _RE_EXEC_ISOLATION = re.compile(
     r"\b(sandbox\w*|gvisor|firecracker|microvm|isolated|jail\w*|wasm|seccomp|read[\s_-]?only[\s_-]?container)\b",
     re.IGNORECASE,
 )
+# INJ-012 — downstream consumers that interpret model output (IoPC T5.003). Deliberately narrow: SQL,
+# HTML/markdown rendering and templating only. Shells and interpreters are AGT-008; a generic "Web UI"
+# is not listed (every chatbot has one, so it would only add noise).
+_RE_OUTPUT_CONSUMER_NODE = re.compile(
+    r"\b(text[\s_-]?to[\s_-]?sql|sql[\s_-]?(?:executor|runner|engine|interface)|query[\s_-]?(?:executor|runner)"
+    r"|(?:html|markdown|rich[\s_-]?text)[\s_-]?(?:renderer|rendering)|template[\s_-]?(?:engine|renderer))\b",
+    re.IGNORECASE,
+)
+_RE_OUTPUT_OWN_CONTROL = re.compile(
+    r"\b(parameteri[sz]ed|prepared[\s_-]?statements?|read[\s_-]?only|escap\w*|sanitiz\w*|sanitis\w*|validat\w*|allowlist\w*|csp)\b",
+    re.IGNORECASE,
+)
 _RE_NEGATED_CONTROL = re.compile(r"\b(no|without|missing|disabled|none|unauthenticated|anonymous|open)\b", re.IGNORECASE)
 
 # PER — Persistence mechanism node labels (schedulers, init scripts, SSH auth keys, shell profiles)
@@ -604,6 +616,7 @@ class InhouseGovernanceAdapter(GovernanceAdapter):
                 "untrusted_to_trusted_channel": False,
                 "exposed_inference_endpoint": False,
                 "unsandboxed_code_exec_nodes": [],
+                "unvalidated_output_consumer_nodes": [],
                 "untrusted_source_nodes": [],
                 "privileged_sink_nodes": [],
                 "token_forgery_risk": False,
@@ -944,6 +957,23 @@ class InhouseGovernanceAdapter(GovernanceAdapter):
                     f"{em.group(1)}[{node_labels.get(em.group(1), '')[:30]}] → "
                     f"{em.group(2)}[{node_labels[em.group(2)][:40]}]")
         if sig.sovereignty["unsandboxed_code_exec_nodes"]:
+            sig.sovereignty["flagged"] = True
+            if sig.sovereignty["severity"] != "HIGH":
+                sig.sovereignty["severity"] = "HIGH"
+
+        # INJ-012 — LLM node with a DIRECT edge to a SQL/HTML/template consumer that declares no control
+        # of its own. Path-local: a validator or response-filter node between them removes the edge.
+        _consumer_ids = {
+            nid for nid, lbl in node_labels.items()
+            if _RE_OUTPUT_CONSUMER_NODE.search(lbl)
+            and not (_RE_OUTPUT_OWN_CONTROL.search(lbl) and not _RE_NEGATED_CONTROL.search(lbl))
+        } - llm_node_ids
+        for em in _RE_EDGE.finditer(_edges_content):
+            if em.group(1) in llm_node_ids and em.group(2) in _consumer_ids:
+                sig.sovereignty["unvalidated_output_consumer_nodes"].append(
+                    f"{em.group(1)}[{node_labels.get(em.group(1), '')[:30]}] → "
+                    f"{em.group(2)}[{node_labels[em.group(2)][:40]}]")
+        if sig.sovereignty["unvalidated_output_consumer_nodes"]:
             sig.sovereignty["flagged"] = True
             if sig.sovereignty["severity"] != "HIGH":
                 sig.sovereignty["severity"] = "HIGH"

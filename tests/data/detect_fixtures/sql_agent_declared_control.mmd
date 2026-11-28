@@ -1,0 +1,5 @@
+%% DETECT-INJ-012 negative: the executor declares its own control on its label.
+graph TD
+    User["Analyst"] --> Agent["LLM Agent"]
+    Agent --> SQL["Text-to-SQL Executor read-only parameterized"]
+    SQL --> DB[("Sales Database")]

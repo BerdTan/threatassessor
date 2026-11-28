@@ -159,3 +159,41 @@ def test_agt008_fires_when_label_says_no_sandbox():
 
 def test_agt008_quiet_with_isolation_node_between():
     assert _sov(_EXEC_GATED)["unsandboxed_code_exec_nodes"] == []
+
+
+_FIX = Path(__file__).parent / "data" / "detect_fixtures"
+
+
+def _consumers(name):
+    return _sov((_FIX / name).read_text())["unvalidated_output_consumer_nodes"]
+
+
+def test_inj012_fires_on_llm_to_sql_executor():
+    assert _consumers("sql_agent_unvalidated.mmd")
+
+
+def test_inj012_fires_on_llm_to_html_renderer():
+    assert _consumers("html_renderer_unescaped.mmd")
+
+
+def test_inj012_quiet_with_validator_between():
+    assert _consumers("sql_agent_validated.mmd") == []
+
+
+def test_inj012_quiet_with_response_filter_between():
+    assert _consumers("chatbot_response_filter.mmd") == []
+
+
+def test_inj012_quiet_when_consumer_declares_control():
+    assert _consumers("sql_agent_declared_control.mmd") == []
+
+
+def test_inj012_documented_non_coverage_generic_web_ui():
+    # Deliberate: a plain "Web UI" is not on the consumer list (Entry 272). If this starts firing,
+    # the false-positive risk on ordinary chatbots has been taken on knowingly.
+    assert _consumers("chatbot_plain_ui.mmd") == []
+
+
+def test_agt008_and_inj012_do_not_overlap_on_sql_fixture():
+    s = _sov((_FIX / "sql_agent_unvalidated.mmd").read_text())
+    assert s["unsandboxed_code_exec_nodes"] == []
