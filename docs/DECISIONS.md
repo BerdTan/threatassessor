@@ -4,6 +4,21 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 269 — PI-1 part 1: PromptIntel adapter (in-memory, fixtures only)
+
+**Date:** 2026-11-28
+**Status:** Built and tested against synthetic fixtures; never run against the live API.
+
+**Decision:** `chatbot/modules/promptintel.py` holds a read-only GET client, the `FeedRecord` contract from Entry 267 (`source_id, source_version, source_digest, record_id, taxonomy_ids, url, fetched_at`), `translate()` to DETECT ids via the crosswalk, `gap_report()` (IoPC techniques seen in the feed that no DETECT rule covers, with citing record ids; ids the crosswalk has never seen are reported separately) and `version_drift()` (feed taxonomy release differs from the crosswalk pin). Nothing is written to disk and the client sends no TA content. Output carries the credit line.
+
+**Not established:** the real shape of `/agent-feed` and `/taxonomy/releases`. The parser reads only documented fields (id, severity, category, technique_ids) and tolerates wrappers; whether `technique_ids` use the `IOPC-T1.002` form is assumed from the taxonomy page. Fixtures are self-written, so passing tests do not prove the live shape.
+
+**Shared base:** not extracted. Only one adapter uses the contract so far (Entry 259, Principle 1); extract at EW-1.
+
+**Left:** live smoke test, NOVA local scan, ta-export record-id citations.
+
+---
+
 ### Entry 268 — SSP catalog refresh: site redesign broke the scraper; guard added
 
 **Date:** 2026-11-28
