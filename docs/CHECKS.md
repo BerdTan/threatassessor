@@ -18,6 +18,9 @@ Moved out of CLAUDE.md (2026-11-22) to keep it short. Every command here is also
 python3 .claude/skills/check-detect/scripts/check-detect.py
 python3 .claude/skills/check-detect/scripts/check-detect.py --all   # + live corpus
 
+# SSP catalog currency + integrity (1 page fetch; --diff / --apply to refresh)
+.venv/bin/python .claude/skills/check-ssp/scripts/check_ssp.py
+
 # Governance guardrails (56 tests)
 python3 .claude/skills/check-governance/scripts/check-governance.py
 

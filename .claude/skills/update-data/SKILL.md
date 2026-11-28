@@ -27,6 +27,8 @@ Fetches the 5 ATLAS YAML files from `mitre-atlas/atlas-data` into `chatbot/data/
 
 ## 3 — SSP Catalog
 
+Prefer `/check-ssp` (currency check, diff, integrity of the name mappings); the raw scraper below is what it runs.
+
 ```bash
 cd "$(git rev-parse --show-toplevel)"
 python3 scripts/ingest/scrape_ssp_catalog.py

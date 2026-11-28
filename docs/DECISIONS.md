@@ -19,6 +19,8 @@ Read this file at the start of every session. After any significant decision abo
 
 **Checked:** GovTechSG/tech-standards (MIT, OSCAL) is a 2025-05 snapshot of 137 controls with no Gen AI profile, so it cannot replace the scrape. The catalog JSON files are gitignored, so the refresh is not in git; rerun the scraper to reproduce.
 
+**Skill:** `/check-ssp` (`.claude/skills/check-ssp`) compares the site's own last-updated date with `ssp_meta.json`, checks that every id cited by the mappings and profiles exists, and with `--diff`/`--apply` reports and installs a refresh. The SSP site changes often, so this replaces the blind quarterly re-scrape in `/update-data`.
+
 **Alternatives rejected:** keep the Chrome User-Agent (evades a bot filter); use the OSCAL repo as the source (stale).
 
 ---

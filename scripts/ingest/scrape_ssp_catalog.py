@@ -208,6 +208,26 @@ def _build_profile_index(profiles: dict) -> dict:
     return index
 
 
+def site_last_updated(session: requests.Session) -> str:
+    """The catalog's own 'last updated on D Month YYYY' date (latest one on the index page), ISO format."""
+    from datetime import datetime
+    soup = _get(urljoin(BASE, "/control-catalog/cybersecurity/"), session)
+    found = []
+    if soup:
+        for m in re.finditer(r'last updated on\s+(\d{1,2}\s+[A-Za-z]+\s+\d{4})', soup.get_text(" ", strip=True), re.I):
+            try:
+                found.append(datetime.strptime(m.group(1), "%d %B %Y").date().isoformat())
+            except ValueError:
+                pass
+    return max(found) if found else ""
+
+
+def make_session() -> requests.Session:
+    session = requests.Session()
+    session.headers["User-Agent"] = USER_AGENT
+    return session
+
+
 def _degradation(out_dir: Path, controls: list, raw_profiles: dict) -> list:
     """Compare a fresh scrape with the files already on disk; return reasons it looks broken."""
     problems = []
@@ -282,7 +302,7 @@ def main():
     ssp_path.write_text(json.dumps(profile_index, indent=2, ensure_ascii=False))
 
     (out_dir / "ssp_meta.json").write_text(json.dumps({
-        "source": BASE, "fetched_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "source": BASE, "site_last_updated": site_last_updated(session), "fetched_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "cybersecurity_controls": len(cyber_controls), "dss_controls": len(dss_controls),
         "profiles": {k: len(v) for k, v in raw_profiles.items()},
     }, indent=2))
