@@ -15,6 +15,7 @@ When an MMD path is given: runs AnalysisStage + ReportStage first, then scores.
 
 import argparse
 import json
+import os
 import sys
 import traceback
 from pathlib import Path
