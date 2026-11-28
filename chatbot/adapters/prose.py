@@ -197,7 +197,7 @@ class ProseAdapter(BaseAdapter):
             nodes=nodes,
             edges=edges,
             source_format="prose",
-            source_trust="crawled",
+            source_trust="unverified",
             fidelity=fidelity,
             source_component_count=len(nodes),
             adapter_metadata={

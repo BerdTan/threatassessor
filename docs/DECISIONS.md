@@ -4,6 +4,12 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 277 — Fixed three failing unit tests that predated the posture work (2026-11-28)
+
+- **Prose adapter (real bug):** `prose.py` set `source_trust="crawled"`, a value `ArchitectureGraph` does not allow (`verified|unverified|adversarial`), so every prose input raised a pydantic error. It came in with the Tier 2 security hardening commit (ca0338b) and nothing noticed because two tests, `test_prose_fidelity_fallback` and `test_prose_fidelity_llm`, were left failing. Now `"unverified"`: prose is text a user supplied, not a verified source. `CrawledArtifact.source_trust = "crawled"` in `crawler.py` is a separate dataclass, not an `ArchitectureGraph`, and is untouched.
+- **Brain health test:** `test_healthy_brain_not_stagnant` asserted on the live brain file's age, so it failed once the real brain was 42 days old. That is true and is `/check-brain`'s job, not a unit test's. Replaced with three deterministic tests on a temporary report dir (recent, old without feedback, old with recent feedback). The live brain is still stale; refreshing it is a spend decision, logged as BR-1.
+- Also seen once and not reproduced: `test_single_role_manipulation_is_medium_not_high` failed in one combined run and passed on every rerun, so I do not know its cause.
+
 ### Entry 276 — Posture audit follow-ups, done (2026-11-28)
 
 Follow-up to Entry 275. (Roadmap ids: I first labelled these TP-1..3, which clobbered the existing TP-1 "TAprover remaining" line; restored, and the one open item is now PS-1.) Each item has a test; measured results where I could measure.

@@ -539,10 +539,33 @@ class TestBrainGuardianFlywheelHealth:
         if h["stagnant"]:
             assert h["health"] == "stagnant"
 
-    def test_healthy_brain_not_stagnant(self):
-        # The live brain (v37, rebuilt recently) should report healthy
-        h = self.guardian.flywheel_health()
-        assert h["last_rebuild_days_ago"] < 30 or h["taco_feedback_last_30d"] > 0, (
-            "Expected recent rebuild or recent TACO feedback"
-        )
-        assert h["total_instances"] > 0
+    # The tests below use a temporary report dir. They used to assert on the live brain's
+    # file age, which fails whenever the real brain is simply old (a true condition, but one
+    # for /check-brain, not for a unit test).
+    def _health(self, tmp_path, monkeypatch, brain_age_days, feedback_age_days=None):
+        import json, os, time
+        from datetime import datetime, timedelta, timezone
+        import chatbot.modules.ta_brain_builder as tbb
+        bd = tmp_path / "brain"
+        bd.mkdir()
+        (bd / "ta_brain.json").write_text(json.dumps({"pattern_version": 1, "patterns": [{"id": "p"}]}))
+        t = time.time() - brain_age_days * 86400
+        os.utime(bd / "ta_brain.json", (t, t))
+        (bd / "ta_brain_instances.jsonl").write_text(json.dumps({"arch_id": "a1"}) + "\n")
+        if feedback_age_days is not None:
+            ts = (datetime.now(timezone.utc) - timedelta(days=feedback_age_days)).isoformat()
+            (bd / "ta_brain_interactions.jsonl").write_text(json.dumps({"ts": ts, "feedback": "up"}) + "\n")
+        monkeypatch.setattr(tbb, "_report_dir", lambda: tmp_path)
+        return BrainGuardian().flywheel_health()
+
+    def test_recently_rebuilt_brain_not_stagnant(self, tmp_path, monkeypatch):
+        h = self._health(tmp_path, monkeypatch, brain_age_days=3)
+        assert not h["stagnant"] and h["health"] == "healthy" and h["total_instances"] == 1
+
+    def test_old_brain_without_feedback_is_stagnant(self, tmp_path, monkeypatch):
+        h = self._health(tmp_path, monkeypatch, brain_age_days=42)
+        assert h["stagnant"] and h["health"] == "stagnant"
+
+    def test_old_brain_with_recent_feedback_not_stagnant(self, tmp_path, monkeypatch):
+        h = self._health(tmp_path, monkeypatch, brain_age_days=42, feedback_age_days=2)
+        assert not h["stagnant"] and h["taco_feedback_last_30d"] == 1
