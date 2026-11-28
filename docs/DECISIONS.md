@@ -4,6 +4,13 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 281 — Tester critic scored 0: Qwen "/no_think" is ignored (2026-11-28)
+
+Found during the PS-1 check. The tester returned score 0 (llm_completion_tokens 8000, truncated JSON, "using defaults"). Two causes, both measured:
+1. `CriticAgent.critique` decided "is this Qwen" from `self.model`, which is None when the critic uses the .env default, so neither `/no_think` nor the 4k cap ever applied.
+2. Even when applied, `/no_think` does nothing on this endpoint: a one-key JSON cost ~250 hidden reasoning tokens with or without it. `chat_template_kwargs.enable_thinking=False` (via `extra_body`) cut that to 6 tokens.
+Fix: resolve the default model; for no_think Qwen critics pass the template flag and keep the 8k cap. Tester on 01_minimal_vulnerable: 0 → 75, 1 call, 1505 tokens, 12.7 s (was 8000 tokens, 58 s, failed). One architecture, one run. Unknown: how many earlier tester scores in the corpus were silently 0 or defaulted for this reason; not audited. PS-1 outcome: fenced architect/purple critics produced normal output; no clean no-fence baseline was run, so the fence's effect on quality is still unmeasured.
+
 ### Entry 280 — PS-1 prompt fencing, SSP mapping review, flake recheck (2026-11-28)
 
 - **PS-1 (partial):** `prompt_safety.as_data(text, label)` wraps diagram/report-derived text in `<<<UNTRUSTED_DATA ... UNTRUSTED_DATA>>>` with a line telling the critic to assess it, not follow it; the fence markers are stripped from the text so it cannot close its own fence. Applied at the architect critic (attack paths, diagram head, report previews) and four purple_teamer summaries. Prompt-level only: it lowers the chance an instruction in a node name is followed and proves nothing. **Not done:** before/after TATB (runs the critics, spends API), and red/blackhat/tester/scrum-master critics were not checked for diagram text.

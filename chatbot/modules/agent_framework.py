@@ -172,7 +172,17 @@ class CriticAgent(BaseAgent):
                 logger.info(f"{self.role}: Calling LLM (attempt {_attempt+1}/{_MAX_RETRIES+1}, model={self.model})")
                 # no_think=True critics (tester) suppress reasoning to avoid budget starvation.
                 # Qwen3: /no_think instruction; other thinking models: tighter max_tokens cap.
-                _model_lower = (self.model or "").lower()
+                # self.model is None when the critic uses the .env default; resolve it so the
+                # Qwen /no_think and 4k-cap branches still apply (they never did, so the
+                # tester burned its 8k budget on hidden reasoning and returned truncated JSON).
+                _eff_model = self.model
+                if not _eff_model:
+                    try:
+                        from agentic.llm_client import PROVIDER_MODELS as _PMD
+                        _eff_model = _PMD[self.llm_client.primary_provider]["default"]
+                    except Exception:
+                        _eff_model = ""
+                _model_lower = (_eff_model or "").lower()
                 _is_qwen = "qwen" in _model_lower
                 # Thinking models that burn a hidden reasoning budget before emitting JSON.
                 # Only these get the 4k cap; non-thinking models get the full 8k window.
@@ -186,7 +196,13 @@ class CriticAgent(BaseAgent):
                 )
                 # Cap tokens for thinking models only: reasoning tokens eat the budget first,
                 # so 4k keeps reasoning ~2k + JSON ~2k. Non-thinking models get full 8k.
-                _max_tok = 4000 if (self.no_think and _is_thinking) else 8000
+                # On Qwen, "/no_think" in the prompt does nothing on this endpoint (measured: ~250 hidden
+                # reasoning tokens for a 1-key JSON either way). The chat-template flag does turn it off
+                # (6 tokens). With thinking off there is no budget to protect, so keep the full 8k.
+                _extra = {}
+                if self.no_think and _is_qwen:
+                    _extra["extra_body"] = {"chat_template_kwargs": {"enable_thinking": False}}
+                _max_tok = 4000 if (self.no_think and _is_thinking and not _extra) else 8000
                 response = self.llm_client.generate(
                     prompt=_retry_prefix + prompt,
                     system_message=_sys,
@@ -194,6 +210,7 @@ class CriticAgent(BaseAgent):
                     # tools=tool_schemas,  # Disabled for MVP1
                     temperature=0.3,  # Lower for consistent scoring
                     max_tokens=_max_tok,
+                    **_extra,
                 )
                 _llm_calls             += 1
                 _llm_tokens            += getattr(response, 'tokens_used',       0)   or 0
