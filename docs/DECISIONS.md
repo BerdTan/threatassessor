@@ -4,7 +4,24 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
-### Entry 274 — TP-1: dashboard rendered report markdown as unsanitised HTML (IoPC T5.003 against TA itself) (2026-11-28)
+### Entry 275 — TP-1 posture audit: IoPC techniques against TA's own pipeline (2026-11-28)
+
+Method: read-only grep and source reading, one pass. Each row says what I saw, not that it was exercised. Nothing was run against a live pipeline.
+
+| IoPC | Verdict | Evidence | Caveat |
+|---|---|---|---|
+| T1.001/T1.002 injection via .mmd | partial | `sanitise_content` (regex of known phrases) on diagram text in `ground_truth_generator`, `agent_framework`, `prose` adapter; governance injection categories; `BouncerStage` halts on `exploitation.blocked` | Pattern-based, so a paraphrased instruction is not caught. Only 3 modules call `sanitise_content`; 25 files call an LLM. The one critic I read (red_teamer) has no reference to raw diagram text, so critics likely see derived data only. Not verified for the others |
+| T2.001/T2.002 brain poisoning | covered, narrow | `BrainGuardian.ingest_guard` blocks circular `brain_fast` ingest; `quality_guard` rejects low adapter fidelity and large drift; synthetic MMDs stay `staged` until approved; no caller outside the builder ingests user runs | Guards check source, fidelity and drift, not content. Approving a staged MMD needs only an API key |
+| T3.002 MCP tool poisoning | covered | Tool descriptions are static docstrings in `mcp_server/server.py`; each tool runs content-trust, behavioural and Jev gates; `/mcp-audit` exists | I did not re-run `/mcp-audit` |
+| T5.001 prompt disclosure | gap, low | Inbound patterns catch "print/reveal your system prompt" (`governance.py:285`); `ta_wiz` sanitises the question | No output-side check on `ta_wiz` or `tmagent` replies. Prompts are static and live in the repo, so little secret to leak |
+| T5.003 output handling | gap, fixed | Entry 274 | markdown only |
+| T4.002 code execution | covered | no eval/exec/shell=True; subprocess uses fixed argument lists | `crawler.clone_repo` passes a caller-supplied git URL as an argument (no shell); not checked for `--upload-pack`-style option injection |
+| T9.001 config tampering | partial | `_check_module_integrity` compares critic files on disk with the git index hash; skills are scanned | Compares to the index, not to a signed or committed baseline, so a staged edit passes. Covers the critics directory and skills only, not other prompt-bearing modules |
+
+**Reading:** no new critical gap besides Entry 274. The honest weaknesses are that input defence is phrase-matching, the integrity baseline is the working repo itself, and the guards on brain ingest look at provenance, not content.
+**Follow-up:** TP-2 on the roadmap.
+
+## Entry 274 — TP-1: dashboard rendered report markdown as unsanitised HTML (IoPC T5.003 against TA itself) (2026-11-28)
 
 **Found:** `marked.parse()` output went straight into `innerHTML` in `streaming-renderer.js`, `artifact-viewer.js` and `dashboard.js` (marked 9.1.6 passes raw HTML through). A node label from a .mmd reaches the report markdown verbatim (`report/injection_block/*.md` holds `<script>alert('xss')</script>`). Same class DETECT-INJ-012 flags in other people's architectures.
 **Verified:** with the real marked 9.1.6, `<img src=x onerror=alert(1)>` came out as a live tag before the fix. Not exercised in a browser; the claim is about the emitted HTML.
