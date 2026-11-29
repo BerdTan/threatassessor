@@ -177,6 +177,9 @@ def extract_claims(tm):
                 meta["paths"].setdefault(pid, [])
             claims.append({"path": pid, "technique_id": ap.get("technique_id"),
                            "technique_name": ap.get("technique_name"), "tactic": ap.get("tactic")})
+        fs = tm.get("findings")
+        meta["findings"] = [{"id": f.get("finding_id", "?"), "severity": f.get("severity"), "vector": f.get("severity_vector")}
+                            for f in fs if isinstance(f, dict)] if isinstance(fs, list) else None
         ms = tm.get("mitigations")
         meta["mitigations"] = [{"control_id": m.get("control_id"), "addresses": [x for x in ([m["addresses_technique"]] if isinstance(m.get("addresses_technique"), str) else (m.get("addresses_technique") or [])) if isinstance(x, str)]}
                                for m in ms if isinstance(m, dict)] if isinstance(ms, list) and ms else None
@@ -301,6 +304,72 @@ def check_mitigations(meta, model_ids, mit):
     return out
 
 
+# ── cvss_validity (Entry 249): CVSS 3.1 base score computed from the vector, compared with the stated tier ──
+_CVSS_W = {"AV": {"N": .85, "A": .62, "L": .55, "P": .2}, "AC": {"L": .77, "H": .44}, "UI": {"N": .85, "R": .62},
+           "C": {"H": .56, "L": .22, "N": 0}, "I": {"H": .56, "L": .22, "N": 0}, "A": {"H": .56, "L": .22, "N": 0}}
+_CVSS_PR = {"U": {"N": .85, "L": .62, "H": .27}, "C": {"N": .85, "L": .68, "H": .5}}
+_CVSS_RE = re.compile(r"^CVSS:3\.1/AV:[NALP]/AC:[LH]/PR:[NLH]/UI:[NR]/S:[UC]/C:[HLN]/I:[HLN]/A:[HLN]$")
+
+
+def _roundup(x):
+    i = round(x * 100000)
+    return i / 100000.0 if i % 10000 == 0 else (i // 10000 + 1) / 10.0
+
+
+def cvss31_base(vector):
+    """Base score of a CVSS 3.1 vector (FIRST spec), or None when the vector is not well-formed."""
+    if not isinstance(vector, str) or not _CVSS_RE.match(vector.strip()):
+        return None
+    m = dict(kv.split(":") for kv in vector.strip().split("/")[1:])
+    iss = 1 - (1 - _CVSS_W["C"][m["C"]]) * (1 - _CVSS_W["I"][m["I"]]) * (1 - _CVSS_W["A"][m["A"]])
+    changed = m["S"] == "C"
+    impact = 7.52 * (iss - 0.029) - 3.25 * (iss - 0.02) ** 15 if changed else 6.42 * iss
+    expl = 8.22 * _CVSS_W["AV"][m["AV"]] * _CVSS_W["AC"][m["AC"]] * _CVSS_PR["C" if changed else "U"][m["PR"]] * _CVSS_W["UI"][m["UI"]]
+    if impact <= 0:
+        return 0.0
+    return _roundup(min(1.08 * (impact + expl), 10)) if changed else _roundup(min(impact + expl, 10))
+
+
+_TIERS = ["Informational", "Low", "Medium", "High", "Critical"]
+
+
+def cvss_tier(score):
+    return "Informational" if score == 0 else "Low" if score < 4 else "Medium" if score < 7 else "High" if score < 9 else "Critical"
+
+
+def check_cvss(meta):
+    """Each finding's CVSS 3.1 vector is well-formed and its base score falls in the stated severity tier.
+    AIVSS and other vectors are not CVSS: UNVERIFIABLE (framework not checked here). No vector is no claim."""
+    out = []
+    for f in meta.get("findings") or []:
+        claim = {"path": f["id"], "technique_id": None}
+        v, sev = f.get("vector"), f.get("severity")
+        if not isinstance(v, str) or not v.strip():
+            out.append(_v("cvss_validity", claim, "UNVERIFIABLE", f"finding {f['id']} states no severity vector", "no_claim"))
+        elif not v.strip().startswith("CVSS:"):
+            out.append(_v("cvss_validity", claim, "UNVERIFIABLE", f"vector '{v[:30]}' is not CVSS; not checked here", "external_framework"))
+        elif not v.strip().startswith("CVSS:3.1/"):
+            out.append(_v("cvss_validity", claim, "UNVERIFIABLE", "only CVSS 3.1 is computed here", "unsupported_version"))
+        else:
+            score = cvss31_base(v)
+            if score is None:
+                out.append(_v("cvss_validity", claim, "REFUTED", f"malformed CVSS 3.1 vector: {v[:80]}", "malformed_vector"))
+                continue
+            tier = cvss_tier(score)
+            gap = abs(_TIERS.index(sev) - _TIERS.index(tier)) if sev in _TIERS else None
+            if sev == "Informational" and tier in ("None", "Low"):
+                gap = 0
+            if gap is None:
+                out.append(_v("cvss_validity", claim, "UNVERIFIABLE", f"severity '{sev}' is not a recognised tier", "unknown_tier"))
+            elif gap == 0:
+                out.append(_v("cvss_validity", claim, "VERIFIED", f"base score {score} = {tier}; finding states {sev}", "ok"))
+            elif gap == 1:  # the spec lets the rationale justify context; one step is not provably false
+                out.append(_v("cvss_validity", claim, "UNVERIFIABLE", f"base score {score} = {tier}; finding states {sev} (one tier apart, may be a stated adjustment)", "tier_adjusted"))
+            else:
+                out.append(_v("cvss_validity", claim, "REFUTED", f"base score {score} = {tier}; finding states {sev} ({gap} tiers apart)", "tier_mismatch"))
+    return out
+
+
 def prove(tm, cat, stix_sha=None, src_sha=None, lenient=False, run_id=None, loaded=None, mitigations=None):
     meta, claims = extract_claims(tm)
     loaded = loaded if loaded is not None else {e.get("domain", "enterprise") for e in cat.values()}
@@ -314,6 +383,7 @@ def prove(tm, cat, stix_sha=None, src_sha=None, lenient=False, run_id=None, load
     for extra in (check_agentic_parity(meta, results), check_coverage(meta)):
         if extra:
             results.append(extra)
+    results += check_cvss(meta)
     results += check_mitigations(meta, {c["technique_id"] for c in claims if c["technique_id"]}, mitigations)
     counts = {k: sum(r["verdict"] == k for r in results) for k in ("VERIFIED", "UNVERIFIABLE", "REFUTED")}
     if not results:  # nothing proven is not the same as proven

@@ -33,7 +33,7 @@ First check whether managed-agent model-calling paths are spend-gated; apply Ent
 
 ## TA-firewall and verifier hardening
 - [FW-H] todo | TA-firewall hardening: steer-vs-block experiment, per-caller keys, run events for boxing/taco/perspective, verify_api_key on /analyze/artifact, MCP/CLI entry points, full_moe weight decision, new DETECT rules, TMeval Phase 3 throttle/replay cases | chatbot/harness/spend_gate.py + policies/soc_detection_rules.yaml | needs: H13 | adr: 264
-- [TP-1] todo | TAprover remaining: cvss_validity, control_existence, exporter M-IDs | .claude/skills/taprover/ | needs: — | adr: 249,262,263
+- [TP-1] partial | TAprover: cvss_validity DONE (Entry 289). Left: control_existence (needs NIST CSF / CIS catalog fetched from the source; none on disk), exporter M-IDs (intent unclear: mitigation_validity already checks them) | .claude/skills/taprover/ | needs: — | adr: 249,262,263
 - [PS-1] partial | Diagram-derived text is fenced as data in all six critics' prompts (architect, purple_teamer, red_teamer, blackhat, tester, scrum_master; tests check each). NOT measured: fence effect on review quality (needs a paid before/after TATB on one arch; user chose free-only 2026-11-29). Paraphrased injection still undetected upstream | chatbot/modules/agents/critics | needs: — | adr: 276, 280, 287
 
 ## Backlog (not priority)

@@ -327,3 +327,52 @@ def test_aggregate_pass_at_k_vs_pass_pow_k():
     assert g["b"]["pass_pow_k"] is True  # UNVERIFIABLE is not a failure: no REFUTED claim
     r = tp.aggregate([ok, bad, {"arch": "b", "overall": "VERIFIED"}])
     assert r["pass_at_k_rate"] == 1.0 and r["pass_pow_k_rate"] == 0.5
+
+
+# ── cvss_validity (TP-1) ─────────────────────────────────────────────────────
+
+V98 = "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"  # 9.8 Critical
+
+
+@pytest.mark.parametrize("vec,score", [
+    (V98, 9.8), ("CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H", 10.0),
+    ("CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:N", 0.0), ("CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H", 7.8),
+    ("CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N", 6.1), ("CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N", 7.5),
+])
+def test_cvss31_base_matches_first_reference_values(vec, score):
+    assert tp.cvss31_base(vec) == score
+
+
+def _cvss(severity, vector):
+    t = tm()
+    t["findings"] = [{"finding_id": "F-1", "severity": severity, "severity_vector": vector}]
+    a = tp.prove(t, CAT, loaded=ALL)
+    return [c for c in a["claims"] if c["category"] == "cvss_validity"][0]
+
+
+def test_cvss_tier_match_verified():
+    assert _cvss("Critical", V98)["verdict"] == "VERIFIED"
+
+
+def test_cvss_one_tier_apart_is_unverifiable_not_refuted():
+    r = _cvss("High", V98)
+    assert (r["verdict"], r["reason"]) == ("UNVERIFIABLE", "tier_adjusted")
+
+
+def test_cvss_two_tiers_apart_refuted():
+    r = _cvss("Medium", V98)
+    assert (r["verdict"], r["reason"]) == ("REFUTED", "tier_mismatch")
+
+
+def test_cvss_malformed_vector_refuted():
+    assert _cvss("High", "CVSS:3.1/AV:N/AC:L")["reason"] == "malformed_vector"
+
+
+def test_cvss_aivss_and_missing_vectors_are_not_refuted():
+    assert _cvss("High", "AIVSS:1.0/X")["reason"] == "external_framework"
+    assert _cvss("High", None)["reason"] == "no_claim"
+    assert _cvss("High", "CVSS:3.0/AV:N")["reason"] == "unsupported_version"
+
+
+def test_cvss_informational_accepts_zero_or_low():
+    assert _cvss("Informational", "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:N")["verdict"] == "VERIFIED"

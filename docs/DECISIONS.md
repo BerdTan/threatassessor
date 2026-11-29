@@ -4,6 +4,14 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 289 — TAprover `cvss_validity` (TP-1, first of three) (2026-11-29)
+
+**What:** `check_cvss` computes the CVSS 3.1 base score from each finding's `severity_vector` (FIRST formula, no `chatbot/` import) and compares its tier with the stated `severity`. Checked against six reference scores (9.8, 10.0, 0.0, 7.8, 6.1, 7.5). Applies to threatmodel/0.1; ta-export carries no vectors.
+**Verdicts:** same tier VERIFIED; one tier apart UNVERIFIABLE `tier_adjusted`; two or more tiers REFUTED `tier_mismatch`; malformed CVSS 3.1 vector REFUTED; AIVSS or other framework UNVERIFIABLE `external_framework`; no vector UNVERIFIABLE `no_claim`; Informational accepts score 0 to 3.9.
+**Why one tier is not REFUTED:** first draft refuted any mismatch and flagged 25 of 60 findings in the reference corpus. Entry 249's rule is that a verifier separates false from unprovable. The spec asks for a vector plus a rationale and never says tier must equal base score, so a one-step gap may be a stated adjustment. Two or more steps cannot be (3 findings). Corpus result: 35 VERIFIED, 22 `tier_adjusted`, 3 REFUTED.
+**Not done:** `control_existence` needs an authoritative NIST CSF / CIS catalog on disk; none exists locally and I will not write one from memory. "Exporter M-IDs" is unclear to me (ta-export mitigations are already checked by `mitigation_validity`); needs your intent.
+**Tests:** 10 added to `tests/unit/test_taprover.py` (55 pass).
+
 ### Entry 288 — LG-1: deleted the dead duplicate moe_orchestrator (2026-11-29)
 
 **What:** removed `chatbot/modules/moe_orchestrator.py`. It failed at import (dataclass field order TypeError) and nothing imported it; the live one is `chatbot/modules/agents/orchestrators/moe_orchestrator.py`.
