@@ -63,8 +63,8 @@ def test_apply_is_a_dry_run_unless_yes_and_never_writes_results(tmp_path, monkey
     assert (results / "r.json").read_text() == body                      # a record of what a model said is never edited
 
 
-def test_tier_adjusted_asks_for_one_adr():
+def test_tier_adjusted_is_a_review_item_for_the_author_now_that_the_spec_has_the_rule():
     r = {"category": "cvss_validity", "reason": "tier_adjusted", "verdict": "UNVERIFIABLE", "evidence": "e", "file": "c.json", "lever": "data",
          "path": "F-1", "technique_id": None}
     a = adv.diagnose([r])[0]
-    assert a["adr"] and not a["mechanical"]
+    assert not a["adr"] and not a["mechanical"] and "residual" in a["advice"]

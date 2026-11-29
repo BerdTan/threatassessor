@@ -6,7 +6,10 @@
   CIS Controls v8.1: Cyber-RISE/FrameworkMCP data/cis-controls-v8.1.2-text.json. Only the IDs are kept; CIS text is
     licensed non-commercial / no-derivatives, so none of it is copied here.
 
-Usage: build_frameworks.py <csf.xlsx> <cis.json> [out_dir]   (needs openpyxl; run offline on files you downloaded)
+  CVSS v4.0: FIRST's macrovector lookup (FIRSTdotorg/cvss-v4-calculator, cvss_lookup.js, BSD-2-Clause, (c) FIRST, Red Hat and
+    contributors). Parsed as data; the JavaScript is never executed.
+
+Usage: build_frameworks.py <csf.xlsx> <cis.json> [cvss_lookup.js] [out_dir]   (needs openpyxl; run offline on files you downloaded)
 """
 import json, re, sys
 from datetime import date
@@ -41,13 +44,25 @@ def build_cis(path):
             "built": date.today().isoformat(), "safeguards": safeguards, "controls": sorted({s.split(".")[0] for s in safeguards}, key=int)}
 
 
+def build_cvss4(path):
+    pairs = re.findall(r'"([0-2]{6})"\s*:\s*([0-9.]+)', open(path).read())
+    lookup = {k: float(v) for k, v in pairs}
+    if len(lookup) != 270:
+        raise SystemExit(f"expected 270 macrovectors, found {len(lookup)}")
+    return {"source": "FIRST CVSS v4.0 calculator cvss_lookup.js (github.com/FIRSTdotorg/cvss-v4-calculator)",
+            "license": "BSD-2-Clause, Copyright FIRST, Red Hat, and contributors", "built": date.today().isoformat(), "lookup": lookup}
+
+
 if __name__ == "__main__":
     if len(sys.argv) < 3:
         sys.exit(__doc__)
-    out = Path(sys.argv[3] if len(sys.argv) > 3 else "policies/frameworks")
+    js = sys.argv[3] if len(sys.argv) > 3 and sys.argv[3].endswith(".js") else None
+    out = Path(sys.argv[-1] if len(sys.argv) > (4 if js else 3) else "policies/frameworks")
     out.mkdir(parents=True, exist_ok=True)
     n, c = build_nist(sys.argv[1]), build_cis(sys.argv[2])
     (out / "nist_csf_2_0.json").write_text(json.dumps(n, indent=1) + "\n")
     (out / "cis_controls_v8_1.json").write_text(json.dumps(c, indent=1) + "\n")
+    if js:
+        (out / "cvss_v4_lookup.json").write_text(json.dumps(build_cvss4(js), indent=0) + "\n")
     cur = sum(v["status"] == "current" for v in n["subcategories"].values())
     print(f"NIST: {cur} current + {len(n['subcategories']) - cur} withdrawn subcategories, {len(n['categories'])} categories; CIS: {len(c['safeguards'])} safeguards, {len(c['controls'])} controls")

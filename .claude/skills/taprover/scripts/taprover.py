@@ -10,7 +10,7 @@ Independence invariant: this file imports NOTHING from chatbot/ or agentic/. It 
 the TM JSON and the STIX bundle. Deterministic: no LLM, no network.
 Verdicts: VERIFIED / UNVERIFIABLE / REFUTED per claim. Exit 1 if any REFUTED.
 """
-import argparse, hashlib, json, re, sys, uuid
+import argparse, hashlib, itertools, json, math, re, sys, uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -179,7 +179,8 @@ def extract_claims(tm):
             claims.append({"path": pid, "technique_id": ap.get("technique_id"),
                            "technique_name": ap.get("technique_name"), "tactic": ap.get("tactic")})
         fs = tm.get("findings")
-        meta["findings"] = [{"id": f.get("finding_id", "?"), "severity": f.get("severity"), "vector": f.get("severity_vector")}
+        meta["findings"] = [{"id": f.get("finding_id", "?"), "severity": f.get("severity"), "vector": f.get("severity_vector"),
+                             "rationale": f.get("severity_rationale")}
                             for f in fs if isinstance(f, dict)] if isinstance(fs, list) else None
         ms = tm.get("mitigations")
         meta["mitigations"] = [{"control_id": m.get("control_id"), "addresses": [x for x in ([m["addresses_technique"]] if isinstance(m.get("addresses_technique"), str) else (m.get("addresses_technique") or [])) if isinstance(x, str)]}
@@ -341,6 +342,144 @@ def cvss31_base(vector):
     return _roundup(min(1.08 * (impact + expl), 10)) if changed else _roundup(min(impact + expl, 10))
 
 
+# ── CVSS v4.0 base/threat/environmental score: port of FIRST's reference calculator (BSD-2-Clause, FIRST, Red Hat and
+#    contributors; github.com/FIRSTdotorg/cvss-v4-calculator cvss_score.js). Lookup table: policies/frameworks/cvss_v4_lookup.json. ──
+_V4_VALID = {
+    "AV": "NALP", "AC": "LH", "AT": "NP", "PR": "NLH", "UI": "NPA", "VC": "HLN", "VI": "HLN", "VA": "HLN", "SC": "HLN", "SI": "HLN", "SA": "HLN",
+    "E": "XAPU", "CR": "XHML", "IR": "XHML", "AR": "XHML", "MAV": "XNALP", "MAC": "XLH", "MAT": "XNP", "MPR": "XNLH", "MUI": "XNPA",
+    "MVC": "XHLN", "MVI": "XHLN", "MVA": "XHLN", "MSC": "XHLN", "MSI": "XSHLN", "MSA": "XSHLN",
+    "S": "XNP", "AU": "XNY", "R": "XAUI", "V": "XDC", "RE": "XLMH",
+}
+_V4_U = {"X", "Clear", "Green", "Amber", "Red"}  # the one metric whose values are words (provider urgency)
+_V4_BASE = ("AV", "AC", "AT", "PR", "UI", "VC", "VI", "VA", "SC", "SI", "SA")
+_V4_LEVELS = {"AV": {"N": 0.0, "A": 0.1, "L": 0.2, "P": 0.3}, "PR": {"N": 0.0, "L": 0.1, "H": 0.2}, "UI": {"N": 0.0, "P": 0.1, "A": 0.2},
+              "AC": {"L": 0.0, "H": 0.1}, "AT": {"N": 0.0, "P": 0.1},
+              "VC": {"H": 0.0, "L": 0.1, "N": 0.2}, "VI": {"H": 0.0, "L": 0.1, "N": 0.2}, "VA": {"H": 0.0, "L": 0.1, "N": 0.2},
+              "SC": {"H": 0.1, "L": 0.2, "N": 0.3}, "SI": {"S": 0.0, "H": 0.1, "L": 0.2, "N": 0.3}, "SA": {"S": 0.0, "H": 0.1, "L": 0.2, "N": 0.3},
+              "CR": {"H": 0.0, "M": 0.1, "L": 0.2}, "IR": {"H": 0.0, "M": 0.1, "L": 0.2}, "AR": {"H": 0.0, "M": 0.1, "L": 0.2}}
+_V4_MAX_SEV = {"eq1": {0: 1, 1: 4, 2: 5}, "eq2": {0: 1, 1: 2}, "eq3eq6": {0: {0: 7, 1: 6}, 1: {0: 8, 1: 8}, 2: {1: 10}}, "eq4": {0: 6, 1: 5, 2: 4}}
+_V4_MAX_COMPOSED = {
+    "eq1": {0: ["AV:N/PR:N/UI:N/"], 1: ["AV:A/PR:N/UI:N/", "AV:N/PR:L/UI:N/", "AV:N/PR:N/UI:P/"], 2: ["AV:P/PR:N/UI:N/", "AV:A/PR:L/UI:P/"]},
+    "eq2": {0: ["AC:L/AT:N/"], 1: ["AC:H/AT:N/", "AC:L/AT:P/"]},
+    "eq3": {0: {0: ["VC:H/VI:H/VA:H/CR:H/IR:H/AR:H/"], 1: ["VC:H/VI:H/VA:L/CR:M/IR:M/AR:H/", "VC:H/VI:H/VA:H/CR:M/IR:M/AR:M/"]},
+            1: {0: ["VC:L/VI:H/VA:H/CR:H/IR:H/AR:H/", "VC:H/VI:L/VA:H/CR:H/IR:H/AR:H/"],
+                1: ["VC:L/VI:H/VA:L/CR:H/IR:M/AR:H/", "VC:L/VI:H/VA:H/CR:H/IR:M/AR:M/", "VC:H/VI:L/VA:H/CR:M/IR:H/AR:M/",
+                    "VC:H/VI:L/VA:L/CR:M/IR:H/AR:H/", "VC:L/VI:L/VA:H/CR:H/IR:H/AR:M/"]},
+            2: {1: ["VC:L/VI:L/VA:L/CR:H/IR:H/AR:H/"]}},
+    "eq4": {0: ["SC:H/SI:S/SA:S/"], 1: ["SC:H/SI:H/SA:H/"], 2: ["SC:L/SI:L/SA:L/"]},
+    "eq5": {0: ["E:A/"], 1: ["E:P/"], 2: ["E:U/"]},
+}
+
+
+def parse_cvss4(vector):
+    """Metric dict from a CVSS:4.0 vector, or None if malformed (unknown/duplicate metric, bad value, missing base metric)."""
+    if not isinstance(vector, str) or not vector.strip().startswith("CVSS:4.0/"):
+        return None
+    sel = {}
+    for part in vector.strip().split("/")[1:]:
+        k, _, v = part.partition(":")
+        if k in sel or not ((k == "U" and v in _V4_U) or (k in _V4_VALID and len(v) == 1 and v in _V4_VALID[k])):
+            return None
+        sel[k] = v
+    return sel if all(k in sel for k in _V4_BASE) else None
+
+
+def _v4_m(sel, metric):
+    """Effective metric value: threat/requirement defaults are the worst case; a Modified metric overrides its base metric."""
+    v = sel.get(metric, "X" if metric in ("E", "CR", "IR", "AR") else None)
+    if metric == "E" and v == "X":
+        return "A"
+    if metric in ("CR", "IR", "AR") and v == "X":
+        return "H"
+    mod = sel.get("M" + metric)
+    if mod is not None and mod != "X":
+        return mod
+    return v
+
+
+def _v4_macrovector(sel):
+    m = lambda k: _v4_m(sel, k)  # noqa: E731
+    if m("AV") == "N" and m("PR") == "N" and m("UI") == "N":
+        eq1 = 0
+    elif (m("AV") == "N" or m("PR") == "N" or m("UI") == "N") and m("AV") != "P":
+        eq1 = 1
+    else:
+        eq1 = 2
+    eq2 = 0 if (m("AC") == "L" and m("AT") == "N") else 1
+    if m("VC") == "H" and m("VI") == "H":
+        eq3 = 0
+    elif m("VC") == "H" or m("VI") == "H" or m("VA") == "H":
+        eq3 = 1
+    else:
+        eq3 = 2
+    if m("MSI") == "S" or m("MSA") == "S":
+        eq4 = 0
+    elif m("SC") == "H" or m("SI") == "H" or m("SA") == "H":
+        eq4 = 1
+    else:
+        eq4 = 2
+    eq5 = {"A": 0, "P": 1, "U": 2}[m("E")]
+    eq6 = 0 if ((m("CR") == "H" and m("VC") == "H") or (m("IR") == "H" and m("VI") == "H") or (m("AR") == "H" and m("VA") == "H")) else 1
+    return f"{eq1}{eq2}{eq3}{eq4}{eq5}{eq6}"
+
+
+def _v4_metric_of(metric, text):
+    rest = text[text.index(metric) + len(metric) + 1:]
+    return rest[:rest.index("/")] if "/" in rest else rest
+
+
+def cvss40_score(vector, lookup):
+    """CVSS v4.0 score (0.0 to 10.0) for a base, threat or environmental vector, or None when malformed or the table is missing."""
+    sel = parse_cvss4(vector)
+    if sel is None or not lookup:
+        return None
+    m = lambda k: _v4_m(sel, k)  # noqa: E731
+    if all(m(k) == "N" for k in ("VC", "VI", "VA", "SC", "SI", "SA")):
+        return 0.0
+    mv = _v4_macrovector(sel)
+    value = lookup[mv]
+    e1, e2, e3, e4, e5, e6 = (int(c) for c in mv)
+
+    def nxt(*parts):
+        return lookup.get("".join(str(x) for x in parts))
+
+    s1, s2 = nxt(e1 + 1, e2, e3, e4, e5, e6), nxt(e1, e2 + 1, e3, e4, e5, e6)
+    if e3 == 0 and e6 == 0:
+        left, right = nxt(e1, e2, e3, e4, e5, e6 + 1), nxt(e1, e2, e3 + 1, e4, e5, e6)
+        s36 = right if (left is None or (right is not None and not left > right)) else left
+    elif e3 == 1 and e6 == 0:
+        s36 = nxt(e1, e2, e3, e4, e5, e6 + 1)
+    elif e3 == 2 and e6 == 1:
+        s36 = nxt(e1, e2, e3 + 1, e4, e5, e6 + 1)
+    else:
+        s36 = nxt(e1, e2, e3 + 1, e4, e5, e6)
+    s4, s5 = nxt(e1, e2, e3, e4 + 1, e5, e6), nxt(e1, e2, e3, e4, e5 + 1, e6)
+
+    maxes = [_V4_MAX_COMPOSED["eq1"][e1], _V4_MAX_COMPOSED["eq2"][e2], _V4_MAX_COMPOSED["eq3"][e3][e6], _V4_MAX_COMPOSED["eq4"][e4], _V4_MAX_COMPOSED["eq5"][e5]]
+    dist = {}
+    for combo in itertools.product(*maxes):
+        mx = "".join(combo)
+        dist = {k: _V4_LEVELS[k][m(k)] - _V4_LEVELS[k][_v4_metric_of(k, mx)] for k in _V4_LEVELS}
+        if not any(d < 0 for d in dist.values()):
+            break  # the first max vector at or above the scored one
+    d1 = dist["AV"] + dist["PR"] + dist["UI"]
+    d2 = dist["AC"] + dist["AT"]
+    d36 = dist["VC"] + dist["VI"] + dist["VA"] + dist["CR"] + dist["IR"] + dist["AR"]
+    d4 = dist["SC"] + dist["SI"] + dist["SA"]
+    step = 0.1
+    parts = []
+    for nxt_score, d, mxs in ((s1, d1, _V4_MAX_SEV["eq1"][e1]), (s2, d2, _V4_MAX_SEV["eq2"][e2]), (s36, d36, _V4_MAX_SEV["eq3eq6"][e3][e6]),
+                              (s4, d4, _V4_MAX_SEV["eq4"][e4]), (s5, 0.0, None)):
+        if nxt_score is None:
+            continue  # no lower macrovector: the step is ignored, not counted
+        avail = value - nxt_score
+        parts.append(avail * (0 if mxs is None else d / (mxs * step)))
+    mean = sum(parts) / len(parts) if parts else 0
+    value = min(max(value - mean, 0.0), 10.0)
+    # Round half up after removing float noise: 5.65 is held as 5.6499999999999995 and a plain floor(x*10+0.5) would give 5.6.
+    return math.floor(round(value * 10, 9) + 0.5) / 10
+
+
 _TIERS = ["Informational", "Low", "Medium", "High", "Critical"]
 
 
@@ -348,7 +487,7 @@ def cvss_tier(score):
     return "Informational" if score == 0 else "Low" if score < 4 else "Medium" if score < 7 else "High" if score < 9 else "Critical"
 
 
-def check_cvss(meta):
+def check_cvss(meta, fw=None):
     """Each finding's CVSS 3.1 vector is well-formed and its base score falls in the stated severity tier.
     AIVSS and other vectors are not CVSS: UNVERIFIABLE (framework not checked here). No vector is no claim."""
     out = []
@@ -359,12 +498,17 @@ def check_cvss(meta):
             out.append(_v("cvss_validity", claim, "UNVERIFIABLE", f"finding {f['id']} states no severity vector", "no_claim"))
         elif not v.strip().startswith("CVSS:"):
             out.append(_v("cvss_validity", claim, "UNVERIFIABLE", f"vector '{v[:30]}' is not CVSS; not checked here", "external_framework"))
-        elif not v.strip().startswith("CVSS:3.1/"):
-            out.append(_v("cvss_validity", claim, "UNVERIFIABLE", "only CVSS 3.1 is computed here", "unsupported_version"))
+        elif not v.strip().startswith(("CVSS:3.1/", "CVSS:4.0/")):
+            out.append(_v("cvss_validity", claim, "UNVERIFIABLE", "only CVSS 3.1 and 4.0 are computed here", "unsupported_version"))
         else:
-            score = cvss31_base(v)
+            v4 = v.strip().startswith("CVSS:4.0/")
+            table = ((fw or {}).get("cvss4") or {}).get("lookup")
+            if v4 and not table:
+                out.append(_v("cvss_validity", claim, "UNVERIFIABLE", "CVSS 4.0 lookup table not loaded", "catalog_not_loaded"))
+                continue
+            score = cvss40_score(v, table) if v4 else cvss31_base(v)
             if score is None:
-                out.append(_v("cvss_validity", claim, "REFUTED", f"malformed CVSS 3.1 vector: {v[:80]}", "malformed_vector"))
+                out.append(_v("cvss_validity", claim, "REFUTED", f"malformed CVSS {'4.0' if v4 else '3.1'} vector: {v[:80]}", "malformed_vector"))
                 continue
             tier = cvss_tier(score)
             diff = _TIERS.index(sev) - _TIERS.index(tier) if sev in _TIERS else None  # negative: rated below the vector
@@ -375,9 +519,13 @@ def check_cvss(meta):
             elif diff == 0:
                 out.append(_v("cvss_validity", claim, "VERIFIED", f"base score {score} = {tier}; finding states {sev}", "ok"))
             elif diff < 0 or diff == 1:
-                # Rated below the vector: the spec's rationale field is where residual risk after controls is stated, at any
-                # distance. One tier above can be a contextual raise. Neither is provably false.
-                out.append(_v("cvss_validity", claim, "UNVERIFIABLE", f"base score {score} = {tier}; finding states {sev} ({abs(diff)} tier(s) {'below' if diff < 0 else 'above'}; may be a stated adjustment)", "tier_adjusted"))
+                # Rated below the vector: residual risk after controls, at any distance. One tier above can be a contextual raise.
+                # Spec 1.5 (Entry 293): the rationale must say which. Stated is checkable, unstated stays unprovable.
+                how = f"{abs(diff)} tier(s) {'below' if diff < 0 else 'above'}"
+                if re.search(r"\b(residual|adjusted)\b", f.get("rationale") or "", re.I):
+                    out.append(_v("cvss_validity", claim, "VERIFIED", f"base score {score} = {tier}; finding states {sev} ({how}); rationale states the adjustment", "adjustment_stated"))
+                else:
+                    out.append(_v("cvss_validity", claim, "UNVERIFIABLE", f"base score {score} = {tier}; finding states {sev} ({how}); rationale does not say 'residual' or 'adjusted'", "tier_adjusted"))
             else:
                 out.append(_v("cvss_validity", claim, "REFUTED", f"base score {score} = {tier}; finding states {sev} ({diff} tiers above what the vector supports)", "tier_mismatch"))
     return out
@@ -391,7 +539,7 @@ CIS_ID = re.compile(r"^CIS Controls?(?: v8(?:\.1)?)?\s+(\d{1,2})(?:\.(\d{1,2}))?
 def load_frameworks(directory):
     """ID-only catalogs from policies/frameworks, or None per framework that is missing."""
     out = {}
-    for key, name in (("nist", "nist_csf_2_0.json"), ("cis", "cis_controls_v8_1.json")):
+    for key, name in (("nist", "nist_csf_2_0.json"), ("cis", "cis_controls_v8_1.json"), ("cvss4", "cvss_v4_lookup.json")):
         f = Path(directory) / name
         out[key] = json.loads(f.read_text()) if f.exists() else None
     return out
@@ -465,7 +613,7 @@ def prove(tm, cat, stix_sha=None, src_sha=None, lenient=False, run_id=None, load
     for extra in (check_agentic_parity(meta, results), check_coverage(meta)):
         if extra:
             results.append(extra)
-    results += check_cvss(meta)
+    results += check_cvss(meta, frameworks)
     results += check_controls(meta, frameworks)
     results += check_mitigations(meta, {c["technique_id"] for c in claims if c["technique_id"]}, mitigations)
     counts = {k: sum(r["verdict"] == k for r in results) for k in ("VERIFIED", "UNVERIFIABLE", "REFUTED")}

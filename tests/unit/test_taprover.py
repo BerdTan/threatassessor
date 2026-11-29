@@ -343,10 +343,10 @@ def test_cvss31_base_matches_first_reference_values(vec, score):
     assert tp.cvss31_base(vec) == score
 
 
-def _cvss(severity, vector):
+def _cvss(severity, vector, fw=None, rationale=None):
     t = tm()
-    t["findings"] = [{"finding_id": "F-1", "severity": severity, "severity_vector": vector}]
-    a = tp.prove(t, CAT, loaded=ALL)
+    t["findings"] = [{"finding_id": "F-1", "severity": severity, "severity_vector": vector, "severity_rationale": rationale}]
+    a = tp.prove(t, CAT, loaded=ALL, frameworks=fw)
     return [c for c in a["claims"] if c["category"] == "cvss_validity"][0]
 
 
@@ -439,32 +439,65 @@ def test_framework_control_not_double_reported_as_mitigation_validity():
     assert not [c for c in a["claims"] if c["category"] == "mitigation_validity" and c["technique_id"] == "NIST CSF PR.AA-05"]
 
 
-def test_cvss4_vector_is_unverifiable_not_refuted():
-    assert _cvss("High", "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N")["reason"] == "unsupported_version"
+def test_cvss4_without_the_lookup_table_is_unverifiable_not_refuted():
+    r = _cvss("High", "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N")
+    assert (r["verdict"], r["reason"]) == ("UNVERIFIABLE", "catalog_not_loaded")
 
 
-# ── version-aware control verdicts + structured fix (Entry 291) ──────────────
+# ── CVSS v4.0 (port of FIRST's calculator; validated against 106,670 reference vectors, 0 mismatches) ──
 
-FW["nist"]["subcategories"]["PR.AC-01"] = {"status": "withdrawn", "note": "Incorporated into PR.AA-01, PR.AA-05"}
-FW["nist"]["subcategories"]["PR.AA-01"] = {"status": "current"}
-
-
-def test_csf_version_stated_1_1_is_verified():
-    r = _ctl("NIST CSF 1.1 PR.AC-4")[0]
-    assert (r["verdict"], r["reason"]) == ("VERIFIED", "csf_1_1")
+REAL_FW = tp.load_frameworks(ROOT / "policies/frameworks")
+LK4 = REAL_FW["cvss4"]["lookup"]
+V4_10 = "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:H/SI:H/SA:H"
 
 
-def test_csf_version_stated_2_0_on_withdrawn_id_is_refuted_with_fix():
-    r = _ctl("NIST CSF 2.0 PR.AC-4")[0]
-    assert (r["verdict"], r["reason"]) == ("REFUTED", "withdrawn")
-    assert r["fix"]["retag_to"] == "NIST CSF PR.AA-05"
+def test_cvss4_lookup_table_is_complete():
+    assert len(LK4) == 270 and all(0 <= v <= 10 for v in LK4.values())
 
 
-def test_bare_withdrawn_cite_carries_unambiguous_fix():
-    fx = _ctl("NIST CSF PR.AC-4")[0]["fix"]
-    assert (fx["unambiguous"], fx["retag_to"], fx["candidates"]) == (True, "NIST CSF PR.AA-05", ["PR.AA-05"])
+@pytest.mark.parametrize("vec,score", [
+    (V4_10, 10.0),
+    ("CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:N/SC:N/SI:N/SA:N", 0.0),
+    ("CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:L/VI:H/VA:L/SC:N/SI:H/SA:L", 9.2),
+    ("CVSS:4.0/AV:N/AC:L/AT:P/PR:H/UI:A/VC:N/VI:H/VA:L/SC:N/SI:N/SA:L", 5.7),  # exact tie: float noise must not round it to 5.6
+    ("CVSS:4.0/AV:P/AC:H/AT:P/PR:H/UI:A/VC:H/VI:H/VA:H/SC:H/SI:H/SA:H/CR:H/IR:H/AR:H", 7.3),
+    ("CVSS:4.0/AV:P/AC:H/AT:P/PR:H/UI:A/VC:H/VI:H/VA:H/SC:H/SI:H/SA:H/S:N/AU:N/R:A/V:D/RE:L/U:Clear", 7.3),
+])
+def test_cvss40_matches_reference_scores(vec, score):
+    assert tp.cvss40_score(vec, LK4) == score
 
 
-def test_split_successor_is_not_unambiguous():
-    fx = _ctl("NIST CSF PR.AC-1")[0]["fix"]
-    assert fx["unambiguous"] is False and fx["retag_to"] is None and fx["candidates"] == ["PR.AA-01", "PR.AA-05"]
+@pytest.mark.parametrize("vec", [
+    "CVSS:4.0/AV:N/AC:L",                                                              # base metrics missing
+    "CVSS:4.0/AV:X/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:H/SI:H/SA:H",                 # invalid value
+    V4_10 + "/AV:N",                                                                   # duplicate metric
+    V4_10 + "/ZZ:H",                                                                   # unknown metric
+    "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",                                    # wrong version
+])
+def test_cvss40_malformed_is_none(vec):
+    assert tp.cvss40_score(vec, LK4) is None
+
+
+def test_cvss4_finding_is_scored_and_compared_like_3_1():
+    assert _cvss("Critical", V4_10, REAL_FW)["verdict"] == "VERIFIED"
+    r = _cvss("High", V4_10, REAL_FW)
+    assert (r["verdict"], r["reason"]) == ("UNVERIFIABLE", "tier_adjusted")
+    assert _cvss("Low", "CVSS:4.0/AV:N", REAL_FW)["reason"] == "malformed_vector"
+
+
+def test_cvss4_rated_two_tiers_above_the_vector_is_refuted():
+    low = "CVSS:4.0/AV:P/AC:H/AT:P/PR:H/UI:A/VC:L/VI:N/VA:N/SC:N/SI:N/SA:N"
+    assert tp.cvss40_score(low, LK4) < 4
+    assert _cvss("High", low, REAL_FW)["reason"] == "tier_mismatch"
+
+
+def test_stated_residual_or_adjusted_makes_the_gap_checkable():
+    r = _cvss("Medium", V98, rationale="Residual risk after WAF and rate limiting")
+    assert (r["verdict"], r["reason"]) == ("VERIFIED", "adjustment_stated")
+    r = _cvss("Medium", V98, rationale="The service is exposed")
+    assert (r["verdict"], r["reason"]) == ("UNVERIFIABLE", "tier_adjusted")
+
+
+def test_stating_adjusted_does_not_excuse_a_rating_two_tiers_above_the_vector():
+    r = _cvss("Critical", "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N", rationale="adjusted for impact")  # 6.5 Medium
+    assert (r["verdict"], r["reason"]) == ("REFUTED", "tier_mismatch")

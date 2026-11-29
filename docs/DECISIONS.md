@@ -4,6 +4,19 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 293 — CVSS v4.0 scoring, spec 1.5 severity rule, prover enforces it (TP-1, third piece; TP-2) (2026-11-29)
+
+**Why v4 first (user):** v4 is the current standard; the spec was anchored on 3.1. A vector is a structured claim, so the check is that vector, score and rating agree or the gap is explained; there is no "right number" to second-guess.
+**What:**
+- `cvss40_score` is a line-for-line port of FIRST's reference calculator (`cvss_score.js`, BSD-2-Clause, Copyright FIRST, Red Hat and contributors). The 270-entry macrovector table is parsed as data into `policies/frameworks/cvss_v4_lookup.json` by `build_frameworks.py` with its licence recorded; no JavaScript is run in the repo. Handles base, threat and environmental metrics; `U` accepts the word values.
+- **Validated against 106,670 reference vectors, 0 mismatches:** Red Hat's cvss library test sets (all 104,976 base combinations, 1,058 simple, 576 supplemental, 54 security, 6 threat). Those files are LGPL, used locally to validate and not copied into the repo.
+- **One rounding decision:** 6 of 1,058 vectors sit on an exact half (5.65 held as 5.6499999999999995); a plain `floor(x*10+0.5)` gives 5.6 and the reference data says 5.7. Rounding half-up after removing float noise matches all of them. **Not verified against FIRST's own JavaScript output:** the auto-mode classifier blocked running that downloaded code, even sandboxed, so I did not. The agreement with an independent implementation over 106,670 vectors is the evidence; a tie that FIRST's calculator rounds the other way would show as a 0.1 difference.
+- **Spec 1.5 (both copies):** CVSS 4.0 preferred, 3.1 accepted, AIVSS unchanged; the tier bands are stated; and the severity rule from Entry 292: when severity differs from the base score the rationale MUST say *residual* (after controls) or *adjusted* (context); a rating two or more tiers above what the vector supports is an error. Spec version string not bumped (still "0.1.0 Draft"); flagging it here.
+- **Prover enforces it:** rationale says residual or adjusted: VERIFIED `adjustment_stated`; says neither: UNVERIFIABLE `tier_adjusted` (an absent explanation is a conformance gap, not a falsehood); two or more tiers above the vector: REFUTED even if "adjusted" is stated.
+**Corpus (still 3.1, deliberately not converted):** 36 verified, 5 `adjustment_stated`, 19 `tier_adjusted` left for the authors to write the word (only they know whether each is residual or adjusted). Re-deriving vectors in v4 is a judgment about attack requirements and subsequent-system impact; a mechanical conversion would give confident numbers with no basis. New runs and new corpus entries use v4.
+**Risk to watch:** v4 adds metrics 3.1 lacks (attack requirements, subsequent-system impacts); models will fill them unevenly, so early v4 findings will be noisy. That is why the check ships first.
+**Tests:** 16 added in `test_taprover.py` (86 + 11 in the advise file, suite 748).
+
 ### Entry 292 — Spec control example is now CSF 2.0 and states the version; severity rule drafted (2026-11-29)
 
 **What:** both spec copies (`docs/tmbench/threatmodel.md`, `.claude/skills/threat-model/spec/threatmodel.md`) §1.4: the example `NIST CSF PR.AC-1` (withdrawn, split into PR.AA-01 and PR.AA-05, copied 26 times by model runs) is now `NIST CSF 2.0 PR.AA-05`. Two sentences added: state the CSF version when it matters (a withdrawn 1.1 ID says `1.1`), and controls can depend on each other.

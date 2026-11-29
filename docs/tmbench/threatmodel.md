@@ -86,9 +86,9 @@ A compliant threat model MUST contain all six sections. A section is present if 
 **Required fields per finding:**
 - `finding_id`: unique identifier (e.g. F-001)
 - `severity`: Critical / High / Medium / Low / Informational
-- `severity_rationale`: one sentence explaining the rating
+- `severity_rationale`: one sentence explaining the rating. When `severity` differs from the base score of the vector, the sentence MUST say whether the rating is *residual* (after controls) or *adjusted* (for context). A rating two or more tiers above what the vector supports is an error.
 - `cvss_vector` OR `aivss_vector`: at least one structured severity vector
-  - CVSS 3.1 for traditional systems
+  - CVSS 4.0 for traditional systems (preferred); CVSS 3.1 is also accepted. Scores are checked against FIRST's reference calculators; the tiers are 0.1-3.9 Low, 4.0-6.9 Medium, 7.0-8.9 High, 9.0-10.0 Critical
   - AIVSS for AI/ML components (adds AI-specific metrics: autonomy level, training data integrity, inference integrity)
 - `affected_components`: list of components
 - `linked_techniques`: list of `technique_id` values
@@ -263,7 +263,7 @@ A TM produced for TMbench scoring MUST be serialisable to the following JSON str
       "finding_id": "<string>",
       "severity": "<Critical|High|Medium|Low|Informational>",
       "severity_rationale": "<string>",
-      "severity_vector": "<CVSS 3.1 or AIVSS vector string>",
+      "severity_vector": "<CVSS 4.0, CVSS 3.1 or AIVSS vector string>",
       "affected_components": ["<component_id>"],
       "linked_techniques": ["<technique_id>"],
       "linked_mitigations": ["<mitigation_id>"],
@@ -337,7 +337,8 @@ This spec is versioned with semver. A breaking change (removing a required field
 |---|---|
 | MITRE ATT&CK Enterprise | Required for technique grounding in §1.3 |
 | MITRE ATLAS | Required for AI/ML components in §1.3 |
-| CVSS 3.1 | One accepted severity vector in §1.5 |
+| CVSS 4.0 | Preferred severity vector in §1.5 |
+| CVSS 3.1 | Also accepted in §1.5 |
 | AIVSS | Preferred severity vector for AI/ML findings in §1.5 |
 | NIST CSF | One accepted control framework in §1.4 |
 | CSA ART | One accepted control framework in §1.4; preferred for agentic architectures |

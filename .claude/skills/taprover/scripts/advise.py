@@ -101,7 +101,7 @@ def diagnose(rows):
         elif reason in ("withdrawn_in_2_0", "withdrawn"):
             a.update(adr=lever != "record", advice=f"{fx.get('from')} split into {fx.get('candidates')}: pick the 2.0 control that matches the intent, so the spec teaches a current ID")
         elif reason == "tier_adjusted":
-            a.update(adr=True, advice="severity differs from the CVSS base score; spec 1.5 is silent. Decide the rule (state 'residual' or 'adjusted' in the rationale) and put it in the spec")
+            a.update(advice="severity differs from the CVSS base score and the rationale does not say why: spec 1.5 requires the word 'residual' (after controls) or 'adjusted' (context). Only the author knows which; add it to severity_rationale")
         elif reason == "tier_mismatch":
             a.update(advice="severity is two or more tiers above what the vector supports: correct the vector or the rating (never fit the vector to the label)")
         elif reason == "name_mismatch":
