@@ -12,7 +12,7 @@ Read this file at the start of every session. After any significant decision abo
 
 **Seen, not acted on:** the three model results that cite LOG-04 give control names such as "Strict Enforce-Mode Branch Protection...", which do not match LOG-04's title. The check proves existence, not that the name fits; that would be a separate check. Records are not edited.
 
-**Left open:** CIS Kubernetes Benchmark (licence).
+**Left open:** CIS Kubernetes Benchmark (licence). TP-1 closed 2026-11-29 with this as the one documented gap: CIS Kubernetes IDs stay UNVERIFIABLE (no redistributable catalog). Revisit only if CIS licence terms allow an ID-only list.
 
 ### Entry 299 — NIST SP 800-53 Rev 5 control_existence (TP-1) (2026-11-29)
 
