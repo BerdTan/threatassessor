@@ -540,17 +540,18 @@ def load_frameworks(directory):
     """ID-only catalogs from policies/frameworks, or None per framework that is missing."""
     out = {}
     for key, name in (("nist", "nist_csf_2_0.json"), ("cis", "cis_controls_v8_1.json"), ("cvss4", "cvss_v4_lookup.json"),
-                      ("csa_art", "csa_art_red_teaming.json")):
+                      ("csa_art", "csa_art_red_teaming.json"), ("sp800_53", "nist_sp800_53_r5.json")):
         f = Path(directory) / name
         out[key] = json.loads(f.read_text()) if f.exists() else None
     return out
 
 
+SP_ID = re.compile(r"^NIST (?:SP )?800-53(?: Rev\.? ?([45]))?\s+([A-Z]{2}-\d{1,2}(?:\(\d{1,2}\))?)$")
 CSA_ART_ID = re.compile(r"^CSA ART (\d{1,2}(?:\.\d{1,2}){1,2})$")
 
 
 def is_framework_control(cid):
-    return isinstance(cid, str) and bool(NIST_ID.match(cid) or CIS_ID.match(cid) or CSA_ART_ID.match(cid))
+    return isinstance(cid, str) and bool(NIST_ID.match(cid) or CIS_ID.match(cid) or CSA_ART_ID.match(cid) or SP_ID.match(cid))
 
 
 def _successors(note):
@@ -573,6 +574,25 @@ def _check_csa_art(cid, num, claim, cat):
     return _v("control_existence", claim, "REFUTED", f"{cid} does not exist in the CSA Agentic AI Red Teaming Guide (IDs are 4.1 to 4.12 and their subsections)", "unknown_control")
 
 
+def _check_sp800_53(cid, rev, ctl, claim, cat):
+    """NIST SP 800-53. The catalog is Rev 5 (OSCAL). A Rev 4 citation is not checked; a withdrawn Rev 5 ID is valid in Rev 4."""
+    if not cat:
+        return _v("control_existence", claim, "UNVERIFIABLE", "framework catalog not loaded", "catalog_not_loaded")
+    if rev == "4":
+        return _v("control_existence", claim, "UNVERIFIABLE", f"{cid} cites Rev 4; only the Rev 5 catalog is loaded", "sp800_53_rev4")
+    ctl = re.sub(r"^([A-Z]{2})-0*(\d+)", r"\1-\2", ctl)
+    if ctl in cat["current"]:
+        return _v("control_existence", claim, "VERIFIED", f"{cid} exists in NIST SP 800-53 Rev 5", "ok")
+    if ctl in cat["withdrawn"]:
+        note = cat["withdrawn"][ctl]
+        fix = {"kind": "control_successor", "from": cid, "candidates": [s for s in note.split(", ") if s]}
+        msg = f"{ctl} was withdrawn in Rev 5 ({'incorporated into ' + note if note else 'no successor listed'})"
+        if rev == "5":
+            return _v("control_existence", claim, "REFUTED", f"{cid}: {msg}", "withdrawn", fix=fix)
+        return _v("control_existence", claim, "UNVERIFIABLE", f"{cid}: {msg}; no revision stated", "withdrawn_in_rev5", fix=fix)
+    return _v("control_existence", claim, "REFUTED", f"{cid} is in neither the Rev 5 catalog nor its withdrawn list", "unknown_control")
+
+
 def check_controls(meta, fw):
     """Cited NIST CSF / CIS Control IDs exist. CSF 1.1 IDs that 2.0 withdrew: valid when the model says "CSF 1.1", REFUTED when it
     says "2.0", UNVERIFIABLE when it names no version (a bare cite cannot be called false). Other frameworks are not checked here."""
@@ -582,6 +602,10 @@ def check_controls(meta, fw):
         if not is_framework_control(cid):
             continue
         claim = {"path": "ARCH", "technique_id": cid}
+        sm = SP_ID.match(cid)
+        if sm:
+            out.append(_check_sp800_53(cid, sm.group(1), sm.group(2), claim, (fw or {}).get("sp800_53")))
+            continue
         am = CSA_ART_ID.match(cid)
         if am:
             out.append(_check_csa_art(cid, am.group(1), claim, (fw or {}).get("csa_art")))

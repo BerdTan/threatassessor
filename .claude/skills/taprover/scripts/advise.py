@@ -104,6 +104,10 @@ def diagnose(rows):
             a.update(advice="a CSA ART category heading is a threat area to test, not a control: cite the 4.x.y subsection the control addresses (or drop the ID and use control_name)")
         elif reason == "unknown_control" and "CSA ART" in rs[0]["evidence"]:
             a.update(advice="no such ID in the CSA Agentic AI Red Teaming Guide (only 4.1 to 4.12 and their subsections exist): pick the real subsection the control addresses, or drop the ID and use control_name")
+        elif reason == "withdrawn_in_rev5":
+            a.update(advice=f"{rs[0]['evidence']}: state the revision (Rev 4 or Rev 5) or cite the successor control")
+        elif reason == "sp800_53_rev4":
+            a.update(advice="Rev 4 citation: only the Rev 5 catalog is loaded, so it cannot be proved; cite Rev 5 if that is what you mean")
         elif reason == "tier_adjusted":
             a.update(advice="severity differs from the CVSS base score and the rationale does not say why: spec 1.5 requires the word 'residual' (after controls) or 'adjusted' (context). Only the author knows which; add it to severity_rationale")
         elif reason == "tier_mismatch":

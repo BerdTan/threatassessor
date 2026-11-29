@@ -512,3 +512,18 @@ def test_csa_art_subsection_exists_category_is_not_a_control_and_unknown_is_refu
     assert (cat["verdict"], cat["reason"]) == ("UNVERIFIABLE", "csa_art_category") and "Checker-Out-of-the-Loop" in cat["evidence"]
     assert (bad["verdict"], bad["reason"]) == ("REFUTED", "unknown_control")
     assert _ctl("CSA ART 4.4.8", fw=None)[0]["reason"] == "catalog_not_loaded"
+
+
+def test_sp800_53_current_withdrawn_unknown_and_revision_rules():
+    fw = tp.load_frameworks(tp.DEFAULT_FRAMEWORKS)
+    def v(cid):
+        r = tp.check_controls({"mitigations": [{"control_id": cid}]}, fw)
+        return [(x["verdict"], x["reason"]) for x in r]
+    assert v("NIST SP 800-53 AC-6") == [("VERIFIED", "ok")]
+    assert v("NIST SP 800-53 AC-2(1)") == [("VERIFIED", "ok")]
+    assert v("NIST SP 800-53 AC-02") == [("VERIFIED", "ok")]
+    assert v("NIST SP 800-53 XX-9") == [("REFUTED", "unknown_control")]
+    assert v("NIST SP 800-53 SA-14") == [("UNVERIFIABLE", "withdrawn_in_rev5")]  # no revision named: not false
+    assert v("NIST SP 800-53 Rev 5 SA-14") == [("REFUTED", "withdrawn")]
+    assert v("NIST SP 800-53 Rev 4 AC-6") == [("UNVERIFIABLE", "sp800_53_rev4")]
+    assert v("NIST SP 800-53 Rev 5") == [] and v("NIST 800-53") == []  # not an ID: no claim

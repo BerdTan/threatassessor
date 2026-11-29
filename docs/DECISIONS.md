@@ -4,6 +4,14 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 299 — NIST SP 800-53 Rev 5 control_existence (TP-1) (2026-11-29)
+
+**What:** `policies/frameworks/nist_sp800_53_r5.json` (13 KB, IDs only) built by `build_frameworks.py --sp800-53 <catalog.json>` from NIST's OSCAL catalog (usnistgov/oscal-content, Rev 5.2.0, public domain): 1014 current and 182 withdrawn controls, with each withdrawn control's "incorporated into" targets. Accepts `AC-6`, `AC-2(1)`, `AC-02`, with an optional `Rev 4` or `Rev 5`.
+
+**Verdicts:** current -> VERIFIED; unknown -> REFUTED; withdrawn with no revision named -> UNVERIFIABLE (valid in Rev 4, so not false); withdrawn with "Rev 5" -> REFUTED; "Rev 4" -> UNVERIFIABLE because only Rev 5 is loaded. A bare "NIST SP 800-53" or "Rev 5" with no control is not a claim. Same rule as the CSF check (Entry 249).
+
+**Check:** the 14 SP 800-53 citations in docs/tmbench all verify. 90 taprover tests pass. The OSCAL source file (10 MB) was not committed; rebuild by downloading it. Still open: CIS Kubernetes Benchmark (licence), CSA LOG-04 (origin unknown).
+
 ### Entry 298 — 14 corpus CSA ART citations settled (TP-1) (2026-11-29)
 
 **Problem:** the corpus cited CSA ART IDs that do not exist in the guide (1.3, 2.1, 2.2, 2.4, 3.1, 3.2, 3.3) or are category headings (4.1, 4.2).

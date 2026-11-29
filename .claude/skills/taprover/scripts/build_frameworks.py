@@ -72,7 +72,41 @@ def build_csa_art(pdf):
             "built": date.today().isoformat(), "categories": dict(sorted(cats.items(), key=lambda kv: int(kv[0].split(".")[1]))), "subsections": subs}
 
 
+def build_sp800_53(path):
+    """NIST SP 800-53 Rev 5 from the OSCAL catalog (usnistgov/oscal-content). IDs only: AC-2 and AC-2(1) forms."""
+    cat = json.loads(Path(path).read_text())["catalog"]
+    cur, wd = [], {}
+
+    def fmt(i):
+        a, _, e = i.upper().partition(".")
+        return f"{a}({int(e)})" if e else a
+
+    def walk(c):
+        for x in c.get("controls", []):
+            cid = fmt(x["id"])
+            if any(p.get("name") == "status" and p.get("value") == "withdrawn" for p in x.get("props", [])):
+                wd[cid] = ", ".join(sorted({fmt(l["href"].lstrip("#").split("_")[0]) for l in x.get("links", [])
+                                            if l.get("rel") in ("incorporated-into", "moved-to") and l.get("href", "").startswith("#")}))
+            else:
+                cur.append(cid)
+            walk(x)
+
+    for g in cat["groups"]:
+        walk(g)
+    if len(cur) < 900:
+        raise SystemExit(f"expected about 1000 current controls, found {len(cur)}")
+    md = cat["metadata"]
+    return {"source": f"NIST SP 800-53 Rev {md.get('version')} OSCAL catalog (usnistgov/oscal-content, public domain); IDs only",
+            "built": date.today().isoformat(), "current": sorted(cur), "withdrawn": dict(sorted(wd.items()))}
+
+
 if __name__ == "__main__":
+    if len(sys.argv) >= 3 and sys.argv[1] == "--sp800-53":
+        out = Path(sys.argv[3] if len(sys.argv) > 3 else "policies/frameworks")
+        out.mkdir(parents=True, exist_ok=True)
+        c = build_sp800_53(sys.argv[2])
+        (out / "nist_sp800_53_r5.json").write_text(json.dumps(c, separators=(",", ":")) + "\n")
+        sys.exit(print(f"SP 800-53: {len(c['current'])} current, {len(c['withdrawn'])} withdrawn") or 0)
     if len(sys.argv) >= 3 and sys.argv[1] == "--csa-art":
         out = Path(sys.argv[3] if len(sys.argv) > 3 else "policies/frameworks")
         out.mkdir(parents=True, exist_ok=True)
