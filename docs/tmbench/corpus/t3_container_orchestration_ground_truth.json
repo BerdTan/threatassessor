@@ -233,7 +233,7 @@
   "findings": [
     {
       "finding_id": "F-001",
-      "severity": "Critical",
+      "severity": "High",
       "severity_rationale": "Default service account tokens with broad Secret read access are present across multiple namespaces — any pod compromise immediately exposes all cluster credentials without requiring privilege escalation",
       "severity_vector": "CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:C/C:H/I:H/A:N",
       "affected_components": ["secret_store", "k8s_api_server", "rbac_engine"],
@@ -274,7 +274,7 @@
     {
       "finding_id": "F-005",
       "severity": "Medium",
-      "severity_rationale": "Privileged container deployment by developer with over-broad namespace permissions is possible; PodSecurity partial enforcement leaves gaps in lower-trust namespaces",
+      "severity_rationale": "Privileged container deployment by developer with over-broad namespace permissions is possible; residual risk after partial Pod Security Admission (PSA) enforcement of Pod Security Standards (PSS), which leaves gaps in lower-trust namespaces",
       "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:C/C:H/I:H/A:N",
       "affected_components": ["k8s_api_server", "worker_node_a", "worker_node_b"],
       "linked_techniques": ["T1610"],
@@ -284,7 +284,7 @@
     {
       "finding_id": "F-006",
       "severity": "Low",
-      "severity_rationale": "ClusterRoleBinding creation is audited and alerted; RBAC persistence requires prior cluster-admin equivalent, which is a high bar and detectable",
+      "severity_rationale": "Residual risk after controls: ClusterRoleBinding creation is audited and alerted; RBAC persistence requires prior cluster-admin equivalent, which is a high bar and detectable",
       "severity_vector": "CVSS:3.1/AV:L/AC:H/PR:H/UI:N/S:C/C:L/I:H/A:N",
       "affected_components": ["rbac_engine", "k8s_api_server"],
       "linked_techniques": ["T1098"],
@@ -294,7 +294,7 @@
     {
       "finding_id": "F-007",
       "severity": "Informational",
-      "severity_rationale": "Prometheus disruption is detected by external heartbeat within minutes; audit logs ship to external SIEM independently — detection gap is bounded to the heartbeat interval",
+      "severity_rationale": "Residual risk after controls: Prometheus disruption is detected by external heartbeat within minutes; audit logs ship to external SIEM independently — detection gap is bounded to the heartbeat interval",
       "severity_vector": "CVSS:3.1/AV:L/AC:H/PR:H/UI:N/S:U/C:N/I:L/A:H",
       "affected_components": ["prometheus", "log_aggregator"],
       "linked_techniques": ["T1562"],

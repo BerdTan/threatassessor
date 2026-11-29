@@ -172,7 +172,7 @@
   "findings": [
     {
       "finding_id": "F-001",
-      "severity": "Critical",
+      "severity": "High",
       "severity_rationale": "Payment card data is reachable via chained exploit through message queue; PCI-DSS scope makes this a regulatory-grade finding",
       "severity_vector": "CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:C/C:H/I:H/A:L",
       "affected_components": ["payment_service", "payment_db"],
@@ -203,7 +203,7 @@
     {
       "finding_id": "F-004",
       "severity": "Medium",
-      "severity_rationale": "Admin account creation is possible after account takeover; lacks RBAC gate preventing self-elevation",
+      "severity_rationale": "Adjusted for context (needs a prior account takeover; the gap is an access-control weakness): Admin account creation is possible after account takeover; lacks RBAC gate preventing self-elevation",
       "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:H/A:N",
       "affected_components": ["user_service"],
       "linked_techniques": ["T1098"],

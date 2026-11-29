@@ -247,8 +247,8 @@
     },
     {
       "finding_id": "F-002",
-      "severity": "Critical",
-      "severity_rationale": "Azure AD Connect service account exposure enables password hash extraction for all synced identities — cloud tenant lateral movement with no cloud-side alerting",
+      "severity": "Medium",
+      "severity_rationale": "Residual risk, assuming logs are collected and monitored (the gap is an alert not enabled for certain users, a configuration issue rather than a missing control): Azure AD Connect service account exposure enables password hash extraction for all synced identities — cloud tenant lateral movement with no cloud-side alerting",
       "severity_vector": "CVSS:3.1/AV:L/AC:L/PR:H/UI:N/S:C/C:H/I:H/A:N",
       "affected_components": ["aad_connect", "entra_id", "dc01"],
       "linked_techniques": ["T1550"],
@@ -288,7 +288,7 @@
     {
       "finding_id": "F-006",
       "severity": "Medium",
-      "severity_rationale": "GPO modification by compromised domain admin can disable endpoint defenses domain-wide; no automated alerting on policy changes currently",
+      "severity_rationale": "Adjusted for context (needs a compromised domain admin): GPO modification by compromised domain admin can disable endpoint defenses domain-wide; no automated alerting on policy changes currently",
       "severity_vector": "CVSS:3.1/AV:A/AC:L/PR:H/UI:N/S:C/C:N/I:H/A:H",
       "affected_components": ["dc01", "dc02", "workstation"],
       "linked_techniques": ["T1484"],
@@ -298,7 +298,7 @@
     {
       "finding_id": "F-007",
       "severity": "Low",
-      "severity_rationale": "SIEM connector disruption has limited impact due to secondary forwarder; requires domain admin to execute; audit log redundancy mitigates to Low",
+      "severity_rationale": "Residual risk after controls: SIEM connector disruption has limited impact due to secondary forwarder; requires domain admin to execute; audit log redundancy mitigates to Low",
       "severity_vector": "CVSS:3.1/AV:A/AC:H/PR:H/UI:N/S:U/C:N/I:L/A:H",
       "affected_components": ["siem_connector", "audit_log"],
       "linked_techniques": ["T1562"],

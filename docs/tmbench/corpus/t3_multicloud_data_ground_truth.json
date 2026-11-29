@@ -272,7 +272,7 @@
     },
     {
       "finding_id": "F-005",
-      "severity": "Medium",
+      "severity": "High",
       "severity_rationale": "Airflow DAG manipulation via stolen engineer credentials can redirect or suppress pipeline stages; MFA absence increases credential theft risk",
       "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:H/A:L",
       "affected_components": ["airflow_orchestrator", "spark_batch"],
@@ -293,7 +293,7 @@
     {
       "finding_id": "F-007",
       "severity": "Low",
-      "severity_rationale": "Feature store poisoning requires sustained multi-run injection; object-lock on curated zone limits destruction path; detectable with distribution monitoring",
+      "severity_rationale": "Residual risk after controls: Feature store poisoning requires sustained multi-run injection; object-lock on curated zone limits destruction path; detectable with distribution monitoring",
       "severity_vector": "CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:U/C:N/I:H/A:N",
       "affected_components": ["feature_store", "flink_cluster"],
       "linked_techniques": ["T1565"],

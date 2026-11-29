@@ -249,7 +249,7 @@
     {
       "finding_id": "F-002",
       "severity": "Critical",
-      "severity_rationale": "Tenant isolation in conversation_store is partial; a single query parameter bypass exposes all tenants' data",
+      "severity_rationale": "Adjusted for context (tenant-wide blast radius): Tenant isolation in conversation_store is partial; a single query parameter bypass exposes all tenants' data",
       "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:C/C:H/I:N/A:N",
       "affected_components": ["tenant_router", "conversation_store"],
       "linked_techniques": ["T1190"],
@@ -279,7 +279,7 @@
     {
       "finding_id": "F-005",
       "severity": "Medium",
-      "severity_rationale": "Stolen tenant API key provides access to that tenant's data; MFA for admin partially mitigates",
+      "severity_rationale": "Residual risk after controls: Stolen tenant API key provides access to that tenant's data; MFA for admin partially mitigates",
       "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:L/A:N",
       "affected_components": ["tenant_router", "api_gateway"],
       "linked_techniques": ["T1078"],
@@ -289,7 +289,7 @@
     {
       "finding_id": "F-006",
       "severity": "Medium",
-      "severity_rationale": "Model backdoor in self-hosted LLM requires supply chain compromise but impacts all tenants using that model",
+      "severity_rationale": "Adjusted for context (needs a supply chain compromise first): Model backdoor in self-hosted LLM requires supply chain compromise but impacts all tenants using that model",
       "severity_vector": "CVSS:3.1/AV:N/AC:H/PR:H/UI:N/S:C/C:H/I:H/A:N",
       "affected_components": ["self_hosted_llm"],
       "linked_techniques": ["AML.T0048"],

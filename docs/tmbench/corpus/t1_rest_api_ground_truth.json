@@ -148,7 +148,7 @@
     {
       "finding_id": "F-003",
       "severity": "Low",
-      "severity_rationale": "Redis sniffing requires prior internal access; exposure is real but constrained by network position requirement",
+      "severity_rationale": "Adjusted for context (assumes the API is not internet-exposed): Redis sniffing requires prior internal access; exposure is real but constrained by network position requirement",
       "severity_vector": "CVSS:3.1/AV:A/AC:H/PR:L/UI:N/S:U/C:H/I:N/A:N",
       "affected_components": ["redis", "auth_service"],
       "linked_techniques": ["T1040"],

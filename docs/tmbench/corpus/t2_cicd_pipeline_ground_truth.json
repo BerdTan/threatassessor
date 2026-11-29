@@ -182,7 +182,7 @@
     },
     {
       "finding_id": "F-002",
-      "severity": "High",
+      "severity": "Critical",
       "severity_rationale": "Unsigned artifact in Artifactory can be replaced or backdoored; every downstream deployment inherits the compromise",
       "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:C/C:H/I:H/A:L",
       "affected_components": ["artifactory", "staging_env", "prod_env"],
@@ -192,7 +192,7 @@
     },
     {
       "finding_id": "F-003",
-      "severity": "High",
+      "severity": "Critical",
       "severity_rationale": "Runner workflow injection enables arbitrary code execution in CI with full secrets access",
       "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:C/C:H/I:H/A:N",
       "affected_components": ["actions_runner"],
@@ -203,7 +203,7 @@
     {
       "finding_id": "F-004",
       "severity": "Medium",
-      "severity_rationale": "SAST gate bypass allows malicious code to pass security screening undetected",
+      "severity_rationale": "Adjusted for context (a gate bypass weakens screening; it does not by itself mean the code is insecure): SAST gate bypass allows malicious code to pass security screening undetected",
       "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:H/A:N",
       "affected_components": ["sast_scanner", "artifactory"],
       "linked_techniques": ["T1562"],

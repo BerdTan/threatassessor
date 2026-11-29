@@ -301,7 +301,7 @@
     {
       "finding_id": "F-006",
       "severity": "Medium",
-      "severity_rationale": "Local LLM backdoor is low probability but high impact; model integrity verification not in place",
+      "severity_rationale": "Adjusted for context (low probability, high impact): Local LLM backdoor is low probability but high impact; model integrity verification not in place",
       "severity_vector": "CVSS:3.1/AV:N/AC:H/PR:H/UI:N/S:C/C:H/I:H/A:N",
       "affected_components": ["local_llm"],
       "linked_techniques": ["AML.T0048"],
