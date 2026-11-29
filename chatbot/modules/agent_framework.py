@@ -244,6 +244,15 @@ class CriticAgent(BaseAgent):
         # 6. Validate against rubric
         if not self._validate_output(critique_data):
             logger.warning(f"{self.role}: Output validation failed, using defaults")
+            # TC-1: a failed critic must not look like a real score of 0. Mark it so the
+            # report and any reader can tell "judged and scored 0" from "never produced output".
+            critique_data = dict(critique_data or {})
+            critique_data["rating"] = "ERROR"
+            critique_data.setdefault("reasoning", "")
+            critique_data["reasoning"] = (
+                "CRITIC FAILED: no valid output after retries (score 0 is a placeholder, not a judgement). "
+                + (critique_data["reasoning"] or "")
+            ).strip()
 
         # 7. Convert to CritiqueScore
         raw_roadmap = critique_data.get("improvement_roadmap", [])
