@@ -166,7 +166,7 @@
   "mitigations": [
     {
       "mitigation_id": "M-001",
-      "control_id": "NIST CSF PR.AC-4",
+      "control_id": "NIST CSF PR.AA-05",
       "control_name": "Kafka mutual TLS and ACL-based topic access control",
       "addresses_technique": ["T1190"],
       "implementation_status": "Partial",
@@ -190,7 +190,7 @@
     },
     {
       "mitigation_id": "M-004",
-      "control_id": "NIST CSF PR.DS-3",
+      "control_id": "NIST CSF 1.1 PR.DS-3",
       "control_name": "Data lake bucket private-by-default policy; block public access at cloud org level",
       "addresses_technique": ["T1530"],
       "implementation_status": "Partial",
@@ -222,7 +222,7 @@
     },
     {
       "mitigation_id": "M-008",
-      "control_id": "NIST CSF PR.AC-1",
+      "control_id": "NIST CSF 1.1 PR.AC-1",
       "control_name": "Least-privilege IAM roles for cluster node service accounts; no storage admin attachment",
       "addresses_technique": ["T1548"],
       "implementation_status": "Partial",

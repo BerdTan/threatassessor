@@ -175,7 +175,7 @@
     },
     {
       "mitigation_id": "M-002",
-      "control_id": "NIST CSF PR.AC-1",
+      "control_id": "NIST CSF 1.1 PR.AC-1",
       "control_name": "Least-privilege RBAC — no wildcard verbs on Secrets; service account automount disabled by default",
       "addresses_technique": ["T1552"],
       "implementation_status": "Partial",
@@ -183,7 +183,7 @@
     },
     {
       "mitigation_id": "M-003",
-      "control_id": "NIST CSF PR.IP-1",
+      "control_id": "NIST CSF PR.PS-01",
       "control_name": "Ingress controller version pinned and regularly patched; annotation injection disabled",
       "addresses_technique": ["T1190"],
       "implementation_status": "Implemented",
@@ -199,7 +199,7 @@
     },
     {
       "mitigation_id": "M-005",
-      "control_id": "NIST CSF PR.DS-6",
+      "control_id": "NIST CSF 1.1 PR.DS-6",
       "control_name": "Immutable image tags in registry; admission webhook rejects images not scanned and signed by image_scanner",
       "addresses_technique": ["T1525"],
       "implementation_status": "Partial",
@@ -215,7 +215,7 @@
     },
     {
       "mitigation_id": "M-007",
-      "control_id": "NIST CSF PR.AC-4",
+      "control_id": "NIST CSF PR.AA-05",
       "control_name": "Audit all ClusterRoleBinding creation; alert on unexpected cluster-admin bindings",
       "addresses_technique": ["T1098"],
       "implementation_status": "Implemented",

@@ -48,3 +48,14 @@ python3 .claude/skills/taprover/scripts/taprover.py --prove-dir docs/tmbench/cor
   --baseline-stix chatbot/data/enterprise-attack.json --summary
 ```
 Claims the pinned catalog accepts but latest refutes are `DRIFT`; they do not fail the exit code.
+
+## Advice loop (Entry 291): findings are inputs to action, not labels
+
+```bash
+python3 .claude/skills/taprover/scripts/advise.py                 # observe + diagnose: ranked actions with a lever
+python3 .claude/skills/taprover/scripts/advise.py --apply         # dry run of the mechanical fixes
+python3 .claude/skills/taprover/scripts/advise.py --apply --yes   # write, re-prove, print the before/after delta
+```
+
+Levers: `data` (reference corpus: mechanical retag allowed), `spec` (the spec's examples teach it, so data alone recurs), `record` (model output under `docs/tmbench/results/`: never edited, fix the spec or prompt instead), `decision` (needs a human call and an ADR; a stub is printed, not written).
+Mechanical = an unambiguous successor retag, or a lossless version pin (`NIST CSF 1.1 PR.AC-3`) when a withdrawn control split into several. Anything that needs judgment is an ADR or REVIEW item. After `--yes`, check `tmbench-check` scores are unchanged before committing.

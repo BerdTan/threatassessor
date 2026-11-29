@@ -93,7 +93,7 @@
   "mitigations": [
     {
       "mitigation_id": "M-001",
-      "control_id": "NIST CSF PR.AC-7",
+      "control_id": "NIST CSF PR.AA-03",
       "control_name": "Authentication rate limiting and account lockout",
       "addresses_technique": ["T1110"],
       "implementation_status": "Planned",
@@ -117,7 +117,7 @@
     },
     {
       "mitigation_id": "M-004",
-      "control_id": "NIST CSF PR.AC-3",
+      "control_id": "NIST CSF 1.1 PR.AC-3",
       "control_name": "JWT strong signing with RS256 and expiry enforcement",
       "addresses_technique": ["T1134"],
       "implementation_status": "Partial",

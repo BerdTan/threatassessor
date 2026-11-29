@@ -180,7 +180,7 @@
     },
     {
       "mitigation_id": "M-002",
-      "control_id": "NIST CSF PR.AC-1",
+      "control_id": "NIST CSF 1.1 PR.AC-1",
       "control_name": "API key rotation, MFA for tenant admin, and key scoping per tenant",
       "addresses_technique": ["T1078"],
       "implementation_status": "Partial",
@@ -196,7 +196,7 @@
     },
     {
       "mitigation_id": "M-004",
-      "control_id": "NIST CSF PR.AC-4",
+      "control_id": "NIST CSF PR.AA-05",
       "control_name": "Tenant isolation — row-level security and schema separation in conversation_store",
       "addresses_technique": ["T1190", "T1041"],
       "implementation_status": "Partial",
@@ -212,7 +212,7 @@
     },
     {
       "mitigation_id": "M-006",
-      "control_id": "NIST CSF PR.AC-3",
+      "control_id": "NIST CSF 1.1 PR.AC-3",
       "control_name": "Per-tenant API quota enforcement at model_router",
       "addresses_technique": ["AML.T0040"],
       "implementation_status": "Implemented",

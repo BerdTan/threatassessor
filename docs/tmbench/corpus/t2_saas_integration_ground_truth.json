@@ -119,7 +119,7 @@
   "mitigations": [
     {
       "mitigation_id": "M-001",
-      "control_id": "NIST CSF PR.AC-4",
+      "control_id": "NIST CSF PR.AA-05",
       "control_name": "Webhook HMAC signature verification with replay prevention",
       "addresses_technique": ["T1190"],
       "implementation_status": "Partial",
@@ -127,7 +127,7 @@
     },
     {
       "mitigation_id": "M-002",
-      "control_id": "NIST CSF PR.AC-3",
+      "control_id": "NIST CSF 1.1 PR.AC-3",
       "control_name": "OAuth scope minimisation and token rotation",
       "addresses_technique": ["T1078"],
       "implementation_status": "Planned",
@@ -135,7 +135,7 @@
     },
     {
       "mitigation_id": "M-003",
-      "control_id": "NIST CSF PR.DS-7",
+      "control_id": "NIST CSF PR.IR-01",
       "control_name": "Input sanitisation and safe template rendering",
       "addresses_technique": ["T1059"],
       "implementation_status": "Partial",

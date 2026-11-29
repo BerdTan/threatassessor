@@ -92,7 +92,7 @@
   "mitigations": [
     {
       "mitigation_id": "M-001",
-      "control_id": "NIST CSF PR.PT-3",
+      "control_id": "NIST CSF PR.PS-01",
       "control_name": "Principle of Least Functionality — nginx hardening",
       "addresses_technique": ["T1190"],
       "implementation_status": "Planned",

@@ -122,7 +122,7 @@
   "mitigations": [
     {
       "mitigation_id": "M-001",
-      "control_id": "NIST CSF PR.AC-4",
+      "control_id": "NIST CSF PR.AA-05",
       "control_name": "API Gateway access controls and WAF",
       "addresses_technique": ["T1190"],
       "implementation_status": "Partial",
@@ -138,7 +138,7 @@
     },
     {
       "mitigation_id": "M-003",
-      "control_id": "NIST CSF PR.DS-7",
+      "control_id": "NIST CSF PR.IR-01",
       "control_name": "Input validation and secure deserialization",
       "addresses_technique": ["T1059"],
       "implementation_status": "Partial",
@@ -162,7 +162,7 @@
     },
     {
       "mitigation_id": "M-006",
-      "control_id": "NIST CSF PR.AC-1",
+      "control_id": "NIST CSF 1.1 PR.AC-1",
       "control_name": "Centralised RBAC with audit logging for admin operations",
       "addresses_technique": ["T1098"],
       "implementation_status": "Planned",

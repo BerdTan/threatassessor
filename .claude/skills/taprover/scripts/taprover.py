@@ -187,9 +187,12 @@ def extract_claims(tm):
     return meta, claims
 
 
-def _v(category, claim, verdict, evidence, reason):
-    return {"category": category, "path": claim["path"], "technique_id": claim["technique_id"],
-            "verdict": verdict, "reason": reason, "evidence": evidence}
+def _v(category, claim, verdict, evidence, reason, fix=None):
+    r = {"category": category, "path": claim["path"], "technique_id": claim["technique_id"],
+         "verdict": verdict, "reason": reason, "evidence": evidence}
+    if fix:  # structured, machine-readable remedy that advise.py turns into an action (Entry 291)
+        r["fix"] = fix
+    return r
 
 
 def _domain(tid):
@@ -219,9 +222,11 @@ def check_technique_grounding(c, cat, lenient=False, loaded=None):
         return _v(cg, c, "REFUTED", f"{tid} does not exist in the {where} catalog", "not_in_catalog")
     if e["revoked"] or e["deprecated"]:
         rb = f"; replaced by {e['replaced_by']}" if e.get("replaced_by") else ""
-        return _v(cg, c, "REFUTED", f"{tid} is {'revoked' if e['revoked'] else 'deprecated'} in {e.get('domain', 'enterprise')}{rb}", "deprecated")
+        return _v(cg, c, "REFUTED", f"{tid} is {'revoked' if e['revoked'] else 'deprecated'} in {e.get('domain', 'enterprise')}{rb}", "deprecated",
+                  fix={"kind": "technique_successor", "from": tid, "candidates": [e["replaced_by"]] if e.get("replaced_by") else []})
     if c.get("technique_name") and _norm_name(c["technique_name"]) != _norm_name(e["name"]):
-        return _v(cg, c, "REFUTED", f"{tid} is '{e['name']}', claim says '{c['technique_name']}'", "name_mismatch")
+        return _v(cg, c, "REFUTED", f"{tid} is '{e['name']}', claim says '{c['technique_name']}'", "name_mismatch",
+                  fix={"kind": "technique_name", "id": tid, "from": c["technique_name"], "to": e["name"]})
     return _v(cg, c, "VERIFIED", f"{tid} = '{e['name']}' ({dom})", "ok")
 
 
@@ -240,7 +245,8 @@ def check_tactic_correctness(c, cat, vt=None):
         return _v(tc, c, "REFUTED", f"'{c['tactic']}' is not a {dom} tactic", "not_a_tactic")
     if tac in e["tactics"]:
         return _v(tc, c, "VERIFIED", f"{tid} lists tactic {tac}", "ok")
-    return _v(tc, c, "REFUTED", f"{tid} tactics are {sorted(e['tactics'])}, claim says {tac}", "wrong_tactic")
+    return _v(tc, c, "REFUTED", f"{tid} tactics are {sorted(e['tactics'])}, claim says {tac}", "wrong_tactic",
+              fix={"kind": "technique_tactic", "id": tid, "from": c["tactic"], "candidates": sorted(e["tactics"])})
 
 
 def _arch(category, verdict, evidence, reason):
@@ -378,7 +384,7 @@ def check_cvss(meta):
 
 
 # ── control_existence (Entry 249): NIST CSF and CIS Control IDs exist ────────────────────────────────────────
-NIST_ID = re.compile(r"^NIST CSF(?: 2\.0| 1\.1)?\s+((?:GV|ID|PR|DE|RS|RC)\.[A-Z]{2})(?:-(\d{1,2}))?$")
+NIST_ID = re.compile(r"^NIST CSF(?: (2\.0|1\.1))?\s+((?:GV|ID|PR|DE|RS|RC)\.[A-Z]{2})(?:-(\d{1,2}))?$")
 CIS_ID = re.compile(r"^CIS Controls?(?: v8(?:\.1)?)?\s+(\d{1,2})(?:\.(\d{1,2}))?$")
 
 
@@ -395,9 +401,16 @@ def is_framework_control(cid):
     return isinstance(cid, str) and bool(NIST_ID.match(cid) or CIS_ID.match(cid))
 
 
+def _successors(note):
+    """Subcategory IDs a withdrawn CSF 1.1 control moved to. Unambiguous only when exactly one ID and no category-only target."""
+    ids = re.findall(r"\b(?:GV|ID|PR|DE|RS|RC)\.[A-Z]{2}-\d{2}\b", note or "")
+    cat_only = re.findall(r"\b(?:GV|ID|PR|DE|RS|RC)\.[A-Z]{2}\b(?!-)", note or "")
+    return ids, bool(ids) and len(ids) == 1 and not cat_only
+
+
 def check_controls(meta, fw):
-    """Cited NIST CSF / CIS Control IDs exist. A CSF 1.1 ID that 2.0 withdrew is valid in 1.1, so UNVERIFIABLE
-    with the successor named, not REFUTED. Other frameworks (CCM, CIS Benchmarks) are not checked here."""
+    """Cited NIST CSF / CIS Control IDs exist. CSF 1.1 IDs that 2.0 withdrew: valid when the model says "CSF 1.1", REFUTED when it
+    says "2.0", UNVERIFIABLE when it names no version (a bare cite cannot be called false). Other frameworks are not checked here."""
     out = []
     for m in meta.get("mitigations") or []:
         cid = m.get("control_id")
@@ -409,18 +422,26 @@ def check_controls(meta, fw):
         if not cat:
             out.append(_v("control_existence", claim, "UNVERIFIABLE", "framework catalog not loaded", "catalog_not_loaded"))
         elif nm:
-            area, num = nm.groups()
+            ver, area, num = nm.groups()
             if num is None:
-                st = cat["categories"].get(area)
-                note = None
+                st, note = cat["categories"].get(area), None
             else:
                 rec = cat["subcategories"].get(f"{area}-{int(num):02d}")
                 st, note = (rec["status"], rec.get("note")) if rec else (None, None)
+            fix = None
+            if st == "withdrawn":
+                ids, one = _successors(note)
+                fix = {"kind": "control_successor", "from": cid, "note": note, "candidates": ids, "unambiguous": one,
+                       "retag_to": f"NIST CSF {ids[0]}" if one else None, "or_pin_version": f"NIST CSF 1.1 {area}-{num}" if num else None}
             if st == "current":
-                out.append(_v("control_existence", claim, "VERIFIED", f"{cid} exists in NIST CSF 2.0", "ok"))
+                out.append(_v("control_existence", claim, "VERIFIED", f"{cid} exists in NIST CSF {ver or '2.0'}", "ok"))
+            elif st == "withdrawn" and ver == "1.1":
+                out.append(_v("control_existence", claim, "VERIFIED", f"{cid} is a valid CSF 1.1 ID (withdrawn in 2.0: {note})", "csf_1_1"))
+            elif st == "withdrawn" and ver == "2.0":
+                out.append(_v("control_existence", claim, "REFUTED", f"{cid} was withdrawn in CSF 2.0 ({note})", "withdrawn", fix=fix))
             elif st == "withdrawn":
                 out.append(_v("control_existence", claim, "UNVERIFIABLE",
-                              f"{cid} is a CSF 1.1 ID withdrawn in 2.0 ({note or 'no successor listed'}); valid only if the model states 1.1", "withdrawn_in_2_0"))
+                              f"{cid} is a CSF 1.1 ID withdrawn in 2.0 ({note or 'no successor listed'}); no CSF version stated", "withdrawn_in_2_0", fix=fix))
             else:
                 out.append(_v("control_existence", claim, "REFUTED", f"{cid} is in neither CSF 2.0 nor its withdrawn list", "unknown_control"))
         else:

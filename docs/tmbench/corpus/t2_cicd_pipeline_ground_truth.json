@@ -146,7 +146,7 @@
     },
     {
       "mitigation_id": "M-004",
-      "control_id": "NIST CSF PR.AC-3",
+      "control_id": "NIST CSF 1.1 PR.AC-3",
       "control_name": "Deploy key rotation and scoped permissions",
       "addresses_technique": ["T1078"],
       "implementation_status": "Implemented",
@@ -154,7 +154,7 @@
     },
     {
       "mitigation_id": "M-005",
-      "control_id": "NIST CSF PR.IP-1",
+      "control_id": "NIST CSF PR.PS-01",
       "control_name": "Required SAST gate with enforcement — non-bypassable step",
       "addresses_technique": ["T1562"],
       "implementation_status": "Planned",

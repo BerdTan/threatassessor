@@ -441,3 +441,30 @@ def test_framework_control_not_double_reported_as_mitigation_validity():
 
 def test_cvss4_vector_is_unverifiable_not_refuted():
     assert _cvss("High", "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N")["reason"] == "unsupported_version"
+
+
+# ── version-aware control verdicts + structured fix (Entry 291) ──────────────
+
+FW["nist"]["subcategories"]["PR.AC-01"] = {"status": "withdrawn", "note": "Incorporated into PR.AA-01, PR.AA-05"}
+FW["nist"]["subcategories"]["PR.AA-01"] = {"status": "current"}
+
+
+def test_csf_version_stated_1_1_is_verified():
+    r = _ctl("NIST CSF 1.1 PR.AC-4")[0]
+    assert (r["verdict"], r["reason"]) == ("VERIFIED", "csf_1_1")
+
+
+def test_csf_version_stated_2_0_on_withdrawn_id_is_refuted_with_fix():
+    r = _ctl("NIST CSF 2.0 PR.AC-4")[0]
+    assert (r["verdict"], r["reason"]) == ("REFUTED", "withdrawn")
+    assert r["fix"]["retag_to"] == "NIST CSF PR.AA-05"
+
+
+def test_bare_withdrawn_cite_carries_unambiguous_fix():
+    fx = _ctl("NIST CSF PR.AC-4")[0]["fix"]
+    assert (fx["unambiguous"], fx["retag_to"], fx["candidates"]) == (True, "NIST CSF PR.AA-05", ["PR.AA-05"])
+
+
+def test_split_successor_is_not_unambiguous():
+    fx = _ctl("NIST CSF PR.AC-1")[0]["fix"]
+    assert fx["unambiguous"] is False and fx["retag_to"] is None and fx["candidates"] == ["PR.AA-01", "PR.AA-05"]

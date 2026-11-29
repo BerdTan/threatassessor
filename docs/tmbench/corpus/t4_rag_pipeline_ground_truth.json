@@ -208,7 +208,7 @@
     },
     {
       "mitigation_id": "M-005",
-      "control_id": "NIST CSF PR.AC-4",
+      "control_id": "NIST CSF PR.AA-05",
       "control_name": "Document access control — per-user scoping for agent retrieval",
       "addresses_technique": ["T1041"],
       "implementation_status": "Planned",
@@ -224,7 +224,7 @@
     },
     {
       "mitigation_id": "M-007",
-      "control_id": "NIST CSF PR.AC-3",
+      "control_id": "NIST CSF 1.1 PR.AC-3",
       "control_name": "Session token binding and short TTL",
       "addresses_technique": ["T1078"],
       "implementation_status": "Partial",

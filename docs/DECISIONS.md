@@ -4,6 +4,20 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 291 — TAprover findings feed an advice loop (observe, diagnose, gate, apply, verify) (2026-11-29)
+
+**Why:** user: a finding that is only tagged is talk; TAprover has to stay actionable so the corpus, the spec and the ADRs evolve from it. `withdrawn_in_2_0` was the case in hand: the tag was right and nothing moved.
+**What:**
+- Every actionable result carries a structured `fix` (control successor, technique name, tactic candidates, replaced_by). CSF version is now part of the claim: `NIST CSF 1.1 X` is VERIFIED, `NIST CSF 2.0 X` on a withdrawn ID is REFUTED with the successor, a bare cite stays UNVERIFIABLE.
+- `scripts/advise.py` groups findings into ranked actions with a lever (data, spec, record, decision). `--apply` is a dry run, `--yes` writes, then it re-proves and prints the delta. Same shape as detect-loop and tatb-loop, with the human gate before any write.
+- **Writable:** `docs/tmbench/corpus/` and the two spec files only. `docs/tmbench/results/` is what models actually said; editing it would falsify the record, so it only ever produces advice (enforced and tested).
+- **Mechanical:** an unambiguous successor ("Moved to X" / "Incorporated into X") is retagged. A control that split into several successors is pinned to `NIST CSF 1.1 <id>` (true, lossless, no guess at the author's intent), to be migrated when someone picks the successor.
+**Run on the corpus:** 26 withdrawn citations became 0 across 10 files (24 lines, then 2 from a second pass; the loop is idempotent). `tmbench-check` scores unchanged on all 10 (13/13). Non-VERIFIED findings 874 to 848.
+**Root cause found, not fixed:** the spec's own example (`threatmodel.md` line 76, both copies) is `NIST CSF PR.AC-1`, a withdrawn ID, and the model results cite it 26 times, the most of any control. The spec likely teaches it. `PR.AC-1` split into `PR.AA-01` and `PR.AA-05`, so which 2.0 example the spec should show is a human choice; left as an open ADR item, not edited.
+**Open ADR items the loop surfaced:** (1) the spec's control example (above); (2) `tier_adjusted` x24: spec 1.5 says nothing about severity differing from the base score, so 24 corpus findings cannot be called right or wrong; the spec needs a rule (say "residual" or "adjusted" in the rationale).
+**Not done:** CSA CCM IDs (17 REVIEW items in the corpus), 13 technique name and tactic mismatches in the corpus (REVIEW: the ID or the name is wrong and only the author knows which), and feeding the spec fix back into model prompts.
+**Tests:** 4 added in `test_taprover.py`, 7 in `test_taprover_advise.py`.
+
 ### Entry 290 — TAprover `control_existence` (TP-1, second of three) (2026-11-29)
 
 **What:** `check_controls` verifies NIST CSF and CIS Control IDs cited as mitigations against ID-only catalogs in `policies/frameworks/` (106 current + 79 withdrawn CSF subcategories, 34 categories; 153 CIS v8.1 safeguards, 18 controls), built by `.claude/skills/taprover/scripts/build_frameworks.py`. The prover reads them as data and imports nothing from `chatbot/`.
