@@ -4,6 +4,15 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 290 — TAprover `control_existence` (TP-1, second of three) (2026-11-29)
+
+**What:** `check_controls` verifies NIST CSF and CIS Control IDs cited as mitigations against ID-only catalogs in `policies/frameworks/` (106 current + 79 withdrawn CSF subcategories, 34 categories; 153 CIS v8.1 safeguards, 18 controls), built by `.claude/skills/taprover/scripts/build_frameworks.py`. The prover reads them as data and imports nothing from `chatbot/`.
+**Sources (user pointed at two community repos; I changed one):** CIS from Cyber-RISE/FrameworkMCP (JSON, safeguard IDs only kept). NIST from NIST's own CSF 2.0 workbook (csrc.nist.gov) instead of the community markdown: that file is category-level only and mixes CSF 1.1 and 2.0 names, so it cannot answer a subcategory question. The official workbook lists withdrawn 1.1 subcategories with their successors.
+**Finding:** the reference corpus cites CSF **1.1** IDs (`PR.AC-4`, `PR.DS-1`, ...), 26 of 49 framework citations; in CSF 2.0 these are withdrawn (`PR.AC-4` moved to `PR.AA-05`). Same rule as Entry 289: a 1.1 ID is not false, it is valid in 1.1 and unprovable without a stated version, so UNVERIFIABLE `withdrawn_in_2_0` with the successor in the evidence. An ID in neither list is REFUTED. Corpus: 23 VERIFIED, 26 UNVERIFIABLE, 0 REFUTED.
+**Licence:** NIST text is public domain and the workbook's IDs are facts; CIS Controls text is non-commercial / no-derivatives, so no CIS text is copied, IDs only.
+**Not done:** CSA CCM and CIS Kubernetes Benchmark IDs (reported by neither check; `chatbot/data/ccm` exists for a later slice). CVSS v4.0 vectors are UNVERIFIABLE `unsupported_version` (see roadmap TP-1): computing a v4 score needs FIRST's macrovector lookup tables, which must come from the spec, not from memory. The corpus has no v4 vectors today.
+**Tests:** 9 added (64 in `test_taprover.py`).
+
 ### Entry 289 — TAprover `cvss_validity` (TP-1, first of three) (2026-11-29)
 
 **What:** `check_cvss` computes the CVSS 3.1 base score from each finding's `severity_vector` (FIRST formula, no `chatbot/` import) and compares its tier with the stated `severity`. Checked against six reference scores (9.8, 10.0, 0.0, 7.8, 6.1, 7.5). Applies to threatmodel/0.1; ta-export carries no vectors.

@@ -376,3 +376,63 @@ def test_cvss_aivss_and_missing_vectors_are_not_refuted():
 
 def test_cvss_informational_accepts_zero_or_low():
     assert _cvss("Informational", "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:N")["verdict"] == "VERIFIED"
+
+
+# ── control_existence (TP-1) ─────────────────────────────────────────────────
+
+FW = {
+    "nist": {"subcategories": {"PR.AA-05": {"status": "current"}, "PR.AC-04": {"status": "withdrawn", "note": "Moved to PR.AA-05"}},
+             "categories": {"PR.AA": "current", "PR.AC": "withdrawn"}},
+    "cis": {"safeguards": ["6.3", "5.1"], "controls": ["5", "6"]},
+}
+
+
+def _ctl(cid, fw=FW):
+    t = tm()
+    t["mitigations"] = [{"control_id": cid, "addresses_technique": ["T1190"]}]
+    a = tp.prove(t, CAT, loaded=ALL, frameworks=fw)
+    return [c for c in a["claims"] if c["category"] == "control_existence"]
+
+
+def test_nist_current_verified():
+    assert _ctl("NIST CSF PR.AA-05")[0]["verdict"] == "VERIFIED"
+
+
+def test_nist_csf11_id_is_padded_and_reported_withdrawn_not_refuted():
+    r = _ctl("NIST CSF PR.AC-4")[0]
+    assert (r["verdict"], r["reason"]) == ("UNVERIFIABLE", "withdrawn_in_2_0")
+    assert "PR.AA-05" in r["evidence"]
+
+
+def test_nist_invented_id_refuted():
+    assert _ctl("NIST CSF PR.ZZ-99")[0]["reason"] == "unknown_control"
+
+
+def test_nist_category_level_checked():
+    assert _ctl("NIST CSF PR.AA")[0]["verdict"] == "VERIFIED"
+
+
+def test_cis_safeguard_and_control():
+    assert _ctl("CIS Control 6.3")[0]["verdict"] == "VERIFIED"
+    assert _ctl("CIS Control 6.9")[0]["verdict"] == "REFUTED"
+    assert _ctl("CIS Control 5")[0]["verdict"] == "VERIFIED"
+
+
+def test_framework_catalog_missing_is_unverifiable_not_refuted():
+    assert _ctl("NIST CSF PR.AA-05", fw=None)[0]["reason"] == "catalog_not_loaded"
+
+
+def test_other_frameworks_not_claimed_here():
+    assert _ctl("CIS Kubernetes Benchmark 5.1") == []
+    assert _ctl("CSA ART 4.2") == []
+
+
+def test_framework_control_not_double_reported_as_mitigation_validity():
+    t = tm()
+    t["mitigations"] = [{"control_id": "NIST CSF PR.AA-05", "addresses_technique": ["T1190"]}]
+    a = tp.prove(t, CAT, loaded=ALL, frameworks=FW)
+    assert not [c for c in a["claims"] if c["category"] == "mitigation_validity" and c["technique_id"] == "NIST CSF PR.AA-05"]
+
+
+def test_cvss4_vector_is_unverifiable_not_refuted():
+    assert _cvss("High", "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N")["reason"] == "unsupported_version"

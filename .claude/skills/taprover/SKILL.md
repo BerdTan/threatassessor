@@ -29,7 +29,7 @@ python3 .claude/skills/taprover/scripts/taprover.py --prove <tm.json> --refuted-
 Logic checks (Entry 262): `agentic_trigger_parity` (declared agentic/AI architecture must cite a verified ATLAS technique; REFUTED if not), `coverage` (every path cites a technique, all in the architecture-level list), `mitigation_validity` / `mitigation_coverage` (MITRE M-IDs exist and are current; addressed techniques are in the model).
 Repeated runs: `--aggregate` groups attestations by architecture and prints pass@k (any run passes) and pass^k (all runs pass). A run passes when it has no REFUTED claim. Use pass^k for CI gates and public claims.
 `cvss_validity` (Entry 289): CVSS 3.1 base score computed from each finding's vector; same tier VERIFIED, one tier apart UNVERIFIABLE (`tier_adjusted`), two or more REFUTED, malformed REFUTED, AIVSS or missing UNVERIFIABLE.
-Later slice (Entry 249): control_existence (needs an authoritative NIST CSF / CIS catalog on disk).
+`control_existence` (Entry 290): NIST CSF and CIS Control IDs checked against ID-only catalogs in `policies/frameworks/` (rebuild with `scripts/build_frameworks.py <csf.xlsx> <cis.json>`). A CSF 1.1 ID that 2.0 withdrew is UNVERIFIABLE (`withdrawn_in_2_0`, successor named), an ID in neither is REFUTED. CCM and CIS Benchmarks are not checked. `--frameworks DIR` overrides the location.
 
 ## Doc claims (Entry 266)
 TAprover also checks a document's claim about pipeline stage order, e.g. that the Bouncer halts the pipeline ahead of every model call. The pipeline side only exports data; the verifier never imports it.

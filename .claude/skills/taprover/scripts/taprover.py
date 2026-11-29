@@ -18,6 +18,7 @@ SCHEMA = "taprover/0.1"
 DEFAULT_STIX = "chatbot/data/enterprise-attack.json"
 DEFAULT_ICS = "chatbot/data/ics-attack.json"
 DEFAULT_ATLAS = "chatbot/data/atlas"
+DEFAULT_FRAMEWORKS = "policies/frameworks"  # ID-only NIST CSF / CIS catalogs, built by build_frameworks.py
 TECH_ID = re.compile(r"^T\d{4}(\.\d{3})?$")
 ATLAS_ID = re.compile(r"^AML\.T\d{4}(\.\d{3})?$")
 MIT_ID = re.compile(r"^M\d{4}(\.\d{3})?$")
@@ -282,6 +283,10 @@ def check_mitigations(meta, model_ids, mit):
     for m in ms:
         cid, addr = m.get("control_id"), m.get("addresses") or []
         addressed.update(addr)
+        if is_framework_control(cid):  # reported once, by control_existence
+            if set(addr) - model_ids:
+                out.append(_v("mitigation_validity", {"path": "ARCH", "technique_id": cid}, "REFUTED", f"mitigation {cid} addresses technique(s) not in the model: {sorted(set(addr) - model_ids)[:5]}", "addresses_unknown_technique"))
+            continue
         claim = {"path": "ARCH", "technique_id": cid}
         stray = sorted(set(addr) - model_ids)
         if stray:
@@ -370,7 +375,61 @@ def check_cvss(meta):
     return out
 
 
-def prove(tm, cat, stix_sha=None, src_sha=None, lenient=False, run_id=None, loaded=None, mitigations=None):
+# ── control_existence (Entry 249): NIST CSF and CIS Control IDs exist ────────────────────────────────────────
+NIST_ID = re.compile(r"^NIST CSF(?: 2\.0| 1\.1)?\s+((?:GV|ID|PR|DE|RS|RC)\.[A-Z]{2})(?:-(\d{1,2}))?$")
+CIS_ID = re.compile(r"^CIS Controls?(?: v8(?:\.1)?)?\s+(\d{1,2})(?:\.(\d{1,2}))?$")
+
+
+def load_frameworks(directory):
+    """ID-only catalogs from policies/frameworks, or None per framework that is missing."""
+    out = {}
+    for key, name in (("nist", "nist_csf_2_0.json"), ("cis", "cis_controls_v8_1.json")):
+        f = Path(directory) / name
+        out[key] = json.loads(f.read_text()) if f.exists() else None
+    return out
+
+
+def is_framework_control(cid):
+    return isinstance(cid, str) and bool(NIST_ID.match(cid) or CIS_ID.match(cid))
+
+
+def check_controls(meta, fw):
+    """Cited NIST CSF / CIS Control IDs exist. A CSF 1.1 ID that 2.0 withdrew is valid in 1.1, so UNVERIFIABLE
+    with the successor named, not REFUTED. Other frameworks (CCM, CIS Benchmarks) are not checked here."""
+    out = []
+    for m in meta.get("mitigations") or []:
+        cid = m.get("control_id")
+        if not is_framework_control(cid):
+            continue
+        claim = {"path": "ARCH", "technique_id": cid}
+        nm, cm = NIST_ID.match(cid), CIS_ID.match(cid)
+        cat = (fw or {}).get("nist" if nm else "cis")
+        if not cat:
+            out.append(_v("control_existence", claim, "UNVERIFIABLE", "framework catalog not loaded", "catalog_not_loaded"))
+        elif nm:
+            area, num = nm.groups()
+            if num is None:
+                st = cat["categories"].get(area)
+                note = None
+            else:
+                rec = cat["subcategories"].get(f"{area}-{int(num):02d}")
+                st, note = (rec["status"], rec.get("note")) if rec else (None, None)
+            if st == "current":
+                out.append(_v("control_existence", claim, "VERIFIED", f"{cid} exists in NIST CSF 2.0", "ok"))
+            elif st == "withdrawn":
+                out.append(_v("control_existence", claim, "UNVERIFIABLE",
+                              f"{cid} is a CSF 1.1 ID withdrawn in 2.0 ({note or 'no successor listed'}); valid only if the model states 1.1", "withdrawn_in_2_0"))
+            else:
+                out.append(_v("control_existence", claim, "REFUTED", f"{cid} is in neither CSF 2.0 nor its withdrawn list", "unknown_control"))
+        else:
+            ctl, sg = cm.groups()
+            ok = (f"{ctl}.{sg}" in cat["safeguards"]) if sg is not None else (ctl in cat["controls"])
+            out.append(_v("control_existence", claim, "VERIFIED" if ok else "REFUTED",
+                          f"{cid} {'exists' if ok else 'does not exist'} in CIS Controls v8.1", "ok" if ok else "unknown_control"))
+    return out
+
+
+def prove(tm, cat, stix_sha=None, src_sha=None, lenient=False, run_id=None, loaded=None, mitigations=None, frameworks=None):
     meta, claims = extract_claims(tm)
     loaded = loaded if loaded is not None else {e.get("domain", "enterprise") for e in cat.values()}
     vt = valid_tactics(cat)
@@ -384,6 +443,7 @@ def prove(tm, cat, stix_sha=None, src_sha=None, lenient=False, run_id=None, load
         if extra:
             results.append(extra)
     results += check_cvss(meta)
+    results += check_controls(meta, frameworks)
     results += check_mitigations(meta, {c["technique_id"] for c in claims if c["technique_id"]}, mitigations)
     counts = {k: sum(r["verdict"] == k for r in results) for k in ("VERIFIED", "UNVERIFIABLE", "REFUTED")}
     if not results:  # nothing proven is not the same as proven
@@ -488,6 +548,7 @@ def main(argv=None):
     ap.add_argument("--atlas", default=DEFAULT_ATLAS, help="ATLAS YAML dir (optional; ATLAS IDs UNVERIFIABLE if absent)")
     ap.add_argument("--baseline-stix", help="pinned Enterprise bundle; REFUTED claims it accepts are labelled DRIFT, not REFUTED")
     ap.add_argument("--baseline-ics", default=DEFAULT_ICS, help="pinned ICS bundle for --baseline-stix")
+    ap.add_argument("--frameworks", default=DEFAULT_FRAMEWORKS, help="dir with nist_csf_2_0.json + cis_controls_v8_1.json (control_existence; UNVERIFIABLE if absent)")
     ap.add_argument("--lenient", action="store_true", help="treat IDs absent from the Enterprise catalog as UNVERIFIABLE instead of REFUTED")
     ap.add_argument("--summary", action="store_true", help="one line per input")
     ap.add_argument("--refuted-only", action="store_true", help="show only REFUTED claims")
@@ -524,6 +585,7 @@ def main(argv=None):
         print(f"warning: ATLAS catalog not found at {args.atlas}; ATLAS IDs will be UNVERIFIABLE", file=sys.stderr)
     stix_sha = shas
     mit = load_mitigations(args.stix, args.ics)
+    fws = load_frameworks(args.frameworks)
     bcat = bshas = None
     if args.baseline_stix:
         bcat = load_catalog(args.baseline_stix); bshas = {"enterprise": _sha(args.baseline_stix)}
@@ -534,13 +596,13 @@ def main(argv=None):
     for p in paths:
         try:
             tm = json.load(open(p))
-            att = prove(tm, cat, stix_sha, _sha(p), args.lenient, mitigations=mit or None)
+            att = prove(tm, cat, stix_sha, _sha(p), args.lenient, mitigations=mit or None, frameworks=fws)
         except Exception as e:  # unreadable input is a failure, not a pass
             print(f"{p.name}: ERROR {e}", file=sys.stderr)
             any_refuted = True
             continue
         if bcat is not None:
-            att = mark_drift(att, prove(tm, bcat, bshas, _sha(p), args.lenient, mitigations=load_mitigations(args.baseline_stix, args.baseline_ics) or None))
+            att = mark_drift(att, prove(tm, bcat, bshas, _sha(p), args.lenient, mitigations=load_mitigations(args.baseline_stix, args.baseline_ics) or None, frameworks=fws))
         att["source"] = str(p)
         atts.append(att)
         any_refuted |= att["overall"] == "REFUTED"

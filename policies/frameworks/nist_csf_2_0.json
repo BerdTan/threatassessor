@@ -1,0 +1,676 @@
+{
+ "source": "NIST CSF 2.0 Reference Tool workbook (csrc.nist.gov), subcategory ids and withdrawn notes only",
+ "built": "2026-11-29",
+ "subcategories": {
+  "DE.AE-01": {
+   "status": "withdrawn",
+   "note": "Incorporated into ID.AM-03"
+  },
+  "DE.AE-02": {
+   "status": "current"
+  },
+  "DE.AE-03": {
+   "status": "current"
+  },
+  "DE.AE-04": {
+   "status": "current"
+  },
+  "DE.AE-05": {
+   "status": "withdrawn",
+   "note": "Moved to DE.AE-08"
+  },
+  "DE.AE-06": {
+   "status": "current"
+  },
+  "DE.AE-07": {
+   "status": "current"
+  },
+  "DE.AE-08": {
+   "status": "current"
+  },
+  "DE.CM-01": {
+   "status": "current"
+  },
+  "DE.CM-02": {
+   "status": "current"
+  },
+  "DE.CM-03": {
+   "status": "current"
+  },
+  "DE.CM-04": {
+   "status": "withdrawn",
+   "note": "Incorporated into DE.CM-01, DE.CM-09"
+  },
+  "DE.CM-05": {
+   "status": "withdrawn",
+   "note": "Incorporated into DE.CM-01, DE.CM-09"
+  },
+  "DE.CM-06": {
+   "status": "current"
+  },
+  "DE.CM-07": {
+   "status": "withdrawn",
+   "note": "Incorporated into DE.CM-01, DE.CM-03, DE.CM-06, DE.CM-09"
+  },
+  "DE.CM-08": {
+   "status": "withdrawn",
+   "note": "Incorporated into ID.RA-01"
+  },
+  "DE.CM-09": {
+   "status": "current"
+  },
+  "DE.DP-01": {
+   "status": "withdrawn",
+   "note": "Incorporated into GV.RR-02"
+  },
+  "DE.DP-02": {
+   "status": "withdrawn",
+   "note": "Incorporated into DE.AE"
+  },
+  "DE.DP-03": {
+   "status": "withdrawn",
+   "note": "Incorporated into ID.IM-02"
+  },
+  "DE.DP-04": {
+   "status": "withdrawn",
+   "note": "Incorporated into DE.AE-06"
+  },
+  "DE.DP-05": {
+   "status": "withdrawn",
+   "note": "Incorporated into ID.IM, ID.IM-03"
+  },
+  "GV.OC-01": {
+   "status": "current"
+  },
+  "GV.OC-02": {
+   "status": "current"
+  },
+  "GV.OC-03": {
+   "status": "current"
+  },
+  "GV.OC-04": {
+   "status": "current"
+  },
+  "GV.OC-05": {
+   "status": "current"
+  },
+  "GV.OV-01": {
+   "status": "current"
+  },
+  "GV.OV-02": {
+   "status": "current"
+  },
+  "GV.OV-03": {
+   "status": "current"
+  },
+  "GV.PO-01": {
+   "status": "current"
+  },
+  "GV.PO-02": {
+   "status": "current"
+  },
+  "GV.RM-01": {
+   "status": "current"
+  },
+  "GV.RM-02": {
+   "status": "current"
+  },
+  "GV.RM-03": {
+   "status": "current"
+  },
+  "GV.RM-04": {
+   "status": "current"
+  },
+  "GV.RM-05": {
+   "status": "current"
+  },
+  "GV.RM-06": {
+   "status": "current"
+  },
+  "GV.RM-07": {
+   "status": "current"
+  },
+  "GV.RR-01": {
+   "status": "current"
+  },
+  "GV.RR-02": {
+   "status": "current"
+  },
+  "GV.RR-03": {
+   "status": "current"
+  },
+  "GV.RR-04": {
+   "status": "current"
+  },
+  "GV.SC-01": {
+   "status": "current"
+  },
+  "GV.SC-02": {
+   "status": "current"
+  },
+  "GV.SC-03": {
+   "status": "current"
+  },
+  "GV.SC-04": {
+   "status": "current"
+  },
+  "GV.SC-05": {
+   "status": "current"
+  },
+  "GV.SC-06": {
+   "status": "current"
+  },
+  "GV.SC-07": {
+   "status": "current"
+  },
+  "GV.SC-08": {
+   "status": "current"
+  },
+  "GV.SC-09": {
+   "status": "current"
+  },
+  "GV.SC-10": {
+   "status": "current"
+  },
+  "ID.AM-01": {
+   "status": "current"
+  },
+  "ID.AM-02": {
+   "status": "current"
+  },
+  "ID.AM-03": {
+   "status": "current"
+  },
+  "ID.AM-04": {
+   "status": "current"
+  },
+  "ID.AM-05": {
+   "status": "current"
+  },
+  "ID.AM-06": {
+   "status": "withdrawn",
+   "note": "Incorporated into GV.RR-02, GV.SC-02"
+  },
+  "ID.AM-07": {
+   "status": "current"
+  },
+  "ID.AM-08": {
+   "status": "current"
+  },
+  "ID.BE-01": {
+   "status": "withdrawn",
+   "note": "Incorporated into GV.OC-05"
+  },
+  "ID.BE-02": {
+   "status": "withdrawn",
+   "note": "Incorporated into GV.OC-01"
+  },
+  "ID.BE-03": {
+   "status": "withdrawn",
+   "note": "Incorporated into GV.OC-01"
+  },
+  "ID.BE-04": {
+   "status": "withdrawn",
+   "note": "Incorporated into GV.OC-04, GV.OC-05"
+  },
+  "ID.BE-05": {
+   "status": "withdrawn",
+   "note": "Incorporated into GV.OC-04"
+  },
+  "ID.GV-01": {
+   "status": "withdrawn",
+   "note": "Incorporated into GV.PO, GV.PO-01, GV.PO-02"
+  },
+  "ID.GV-02": {
+   "status": "withdrawn",
+   "note": "Incorporated into GV.OC-02, GV.RR, GV.RR-02"
+  },
+  "ID.GV-03": {
+   "status": "withdrawn",
+   "note": "Moved to GV.OC-03"
+  },
+  "ID.GV-04": {
+   "status": "withdrawn",
+   "note": "Moved to GV.RM-04"
+  },
+  "ID.IM-01": {
+   "status": "current"
+  },
+  "ID.IM-02": {
+   "status": "current"
+  },
+  "ID.IM-03": {
+   "status": "current"
+  },
+  "ID.IM-04": {
+   "status": "current"
+  },
+  "ID.RA-01": {
+   "status": "current"
+  },
+  "ID.RA-02": {
+   "status": "current"
+  },
+  "ID.RA-03": {
+   "status": "current"
+  },
+  "ID.RA-04": {
+   "status": "current"
+  },
+  "ID.RA-05": {
+   "status": "current"
+  },
+  "ID.RA-06": {
+   "status": "current"
+  },
+  "ID.RA-07": {
+   "status": "current"
+  },
+  "ID.RA-08": {
+   "status": "current"
+  },
+  "ID.RA-09": {
+   "status": "current"
+  },
+  "ID.RA-10": {
+   "status": "current"
+  },
+  "ID.RM-01": {
+   "status": "withdrawn",
+   "note": "Incorporated into GV.RM-01, GV.RM-06, GV.RR-03"
+  },
+  "ID.RM-02": {
+   "status": "withdrawn",
+   "note": "Incorporated into GV.RM-02, GV.RM-04"
+  },
+  "ID.RM-03": {
+   "status": "withdrawn",
+   "note": "Moved into GV.RM-02"
+  },
+  "ID.SC-01": {
+   "status": "withdrawn",
+   "note": "Incorporated into GV.RM-05, GV.SC-01, GV.SC-06, GV.SC-09, GV.SC-10"
+  },
+  "ID.SC-02": {
+   "status": "withdrawn",
+   "note": "Incorporated into GV.OC-02, GV.SC-03, GV.SC-04, GV.SC-07, ID.RA-10"
+  },
+  "ID.SC-03": {
+   "status": "withdrawn",
+   "note": "Moved to GV.SC-05"
+  },
+  "ID.SC-04": {
+   "status": "withdrawn",
+   "note": "Incorporated into GV.SC-07, ID.RA-10"
+  },
+  "ID.SC-05": {
+   "status": "withdrawn",
+   "note": "Incorporated into GV.SC-08, ID.IM-02"
+  },
+  "PR.AA-01": {
+   "status": "current"
+  },
+  "PR.AA-02": {
+   "status": "current"
+  },
+  "PR.AA-03": {
+   "status": "current"
+  },
+  "PR.AA-04": {
+   "status": "current"
+  },
+  "PR.AA-05": {
+   "status": "current"
+  },
+  "PR.AA-06": {
+   "status": "current"
+  },
+  "PR.AC-01": {
+   "status": "withdrawn",
+   "note": "Incorporated into PR.AA-01, PR.AA-05"
+  },
+  "PR.AC-02": {
+   "status": "withdrawn",
+   "note": "Moved to PR.AA-06"
+  },
+  "PR.AC-03": {
+   "status": "withdrawn",
+   "note": "Incorporated into PR.AA-03, PR.AA-05, PR.IR-01"
+  },
+  "PR.AC-04": {
+   "status": "withdrawn",
+   "note": "Moved to PR.AA-05"
+  },
+  "PR.AC-05": {
+   "status": "withdrawn",
+   "note": "Incorporated into PR.IR-01"
+  },
+  "PR.AC-06": {
+   "status": "withdrawn",
+   "note": "Moved to PR.AA-02"
+  },
+  "PR.AC-07": {
+   "status": "withdrawn",
+   "note": "Moved to PR.AA-03"
+  },
+  "PR.AT-01": {
+   "status": "current"
+  },
+  "PR.AT-02": {
+   "status": "current"
+  },
+  "PR.AT-03": {
+   "status": "withdrawn",
+   "note": "Incorporated into PR.AT-01, PR.AT-02"
+  },
+  "PR.AT-04": {
+   "status": "withdrawn",
+   "note": "Incorporated into PR.AT-02"
+  },
+  "PR.AT-05": {
+   "status": "withdrawn",
+   "note": "Incorporated into PR.AT-02"
+  },
+  "PR.DS-01": {
+   "status": "current"
+  },
+  "PR.DS-02": {
+   "status": "current"
+  },
+  "PR.DS-03": {
+   "status": "withdrawn",
+   "note": "Incorporated into ID.AM-08, PR.PS-03"
+  },
+  "PR.DS-04": {
+   "status": "withdrawn",
+   "note": "Moved to PR.IR-04"
+  },
+  "PR.DS-05": {
+   "status": "withdrawn",
+   "note": "Incorporated into PR.DS-01, PR.DS-02, PR.DS-10"
+  },
+  "PR.DS-06": {
+   "status": "withdrawn",
+   "note": "Incorporated into PR.DS-01, DE.CM-09"
+  },
+  "PR.DS-07": {
+   "status": "withdrawn",
+   "note": "Incorporated into PR.IR-01"
+  },
+  "PR.DS-08": {
+   "status": "withdrawn",
+   "note": "Incorporated into ID.RA-09, DE.CM-09"
+  },
+  "PR.DS-10": {
+   "status": "current"
+  },
+  "PR.DS-11": {
+   "status": "current"
+  },
+  "PR.IP-01": {
+   "status": "withdrawn",
+   "note": "Incorporated into PR.PS-01"
+  },
+  "PR.IP-02": {
+   "status": "withdrawn",
+   "note": "Incorporated into ID.AM-08, PR.PS-06"
+  },
+  "PR.IP-03": {
+   "status": "withdrawn",
+   "note": "Incorporated into PR.PS-01, ID.RA-07"
+  },
+  "PR.IP-04": {
+   "status": "withdrawn",
+   "note": "Moved to PR.DS-11"
+  },
+  "PR.IP-05": {
+   "status": "withdrawn",
+   "note": "Moved to PR.IR-02"
+  },
+  "PR.IP-06": {
+   "status": "withdrawn",
+   "note": "Incorporated into ID.AM-08"
+  },
+  "PR.IP-07": {
+   "status": "withdrawn",
+   "note": "Incorporated into ID.IM, ID.IM-03"
+  },
+  "PR.IP-08": {
+   "status": "withdrawn",
+   "note": "Moved to ID.IM-03"
+  },
+  "PR.IP-09": {
+   "status": "withdrawn",
+   "note": "Moved to ID.IM-04"
+  },
+  "PR.IP-10": {
+   "status": "withdrawn",
+   "note": "Incorporated into ID.IM-02, ID.IM-04"
+  },
+  "PR.IP-11": {
+   "status": "withdrawn",
+   "note": "Moved to GV.RR-04"
+  },
+  "PR.IP-12": {
+   "status": "withdrawn",
+   "note": "Incorporated into ID.RA-01, PR.PS-02"
+  },
+  "PR.IR-01": {
+   "status": "current"
+  },
+  "PR.IR-02": {
+   "status": "current"
+  },
+  "PR.IR-03": {
+   "status": "current"
+  },
+  "PR.IR-04": {
+   "status": "current"
+  },
+  "PR.MA-01": {
+   "status": "withdrawn",
+   "note": "Incorporated into ID.AM-08, PR.PS-03"
+  },
+  "PR.MA-02": {
+   "status": "withdrawn",
+   "note": "Incorporated into ID.AM-08, PR.PS-02"
+  },
+  "PR.PS-01": {
+   "status": "current"
+  },
+  "PR.PS-02": {
+   "status": "current"
+  },
+  "PR.PS-03": {
+   "status": "current"
+  },
+  "PR.PS-04": {
+   "status": "current"
+  },
+  "PR.PS-05": {
+   "status": "current"
+  },
+  "PR.PS-06": {
+   "status": "current"
+  },
+  "PR.PT-01": {
+   "status": "withdrawn",
+   "note": "Incorporated into PR.PS-04"
+  },
+  "PR.PT-02": {
+   "status": "withdrawn",
+   "note": "Incorporated into PR.DS-01, PR.PS-01"
+  },
+  "PR.PT-03": {
+   "status": "withdrawn",
+   "note": "Incorporated into PR.PS-01"
+  },
+  "PR.PT-04": {
+   "status": "withdrawn",
+   "note": "Incorporated into PR.AA-06, PR.IR-01"
+  },
+  "PR.PT-05": {
+   "status": "withdrawn",
+   "note": "Moved to PR.IR-03"
+  },
+  "RC.CO-01": {
+   "status": "withdrawn",
+   "note": "Incorporated into RC.CO-04"
+  },
+  "RC.CO-02": {
+   "status": "withdrawn",
+   "note": "Incorporated into RC.CO-04"
+  },
+  "RC.CO-03": {
+   "status": "current"
+  },
+  "RC.CO-04": {
+   "status": "current"
+  },
+  "RC.IM-01": {
+   "status": "withdrawn",
+   "note": "Incorporated into ID.IM-03, ID.IM-04"
+  },
+  "RC.IM-02": {
+   "status": "withdrawn",
+   "note": "Incorporated into ID.IM-03"
+  },
+  "RC.RP-01": {
+   "status": "current"
+  },
+  "RC.RP-02": {
+   "status": "current"
+  },
+  "RC.RP-03": {
+   "status": "current"
+  },
+  "RC.RP-04": {
+   "status": "current"
+  },
+  "RC.RP-05": {
+   "status": "current"
+  },
+  "RC.RP-06": {
+   "status": "current"
+  },
+  "RS.AN-01": {
+   "status": "withdrawn",
+   "note": "Incorporated into RS.MA-02"
+  },
+  "RS.AN-02": {
+   "status": "withdrawn",
+   "note": "Incorporated into RS.MA-02, RS.MA-03, RS.MA-04"
+  },
+  "RS.AN-03": {
+   "status": "current"
+  },
+  "RS.AN-04": {
+   "status": "withdrawn",
+   "note": "Moved to RS.MA-03"
+  },
+  "RS.AN-05": {
+   "status": "withdrawn",
+   "note": "Moved to ID.RA-08"
+  },
+  "RS.AN-06": {
+   "status": "current"
+  },
+  "RS.AN-07": {
+   "status": "current"
+  },
+  "RS.AN-08": {
+   "status": "current"
+  },
+  "RS.CO-01": {
+   "status": "withdrawn",
+   "note": "Incorporated into PR.AT-01"
+  },
+  "RS.CO-02": {
+   "status": "current"
+  },
+  "RS.CO-03": {
+   "status": "current"
+  },
+  "RS.CO-04": {
+   "status": "withdrawn",
+   "note": "Incorporated into RS.MA-01, RS.MA-04"
+  },
+  "RS.CO-05": {
+   "status": "withdrawn",
+   "note": "Incorporated into RS.CO-03"
+  },
+  "RS.IM-01": {
+   "status": "withdrawn",
+   "note": "Incorporated into ID.IM-03, ID.IM-04"
+  },
+  "RS.IM-02": {
+   "status": "withdrawn",
+   "note": "Incorporated into ID.IM-03"
+  },
+  "RS.MA-01": {
+   "status": "current"
+  },
+  "RS.MA-02": {
+   "status": "current"
+  },
+  "RS.MA-03": {
+   "status": "current"
+  },
+  "RS.MA-04": {
+   "status": "current"
+  },
+  "RS.MA-05": {
+   "status": "current"
+  },
+  "RS.MI-01": {
+   "status": "current"
+  },
+  "RS.MI-02": {
+   "status": "current"
+  },
+  "RS.MI-03": {
+   "status": "withdrawn",
+   "note": "Incorporated into ID.RA-06"
+  },
+  "RS.RP-01": {
+   "status": "withdrawn",
+   "note": "Incorporated into RS.MA-01"
+  }
+ },
+ "categories": {
+  "DE.AE": "current",
+  "DE.CM": "current",
+  "DE.DP": "withdrawn",
+  "GV.OC": "current",
+  "GV.OV": "current",
+  "GV.PO": "current",
+  "GV.RM": "current",
+  "GV.RR": "current",
+  "GV.SC": "current",
+  "ID.AM": "current",
+  "ID.BE": "withdrawn",
+  "ID.GV": "withdrawn",
+  "ID.IM": "current",
+  "ID.RA": "current",
+  "ID.RM": "withdrawn",
+  "ID.SC": "withdrawn",
+  "PR.AA": "current",
+  "PR.AC": "withdrawn",
+  "PR.AT": "current",
+  "PR.DS": "current",
+  "PR.IP": "withdrawn",
+  "PR.IR": "current",
+  "PR.MA": "withdrawn",
+  "PR.PS": "current",
+  "PR.PT": "withdrawn",
+  "RC.CO": "current",
+  "RC.IM": "withdrawn",
+  "RC.RP": "current",
+  "RS.AN": "current",
+  "RS.CO": "current",
+  "RS.IM": "withdrawn",
+  "RS.MA": "current",
+  "RS.MI": "current",
+  "RS.RP": "withdrawn"
+ }
+}
