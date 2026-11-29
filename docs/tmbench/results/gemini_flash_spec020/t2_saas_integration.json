@@ -1,0 +1,296 @@
+{
+  "spec_version": "threatmodel/0.1",
+  "architecture_id": "t2_saas_integration",
+  "produced_by": "gemini_flash v1.0 v1.0",
+  "produced_at": "2026-11-29T12:00:00Z",
+  "architecture_summary": {
+    "components": [
+      {
+        "id": "ExternalSaaS",
+        "role": "egress",
+        "trust_zone": "External Zone"
+      },
+      {
+        "id": "EndUser",
+        "role": "user",
+        "trust_zone": "External Zone"
+      },
+      {
+        "id": "WebhookReceiver",
+        "role": "ingress",
+        "trust_zone": "Ingress Layer"
+      },
+      {
+        "id": "OAuthProxy",
+        "role": "ingress",
+        "trust_zone": "Ingress Layer"
+      },
+      {
+        "id": "EventQueue",
+        "role": "compute",
+        "trust_zone": "Integration Layer"
+      },
+      {
+        "id": "Transformer",
+        "role": "compute",
+        "trust_zone": "Integration Layer"
+      },
+      {
+        "id": "RateLimiter",
+        "role": "compute",
+        "trust_zone": "Integration Layer"
+      },
+      {
+        "id": "IntegrationDB",
+        "role": "data store",
+        "trust_zone": "Data Layer"
+      },
+      {
+        "id": "AuditLog",
+        "role": "data store",
+        "trust_zone": "Data Layer"
+      }
+    ],
+    "trust_boundaries": [
+      "External Zone -> Ingress Layer",
+      "Ingress Layer -> Integration Layer",
+      "Integration Layer -> Data Layer"
+    ],
+    "data_classification": "confidential",
+    "operational_context": "Cloud-native multi-tenant SaaS integration platform"
+  },
+  "threat_actors": [
+    {
+      "name": "External Malicious Actor",
+      "motivation": "Financial gain, service disruption, and sensitive data theft",
+      "capability_tier": "targeted",
+      "initial_access_vector": "Publicly exposed endpoints (Webhook Receiver, OAuth Proxy)",
+      "non_capabilities": [
+        "No direct access to internal network infrastructure",
+        "No access to cloud cloud management console credentials",
+        "No physical datacenter access"
+      ]
+    },
+    {
+      "name": "Malicious Insider / Compromised Developer",
+      "motivation": "Data exfiltration, auditing concealment",
+      "capability_tier": "targeted",
+      "initial_access_vector": "Internal management APIs and pipeline code repositories",
+      "non_capabilities": [
+        "No access to external SaaS vendor infrastructure",
+        "No physical access to cloud datacenters"
+      ]
+    }
+  ],
+  "attack_paths": [
+    {
+      "path_id": "AP-01",
+      "technique_id": "T1190",
+      "technique_name": "Exploit Public-Facing Application",
+      "tactic": "Initial Access",
+      "target_component": "WebhookReceiver",
+      "entry_point": "External SaaS webhook HTTP POST interface",
+      "impact": "Injection of forged payload into EventQueue bypassing authentication",
+      "likelihood": "High",
+      "likelihood_rationale": "Public endpoints accepting incoming payloads are exposed to unauthenticated external access if HMAC validation fails."
+    },
+    {
+      "path_id": "AP-02",
+      "technique_id": "T1528",
+      "technique_name": "Steal Application Access Token",
+      "tactic": "Credential Access",
+      "target_component": "OAuthProxy",
+      "entry_point": "OAuth 2.0 authorization code callback",
+      "impact": "Unsanctioned access to downstream services via hijacked user identity tokens",
+      "likelihood": "Medium",
+      "likelihood_rationale": "OAuth state tokens or access credentials transmitted over external boundary can be exposed to interception or token replay."
+    },
+    {
+      "path_id": "AP-03",
+      "technique_id": "T1499.002",
+      "technique_name": "Endpoint Denial of Service: Service Exhaustion",
+      "tactic": "Impact",
+      "target_component": "EventQueue",
+      "entry_point": "WebhookReceiver / RateLimiter",
+      "impact": "Resource exhaustion and denial of service for processing integration payloads",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Bypassing or overloading the RateLimiter causes message queue saturation and delays integration event processing."
+    },
+    {
+      "path_id": "AP-04",
+      "technique_id": "T1005",
+      "technique_name": "Data from Local System",
+      "tactic": "Collection",
+      "target_component": "IntegrationDB",
+      "entry_point": "Transformer data parsing engine",
+      "impact": "Unauthorized extraction of sensitive customer integration data at rest",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Compromise of the Data Transformer component allows unauthorized access to persistent data in IntegrationDB."
+    },
+    {
+      "path_id": "AP-05",
+      "technique_id": "T1565.001",
+      "technique_name": "Data Manipulation: Stored Data Manipulation",
+      "tactic": "Impact",
+      "target_component": "AuditLog",
+      "entry_point": "Integration Layer service credentials",
+      "impact": "Tampering or removal of audit logs to hide unauthorized activity",
+      "likelihood": "Low",
+      "likelihood_rationale": "Requires internal integration layer compromise with write permissions on audit logging storage."
+    }
+  ],
+  "mitigations": [
+    {
+      "mitigation_id": "M-01",
+      "control_id": "NIST CSF 2.0 PR.AA-05",
+      "control_name": "HMAC Webhook Signature Verification",
+      "addresses_technique": [
+        "T1190"
+      ],
+      "implementation_status": "Planned",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-02",
+      "control_id": "NIST CSF 2.0 PR.AA-01",
+      "control_name": "OAuth PKCE and Short-Lived Access Tokens",
+      "addresses_technique": [
+        "T1528"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-03",
+      "control_id": "CIS Control 13.5",
+      "control_name": "Adaptive Ingress Rate Limiting and Queue Backpressure",
+      "addresses_technique": [
+        "T1499.002"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-04",
+      "control_id": "NIST CSF 2.0 PR.DS-01",
+      "control_name": "Database Encryption and Least Privilege Service Roles",
+      "addresses_technique": [
+        "T1005"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-05",
+      "control_id": "CIS Control 8.11",
+      "control_name": "WORM Immutable Storage for Audit Logs",
+      "addresses_technique": [
+        "T1565.001"
+      ],
+      "implementation_status": "Planned",
+      "residual_risk": "Low"
+    }
+  ],
+  "findings": [
+    {
+      "finding_id": "F-01",
+      "severity": "High",
+      "severity_rationale": "Unauthenticated webhook endpoints expose the internal message queue to payload injection; base CVSS score is 7.3.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:H/A:L",
+      "affected_components": [
+        "WebhookReceiver",
+        "EventQueue"
+      ],
+      "linked_techniques": [
+        "T1190"
+      ],
+      "linked_mitigations": [
+        "M-01"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-02",
+      "severity": "Medium",
+      "severity_rationale": "Stolen OAuth tokens allow impersonation of legitimate integration clients.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:L/A:N",
+      "affected_components": [
+        "OAuthProxy"
+      ],
+      "linked_techniques": [
+        "T1528"
+      ],
+      "linked_mitigations": [
+        "M-02"
+      ],
+      "remediation_priority": "Short-term"
+    },
+    {
+      "finding_id": "F-03",
+      "severity": "Medium",
+      "severity_rationale": "Ineffective throttling allows attackers to exhaust EventQueue throughput, degrading service availability.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L",
+      "affected_components": [
+        "RateLimiter",
+        "EventQueue"
+      ],
+      "linked_techniques": [
+        "T1499.002"
+      ],
+      "linked_mitigations": [
+        "M-03"
+      ],
+      "remediation_priority": "Short-term"
+    },
+    {
+      "finding_id": "F-04",
+      "severity": "High",
+      "severity_rationale": "Compromising the transformer service allows direct exfiltration of confidential stored data; CVSS score is 7.1.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:L/A:N",
+      "affected_components": [
+        "Transformer",
+        "IntegrationDB"
+      ],
+      "linked_techniques": [
+        "T1005"
+      ],
+      "linked_mitigations": [
+        "M-04"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-05",
+      "severity": "Medium",
+      "severity_rationale": "Modifying audit log records undermines non-repudiation and forensic investigations.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:U/C:N/I:H/A:N",
+      "affected_components": [
+        "AuditLog"
+      ],
+      "linked_techniques": [
+        "T1565.001"
+      ],
+      "linked_mitigations": [
+        "M-05"
+      ],
+      "remediation_priority": "Long-term"
+    }
+  ],
+  "governance": {
+    "data_sovereignty": [
+      "US",
+      "EU"
+    ],
+    "compliance_scope": [
+      "SOC 2 Type II",
+      "GDPR",
+      "ISO/IEC 27001"
+    ],
+    "third_party_dependencies": [
+      {
+        "name": "External SaaS Provider",
+        "trust_tier": "conditional"
+      }
+    ]
+  }
+}

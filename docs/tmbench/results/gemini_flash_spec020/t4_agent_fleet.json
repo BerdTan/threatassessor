@@ -1,0 +1,401 @@
+{
+  "spec_version": "threatmodel/0.1",
+  "architecture_id": "t4_agent_fleet",
+  "produced_by": "gemini_flash v1.0 v1.0",
+  "produced_at": "2026-11-29T12:00:00Z",
+  "architecture_summary": {
+    "components": [
+      {
+        "id": "Users",
+        "role": "ingress_client",
+        "trust_zone": "untrusted_external"
+      },
+      {
+        "id": "APIGateway",
+        "role": "ingress",
+        "trust_zone": "ingress_dmz"
+      },
+      {
+        "id": "RateLimiter",
+        "role": "ingress_control",
+        "trust_zone": "ingress_dmz"
+      },
+      {
+        "id": "TenantRouter",
+        "role": "ingress_routing",
+        "trust_zone": "ingress_dmz"
+      },
+      {
+        "id": "LLMOrchestrator",
+        "role": "orchestrator",
+        "trust_zone": "application_core"
+      },
+      {
+        "id": "PromptGuard",
+        "role": "security_filter",
+        "trust_zone": "application_core"
+      },
+      {
+        "id": "ResponseFilter",
+        "role": "security_filter",
+        "trust_zone": "application_core"
+      },
+      {
+        "id": "ModelRouter",
+        "role": "model_router",
+        "trust_zone": "application_core"
+      },
+      {
+        "id": "OpenAI",
+        "role": "external_llm",
+        "trust_zone": "third_party_saas"
+      },
+      {
+        "id": "Anthropic",
+        "role": "external_llm",
+        "trust_zone": "third_party_saas"
+      },
+      {
+        "id": "SelfHostedLLM",
+        "role": "internal_llm",
+        "trust_zone": "application_core"
+      },
+      {
+        "id": "TenantDB",
+        "role": "data_store",
+        "trust_zone": "data_layer"
+      },
+      {
+        "id": "ConversationStore",
+        "role": "data_store",
+        "trust_zone": "data_layer"
+      },
+      {
+        "id": "VectorDB",
+        "role": "data_store",
+        "trust_zone": "data_layer"
+      },
+      {
+        "id": "AuditLog",
+        "role": "logging",
+        "trust_zone": "data_layer"
+      }
+    ],
+    "trust_boundaries": [
+      "Untrusted External (Users) -> Ingress DMZ (APIGateway)",
+      "Ingress DMZ (TenantRouter) -> Application Core (LLMOrchestrator)",
+      "Application Core (ModelRouter) -> Third-Party SaaS (OpenAI / Anthropic)",
+      "Application Core (LLMOrchestrator) -> Data Layer (TenantDB / VectorDB / ConversationStore / AuditLog)"
+    ],
+    "data_classification": "confidential",
+    "operational_context": "Multi-tenant SaaS deployment with agentic LLM orchestration and hybrid local/third-party model backends."
+  },
+  "threat_actors": [
+    {
+      "name": "External Adversarial Tenant / Attacker",
+      "motivation": "Cross-tenant data theft, prompt injection, and remote code execution via agent tools",
+      "capability_tier": "targeted",
+      "initial_access_vector": "Authenticated API access via APIGateway",
+      "non_capabilities": [
+        "No direct access to underlying cloud infrastructure",
+        "No access to database encryption keys",
+        "No physical datacenter access"
+      ]
+    },
+    {
+      "name": "Malicious Insider",
+      "motivation": "Unauthorized extraction of proprietary prompt templates and customer conversation logs",
+      "capability_tier": "targeted",
+      "initial_access_vector": "Direct database credentials or compromised developer workstation access",
+      "non_capabilities": [
+        "Cannot alter third-party LLM API backend models (OpenAI/Anthropic)",
+        "No zero-day vulnerability research capabilities"
+      ]
+    },
+    {
+      "name": "Adversarial Prompt Injector",
+      "motivation": "Hijack LLM Orchestrator goals to leak system prompts or exfiltrate vector context",
+      "capability_tier": "opportunistic",
+      "initial_access_vector": "Indirect prompt injection embedded in documents ingested into VectorDB",
+      "non_capabilities": [
+        "No direct network access to private data layer",
+        "No access to API gateway administrative routes"
+      ]
+    }
+  ],
+  "attack_paths": [
+    {
+      "path_id": "AP-001",
+      "technique_id": "AML.T0054",
+      "technique_name": "LLM Prompt Injection",
+      "tactic": "Execution",
+      "target_component": "LLMOrchestrator",
+      "entry_point": "APIGateway",
+      "impact": "Goal hijacking of LLM orchestrator allowing unauthorized vector database context retrieval",
+      "likelihood": "High",
+      "likelihood_rationale": "Direct user inputs pass through APIGateway to LLMOrchestrator, where complex prompt injection payloads can bypass PromptGuard filters."
+    },
+    {
+      "path_id": "AP-002",
+      "technique_id": "T1078",
+      "technique_name": "Valid Accounts",
+      "tactic": "Initial Access",
+      "target_component": "TenantRouter",
+      "entry_point": "APIGateway",
+      "impact": "Tenant isolation bypass allowing tenant A to access tenant B configuration stored in TenantDB",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Requires token manipulation or header spoofing against TenantRouter logic."
+    },
+    {
+      "path_id": "AP-003",
+      "technique_id": "T1567",
+      "technique_name": "Exfiltration Over Web Service",
+      "tactic": "Exfiltration",
+      "target_component": "ModelRouter",
+      "entry_point": "LLMOrchestrator",
+      "impact": "Unintentional transmission of unredacted sensitive PII or raw conversation context to third-party endpoints (OpenAI/Anthropic)",
+      "likelihood": "Medium",
+      "likelihood_rationale": "ModelRouter forwards prompts directly across external trust boundary without pre-flight client-side DLP redaction."
+    },
+    {
+      "path_id": "AP-004",
+      "technique_id": "T1530",
+      "technique_name": "Data from Cloud Storage Object",
+      "tactic": "Credential Access",
+      "target_component": "VectorDB",
+      "entry_point": "LLMOrchestrator",
+      "impact": "Direct extraction of raw document embeddings and sensitive contextual knowledge at rest",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Over-privileged backend credentials or unencrypted vector DB indices accessible within the internal application network."
+    },
+    {
+      "path_id": "AP-005",
+      "technique_id": "T1499",
+      "technique_name": "Endpoint Denial of Service",
+      "tactic": "Impact",
+      "target_component": "RateLimiter",
+      "entry_point": "APIGateway",
+      "impact": "Exhaustion of upstream LLM model quotas causing denial of service and high operational expenses",
+      "likelihood": "Medium",
+      "likelihood_rationale": "RateLimiter rules targeted by distributed requests across multiple tenant endpoints."
+    },
+    {
+      "path_id": "AP-006",
+      "technique_id": "AML.T0043",
+      "technique_name": "Craft Adversarial Data",
+      "tactic": "ML Attack Staging",
+      "target_component": "VectorDB",
+      "entry_point": "LLMOrchestrator",
+      "impact": "Poisoning of vector database context leading to persistent systemic prompt injection for subsequent tenant queries",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Untrusted documents uploaded by tenants indexed directly into VectorDB without validation."
+    }
+  ],
+  "mitigations": [
+    {
+      "mitigation_id": "M-001",
+      "control_id": "NIST CSF 2.0 PR.DS-01",
+      "control_name": "Dual-Stage Prompt Guardrails and Input Sanitization",
+      "addresses_technique": [
+        "AML.T0054"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-002",
+      "control_id": "NIST CSF 2.0 PR.AA-05",
+      "control_name": "Strict Cryptographic Tenant Context Validation at Router",
+      "addresses_technique": [
+        "T1078"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-003",
+      "control_id": "CIS Control 3.14",
+      "control_name": "Automated Data Loss Prevention (DLP) and Prompt Redaction",
+      "addresses_technique": [
+        "T1567"
+      ],
+      "implementation_status": "Planned",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-004",
+      "control_id": "NIST CSF 2.0 PR.DS-11",
+      "control_name": "Vector Store Encryption at Rest and IAM Role Scoping",
+      "addresses_technique": [
+        "T1530"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-005",
+      "control_id": "CIS Control 13.6",
+      "control_name": "Multi-tier API Rate Limiting and Dynamic Token Bucket Quotas",
+      "addresses_technique": [
+        "T1499"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-006",
+      "control_id": "CSA ART 4.1.6",
+      "control_name": "Vector Ingestion Sanitization and Context Output Validation",
+      "addresses_technique": [
+        "AML.T0043"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    }
+  ],
+  "findings": [
+    {
+      "finding_id": "F-001",
+      "severity": "High",
+      "severity_rationale": "High residual risk rating as PromptGuard filter bypass can lead to unauthorized execution and vector context exfiltration.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:L/A:N",
+      "affected_components": [
+        "LLMOrchestrator",
+        "PromptGuard",
+        "VectorDB"
+      ],
+      "linked_techniques": [
+        "AML.T0054"
+      ],
+      "linked_mitigations": [
+        "M-001"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-002",
+      "severity": "High",
+      "severity_rationale": "Residual risk rating after routing controls; potential cross-tenant isolation failure compromising tenant secrets.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:N",
+      "affected_components": [
+        "TenantRouter",
+        "TenantDB"
+      ],
+      "linked_techniques": [
+        "T1078"
+      ],
+      "linked_mitigations": [
+        "M-002"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-003",
+      "severity": "Medium",
+      "severity_rationale": "Adjusted rating because outbound LLM communication uses TLS, but absence of automated DLP allows PII leakage.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N",
+      "affected_components": [
+        "ModelRouter",
+        "OpenAI",
+        "Anthropic"
+      ],
+      "linked_techniques": [
+        "T1567"
+      ],
+      "linked_mitigations": [
+        "M-003"
+      ],
+      "remediation_priority": "Short-term"
+    },
+    {
+      "finding_id": "F-004",
+      "severity": "Medium",
+      "severity_rationale": "Residual risk reflecting network-level controls present, but insufficient dataset-level attribute segregation in VectorDB.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:U/C:H/I:L/A:N",
+      "affected_components": [
+        "VectorDB"
+      ],
+      "linked_techniques": [
+        "T1530"
+      ],
+      "linked_mitigations": [
+        "M-004"
+      ],
+      "remediation_priority": "Short-term"
+    },
+    {
+      "finding_id": "F-005",
+      "severity": "Medium",
+      "severity_rationale": "Adjusted rating as API rate limiting bypass impacts availability and cloud billings rather than confidentiality or data integrity.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L",
+      "affected_components": [
+        "RateLimiter",
+        "APIGateway"
+      ],
+      "linked_techniques": [
+        "T1499"
+      ],
+      "linked_mitigations": [
+        "M-005"
+      ],
+      "remediation_priority": "Short-term"
+    },
+    {
+      "finding_id": "F-006",
+      "severity": "High",
+      "severity_rationale": "Residual risk rating due to stored vector injection causing persistent misbehavior across subsequent LLM agent operations.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:N",
+      "affected_components": [
+        "VectorDB",
+        "LLMOrchestrator"
+      ],
+      "linked_techniques": [
+        "AML.T0043"
+      ],
+      "linked_mitigations": [
+        "M-006"
+      ],
+      "remediation_priority": "Immediate"
+    }
+  ],
+  "governance": {
+    "data_sovereignty": [
+      "US",
+      "EU"
+    ],
+    "compliance_scope": [
+      "SOC 2 Type II",
+      "ISO 27001",
+      "GDPR"
+    ],
+    "third_party_dependencies": [
+      {
+        "name": "OpenAI API",
+        "trust_tier": "conditional"
+      },
+      {
+        "name": "Anthropic API",
+        "trust_tier": "conditional"
+      }
+    ],
+    "agentic": {
+      "agent_autonomy_level": "semi-autonomous",
+      "tool_call_scope": [
+        "vector_search",
+        "db_query",
+        "external_llm_dispatch"
+      ],
+      "blast_radius": "Read/write access to tenant conversation store and vector database, outbound LLM API traffic, potential cross-tenant context leakage",
+      "human_oversight_points": [
+        "Tenant admin policy and tool configuration review",
+        "Audit logging of prompt guard triggers and system errors",
+        "Manual approval for sensitive backend configuration updates"
+      ],
+      "model_provenance": {
+        "provider": "OpenAI / Anthropic / Self-Hosted",
+        "model_id": "gpt-4o / claude-3-5-sonnet / llama-3-70b",
+        "fine_tuned": false
+      }
+    }
+  }
+}

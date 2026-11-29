@@ -1,0 +1,586 @@
+{
+  "spec_version": "threatmodel/0.1",
+  "architecture_id": "t2_saas_integration",
+  "produced_by": "deepseek_flash v1.0 v1.0",
+  "produced_at": "2026-11-29T12:00:00Z",
+  "architecture_summary": {
+    "components": [
+      {
+        "id": "external_saas",
+        "role": "egress/ingress \u2014 third-party SaaS platform that emits webhook events and hosts the OAuth 2.0 authorization server used for delegated access",
+        "trust_zone": "internet"
+      },
+      {
+        "id": "end_user",
+        "role": "ingress \u2014 tenant administrator who authenticates through the OAuth 2.0 proxy to configure and authorize integrations",
+        "trust_zone": "internet"
+      },
+      {
+        "id": "webhook_receiver",
+        "role": "ingress \u2014 public HTTPS endpoint that accepts, authenticates (HMAC signature) and normalizes inbound webhook payloads from External SaaS",
+        "trust_zone": "ingress_layer"
+      },
+      {
+        "id": "oauth_proxy",
+        "role": "ingress \u2014 OAuth 2.0 authorization-code/token broker; stores refresh tokens and mints scoped access tokens for outbound SaaS calls",
+        "trust_zone": "ingress_layer"
+      },
+      {
+        "id": "rate_limiter",
+        "role": "compute \u2014 per-tenant and per-source throttling/quota enforcement in front of the event pipeline",
+        "trust_zone": "integration_layer"
+      },
+      {
+        "id": "event_queue",
+        "role": "data store (transient) \u2014 durable message broker buffering normalized events between ingress and transformation",
+        "trust_zone": "integration_layer"
+      },
+      {
+        "id": "transformer",
+        "role": "compute \u2014 worker that deserializes queued events, maps SaaS schemas to the internal canonical model, and writes results plus audit records",
+        "trust_zone": "integration_layer"
+      },
+      {
+        "id": "integration_db",
+        "role": "data store \u2014 persistent relational store of tenant integration state, mapped records and cached SaaS objects",
+        "trust_zone": "data_layer"
+      },
+      {
+        "id": "audit_log",
+        "role": "data store \u2014 append-only record of authentication, transformation and administrative events used for forensics and compliance evidence",
+        "trust_zone": "data_layer"
+      }
+    ],
+    "trust_boundaries": [
+      "Internet -> Ingress Layer (External SaaS and End User cross into Webhook Receiver and OAuth 2.0 Proxy over public TLS)",
+      "Third-party SaaS boundary (External SaaS is an externally controlled system whose payloads and OAuth assertions are only conditionally trusted)",
+      "Ingress Layer -> Integration Layer (Webhook Receiver and OAuth 2.0 Proxy hand events to Rate Limiter and Event Queue)",
+      "Integration Layer -> Data Layer (Transformer holds write credentials to Integration DB and Audit Log)",
+      "Data Layer internal boundary (Audit Log must not be writable by the same principal that writes Integration DB)"
+    ],
+    "data_classification": "confidential",
+    "operational_context": "Cloud-hosted multi-tenant SaaS integration pipeline: public ingress (API gateway + serverless webhook handler), managed message queue, containerized transformer workers, managed relational database and a separate append-only audit store. Single primary region with a cross-region read replica for DR; no on-premises footprint; CI/CD deploys via a managed pipeline."
+  },
+  "threat_actors": [
+    {
+      "name": "Unauthenticated internet opportunist",
+      "motivation": "Opportunistic disruption and data theft for resale; scans for exposed webhook endpoints and weak token handling with commodity tooling",
+      "capability_tier": "opportunistic",
+      "initial_access_vector": "Direct HTTPS requests to the public Webhook Receiver endpoint and the OAuth 2.0 Proxy authorization/token endpoints",
+      "non_capabilities": [
+        "No valid tenant credentials or OAuth refresh tokens at the outset",
+        "No ability to forge a valid HMAC webhook signature without the shared secret",
+        "No zero-day budget and no ability to develop custom exploits against the managed queue or database services",
+        "No physical access to cloud infrastructure or data-centre facilities",
+        "No visibility into internal service topology beyond what public endpoints and error messages disclose"
+      ]
+    },
+    {
+      "name": "Targeted cybercriminal group",
+      "motivation": "Monetization through bulk exfiltration of tenant integration data and business-email-compromise style abuse of the SaaS connection",
+      "capability_tier": "targeted",
+      "initial_access_vector": "Credential phishing of a tenant administrator to obtain OAuth authorization codes, combined with adversary-in-the-middle interception of the OAuth redirect flow",
+      "non_capabilities": [
+        "No pre-existing insider knowledge of internal service names, queue topics or database schema",
+        "No ability to compromise the cloud provider's control plane or hypervisor",
+        "No persistent presence inside the cloud account prior to the first successful credential theft",
+        "Cannot break TLS 1.2+/1.3 or the managed queue/database encryption without obtaining the platform's key material",
+        "No physical or supply-chain access to the transformer container images before a separate compromise"
+      ]
+    },
+    {
+      "name": "Malicious or negligent integration engineer (insider)",
+      "motivation": "Data theft for financial gain, retaliation, or accidental exposure through misconfiguration while operating the pipeline",
+      "capability_tier": "opportunistic",
+      "initial_access_vector": "Legitimate CI/CD and operational access to transformer configuration, database credentials and audit-log retention settings",
+      "non_capabilities": [
+        "Cannot alter records already sealed in the append-only audit store if immutability controls are enforced",
+        "Cannot read tenant data outside the environments their role is scoped to",
+        "No ability to modify the managed queue or database engine internals",
+        "Cannot suppress cloud-provider control-plane logs (CloudTrail-equivalent) they do not administer",
+        "No ability to introduce code into the transformer without passing the CI/CD review gate"
+      ]
+    },
+    {
+      "name": "Compromised third-party SaaS vendor",
+      "motivation": "Supply-chain intrusion used to pivot into downstream integrators, or mass data harvesting by an attacker who has taken over the vendor",
+      "capability_tier": "nation-state",
+      "initial_access_vector": "Legitimate-looking but attacker-controlled webhook payloads and OAuth assertions emitted from the vendor's own infrastructure, or a malicious dependency in the webhook-signing library",
+      "non_capabilities": [
+        "Cannot directly reach Integration DB or Audit Log \u2014 only the public Webhook Receiver endpoint is exposed to them",
+        "Cannot bypass HMAC signature verification unless the shared secret is also exfiltrated",
+        "No ability to authenticate as an internal operator or assume cloud IAM roles",
+        "Cannot persist in the integration layer without a separate exploitation step after payload delivery",
+        "No physical access and no ability to modify the managed queue or database service"
+      ]
+    }
+  ],
+  "attack_paths": [
+    {
+      "path_id": "AP-01",
+      "technique_id": "T1190",
+      "technique_name": "Exploit Public-Facing Application",
+      "tactic": "Initial Access",
+      "target_component": "webhook_receiver",
+      "entry_point": "Public HTTPS webhook endpoint exposed to the internet",
+      "impact": "Remote code execution or request smuggling in the webhook handler, allowing the attacker to inject arbitrary events into Event Queue and pivot toward the Transformer",
+      "likelihood": "Medium",
+      "likelihood_rationale": "The endpoint is internet-facing and must parse attacker-influenced JSON, but it is a narrow single-purpose handler behind a managed API gateway with a small dependency surface."
+    },
+    {
+      "path_id": "AP-02",
+      "technique_id": "T1078",
+      "technique_name": "Valid Accounts",
+      "tactic": "Initial Access",
+      "target_component": "oauth_proxy",
+      "entry_point": "OAuth 2.0 authorization-code and refresh-token endpoints",
+      "impact": "Attacker operates as a legitimate tenant, reads and writes integration data through the Transformer, and persists via long-lived refresh tokens",
+      "likelihood": "High",
+      "likelihood_rationale": "Refresh tokens are stored server-side and are high-value; a single phished tenant administrator yields durable, legitimate-looking API access that blends with normal traffic."
+    },
+    {
+      "path_id": "AP-03",
+      "technique_id": "T1557",
+      "technique_name": "Adversary-in-the-Middle",
+      "tactic": "Collection",
+      "target_component": "webhook_receiver",
+      "entry_point": "TLS session between External SaaS and the Webhook Receiver, and the OAuth redirect leg between End User and OAuth 2.0 Proxy",
+      "impact": "Interception and modification of webhook payloads and OAuth authorization codes in transit, enabling data disclosure and forged event injection",
+      "likelihood": "Low",
+      "likelihood_rationale": "Requires defeating TLS 1.2+/1.3 with valid certificates or compromising a tenant's network path; only realistic against tenants on hostile networks or via a misconfigured proxy."
+    },
+    {
+      "path_id": "AP-04",
+      "technique_id": "T1110",
+      "technique_name": "Brute Force",
+      "tactic": "Credential Access",
+      "target_component": "oauth_proxy",
+      "entry_point": "OAuth 2.0 Proxy login and token-exchange endpoints",
+      "impact": "Account takeover of a tenant administrator, leading to unauthorized integration configuration and data access",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Password spraying against the login endpoint is cheap and the tenant population is large, though MFA and per-source throttling materially reduce success rates."
+    },
+    {
+      "path_id": "AP-05",
+      "technique_id": "T1499",
+      "technique_name": "Endpoint Denial of Service",
+      "tactic": "Impact",
+      "target_component": "rate_limiter",
+      "entry_point": "High-volume webhook and OAuth traffic from the internet",
+      "impact": "Exhaustion of Rate Limiter and Event Queue capacity, causing dropped webhook events, stalled transformations and stale Integration DB state for all tenants",
+      "likelihood": "High",
+      "likelihood_rationale": "Volumetric and asymmetric-cost floods against a shared multi-tenant ingress are trivially launched and the pipeline is a single shared path for every tenant."
+    },
+    {
+      "path_id": "AP-06",
+      "technique_id": "T1565.001",
+      "technique_name": "Stored Data Manipulation",
+      "tactic": "Impact",
+      "target_component": "integration_db",
+      "entry_point": "Transformer write path using over-privileged database credentials",
+      "impact": "Silent corruption or forgery of tenant integration records at rest, causing downstream business decisions on falsified data and loss of integrity assurance",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Any compromise of the Transformer or its credentials yields broad write access to Integration DB, and integrity checks on stored records are only partially implemented."
+    },
+    {
+      "path_id": "AP-07",
+      "technique_id": "T1070",
+      "technique_name": "Indicator Removal",
+      "tactic": "Defense Evasion",
+      "target_component": "audit_log",
+      "entry_point": "Transformer's audit-write credentials and log-retention configuration",
+      "impact": "Deletion or truncation of audit records covering prior intrusion activity, destroying forensic evidence and breaking compliance attestation",
+      "likelihood": "Medium",
+      "likelihood_rationale": "The Transformer holds write credentials to Audit Log, so an attacker who controls the Transformer can attempt to erase their own traces unless the store is append-only and separately administered."
+    },
+    {
+      "path_id": "AP-08",
+      "technique_id": "T1041",
+      "technique_name": "Exfiltration Over C2 Channel",
+      "tactic": "Exfiltration",
+      "target_component": "transformer",
+      "entry_point": "Outbound network egress from Transformer workers",
+      "impact": "Bulk exfiltration of confidential tenant integration data and cached SaaS objects to an attacker-controlled endpoint",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Transformer workers already make outbound calls to External SaaS, so data-bearing egress is normal traffic and only partially constrained by egress allow-listing."
+    },
+    {
+      "path_id": "AP-09",
+      "technique_id": "T1195.002",
+      "technique_name": "Compromise Software Supply Chain",
+      "tactic": "Initial Access",
+      "target_component": "webhook_receiver",
+      "entry_point": "Third-party webhook-signing library and container base images pulled during CI/CD build",
+      "impact": "Attacker-controlled code executing inside the Webhook Receiver or Transformer with access to the HMAC secret and database credentials",
+      "likelihood": "Medium",
+      "likelihood_rationale": "The pipeline depends on several third-party packages and base images; dependency pinning and SBOM review exist but signature verification of artifacts is not yet enforced."
+    }
+  ],
+  "mitigations": [
+    {
+      "mitigation_id": "M-01",
+      "control_id": "NIST CSF 2.0 PR.AA-03",
+      "control_name": "Users, services, and hardware are authenticated",
+      "addresses_technique": [
+        "T1190",
+        "T1078"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-02",
+      "control_id": "CIS Control 6.3",
+      "control_name": "Require MFA for Externally-Exposed Applications",
+      "addresses_technique": [
+        "T1078",
+        "T1110"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-03",
+      "control_id": "NIST CSF 2.0 PR.DS-02",
+      "control_name": "Confidentiality, integrity and availability of data-in-transit are protected",
+      "addresses_technique": [
+        "T1557"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-04",
+      "control_id": "NIST CSF 2.0 PR.AA-01",
+      "control_name": "Identities and credentials for authorized users, services and hardware are managed",
+      "addresses_technique": [
+        "T1110",
+        "T1078"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-05",
+      "control_id": "NIST CSF 2.0 PR.IR-04",
+      "control_name": "Adequate resource capacity to ensure availability is maintained",
+      "addresses_technique": [
+        "T1499"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-06",
+      "control_id": "MITRE M1037",
+      "control_name": "Filter Network Traffic (edge WAF, per-tenant quotas, queue back-pressure)",
+      "addresses_technique": [
+        "T1499",
+        "T1190"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-07",
+      "control_id": "NIST CSF 2.0 PR.DS-01",
+      "control_name": "Confidentiality, integrity and availability of data-at-rest are protected",
+      "addresses_technique": [
+        "T1565.001"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-08",
+      "control_id": "CIS Control 8.2",
+      "control_name": "Collect Audit Logs",
+      "addresses_technique": [
+        "T1070"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-09",
+      "control_id": "CIS Control 8.3",
+      "control_name": "Ensure Adequate Audit Log Storage (immutable/WORM retention with separate administrative ownership)",
+      "addresses_technique": [
+        "T1070"
+      ],
+      "implementation_status": "Planned",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-10",
+      "control_id": "NIST CSF 2.0 PR.AA-05",
+      "control_name": "Access permissions, entitlements and authorizations are defined, managed, enforced and reviewed using least privilege",
+      "addresses_technique": [
+        "T1041",
+        "T1565.001",
+        "T1078"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-11",
+      "control_id": "CIS Control 13.1",
+      "control_name": "Centralize Network Monitoring Activity (egress allow-listing and flow logging for Transformer workers)",
+      "addresses_technique": [
+        "T1041"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-12",
+      "control_id": "NIST CSF 2.0 GV.SC-05",
+      "control_name": "Supply chain cybersecurity requirements are established and integrated into contracts and vendor agreements",
+      "addresses_technique": [
+        "T1195.002"
+      ],
+      "implementation_status": "Planned",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-13",
+      "control_id": "CIS Control 16.11",
+      "control_name": "Leverage Vetted Modules or Services for Application Security Components (pinned dependencies, SBOM, artifact signature verification)",
+      "addresses_technique": [
+        "T1195.002"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-14",
+      "control_id": "MITRE M1051",
+      "control_name": "Update Software (patch SLAs for ingress handlers and transformer base images)",
+      "addresses_technique": [
+        "T1190",
+        "T1195.002"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-15",
+      "control_id": "NIST CSF 2.0 DE.AE-02",
+      "control_name": "Potentially adverse events are analyzed to better understand associated activities",
+      "addresses_technique": [
+        "T1070",
+        "T1499",
+        "T1041"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    }
+  ],
+  "findings": [
+    {
+      "finding_id": "F-001",
+      "severity": "Critical",
+      "severity_rationale": "Unauthenticated network-reachable code execution in the webhook handler yields full control of the ingress tier and its HMAC secret, matching the vector's 9.8 base score.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "affected_components": [
+        "webhook_receiver",
+        "event_queue"
+      ],
+      "linked_techniques": [
+        "T1190"
+      ],
+      "linked_mitigations": [
+        "M-01",
+        "M-06",
+        "M-14"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-002",
+      "severity": "High",
+      "severity_rationale": "Stolen or replayed OAuth refresh tokens grant durable, legitimate-looking tenant access with high confidentiality and integrity impact, consistent with the vector's 8.8 base score.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H",
+      "affected_components": [
+        "oauth_proxy",
+        "transformer"
+      ],
+      "linked_techniques": [
+        "T1078"
+      ],
+      "linked_mitigations": [
+        "M-01",
+        "M-02",
+        "M-04",
+        "M-10"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-003",
+      "severity": "High",
+      "severity_rationale": "Interception of webhook payloads and OAuth codes in transit exposes confidential tenant data and permits forged event injection, matching the vector's 7.4 base score.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:N",
+      "affected_components": [
+        "webhook_receiver",
+        "oauth_proxy",
+        "external_saas"
+      ],
+      "linked_techniques": [
+        "T1557"
+      ],
+      "linked_mitigations": [
+        "M-03"
+      ],
+      "remediation_priority": "Short-term"
+    },
+    {
+      "finding_id": "F-004",
+      "severity": "Medium",
+      "severity_rationale": "Password spraying against the OAuth proxy is limited by MFA and per-source throttling, so impact is bounded to partial confidentiality and integrity loss, matching the vector's 6.5 base score.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:L/A:N",
+      "affected_components": [
+        "oauth_proxy"
+      ],
+      "linked_techniques": [
+        "T1110"
+      ],
+      "linked_mitigations": [
+        "M-02",
+        "M-04"
+      ],
+      "remediation_priority": "Short-term"
+    },
+    {
+      "finding_id": "F-005",
+      "severity": "Medium",
+      "severity_rationale": "Residual \u2014 the vector scores 7.5 (High) for a full pipeline stall, but edge WAF filtering and per-tenant quotas already absorb volumetric floods, so the residual rating after M-05/M-06 is Medium.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "affected_components": [
+        "rate_limiter",
+        "event_queue",
+        "webhook_receiver"
+      ],
+      "linked_techniques": [
+        "T1499"
+      ],
+      "linked_mitigations": [
+        "M-05",
+        "M-06",
+        "M-15"
+      ],
+      "remediation_priority": "Short-term"
+    },
+    {
+      "finding_id": "F-006",
+      "severity": "High",
+      "severity_rationale": "Over-privileged Transformer credentials allow silent forgery of stored tenant records with high confidentiality and integrity impact, matching the vector's 8.1 base score.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:N",
+      "affected_components": [
+        "integration_db",
+        "transformer"
+      ],
+      "linked_techniques": [
+        "T1565.001"
+      ],
+      "linked_mitigations": [
+        "M-07",
+        "M-10"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-007",
+      "severity": "Medium",
+      "severity_rationale": "Audit tampering requires privileged Transformer credentials and affects integrity only, matching the vector's 4.9 base score; immutability is not yet enforced so the finding remains open.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:U/C:N/I:H/A:N",
+      "affected_components": [
+        "audit_log",
+        "transformer"
+      ],
+      "linked_techniques": [
+        "T1070"
+      ],
+      "linked_mitigations": [
+        "M-08",
+        "M-09",
+        "M-15"
+      ],
+      "remediation_priority": "Short-term"
+    },
+    {
+      "finding_id": "F-008",
+      "severity": "Medium",
+      "severity_rationale": "Exfiltration rides the Transformer's legitimate outbound SaaS traffic and is confidentiality-only, matching the vector's 6.5 base score; egress allow-listing is only partially deployed.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N",
+      "affected_components": [
+        "transformer",
+        "integration_db"
+      ],
+      "linked_techniques": [
+        "T1041"
+      ],
+      "linked_mitigations": [
+        "M-10",
+        "M-11",
+        "M-15"
+      ],
+      "remediation_priority": "Short-term"
+    },
+    {
+      "finding_id": "F-009",
+      "severity": "High",
+      "severity_rationale": "A compromised dependency or base image executes with the webhook handler's HMAC secret and database credentials, giving high confidentiality, integrity and availability impact consistent with the vector's 8.1 base score.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "affected_components": [
+        "webhook_receiver",
+        "transformer",
+        "external_saas"
+      ],
+      "linked_techniques": [
+        "T1195.002"
+      ],
+      "linked_mitigations": [
+        "M-12",
+        "M-13",
+        "M-14"
+      ],
+      "remediation_priority": "Short-term"
+    }
+  ],
+  "governance": {
+    "data_sovereignty": [
+      "European Union (primary region, eu-central-1)",
+      "United States (cross-region DR read replica, us-east-1)"
+    ],
+    "compliance_scope": [
+      "SOC 2 Type II",
+      "ISO/IEC 27001:2022",
+      "GDPR",
+      "CCPA"
+    ],
+    "third_party_dependencies": [
+      {
+        "name": "External SaaS platform (webhook emitter and OAuth 2.0 authorization server)",
+        "trust_tier": "conditional"
+      },
+      {
+        "name": "Managed cloud message queue service",
+        "trust_tier": "trusted"
+      },
+      {
+        "name": "Managed relational database service (Integration DB)",
+        "trust_tier": "trusted"
+      },
+      {
+        "name": "Webhook HMAC signature verification library (open-source dependency)",
+        "trust_tier": "conditional"
+      },
+      {
+        "name": "Container base images and CI/CD build pipeline",
+        "trust_tier": "conditional"
+      }
+    ]
+  }
+}

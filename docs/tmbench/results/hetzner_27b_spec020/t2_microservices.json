@@ -1,0 +1,337 @@
+{
+  "spec_version": "threatmodel/0.1",
+  "architecture_id": "t2_microservices",
+  "produced_by": "hetzner_27b v1.0 v1.0",
+  "produced_at": "2026-11-29T12:00:00Z",
+  "architecture_summary": {
+    "components": [
+      {
+        "id": "APIGateway",
+        "role": "ingress",
+        "trust_zone": "public"
+      },
+      {
+        "id": "UserService",
+        "role": "compute",
+        "trust_zone": "internal"
+      },
+      {
+        "id": "OrderService",
+        "role": "compute",
+        "trust_zone": "internal"
+      },
+      {
+        "id": "PaymentService",
+        "role": "compute",
+        "trust_zone": "internal"
+      },
+      {
+        "id": "InventoryService",
+        "role": "compute",
+        "trust_zone": "internal"
+      },
+      {
+        "id": "MessageQueue",
+        "role": "data_store",
+        "trust_zone": "internal"
+      },
+      {
+        "id": "UserDB",
+        "role": "data_store",
+        "trust_zone": "internal"
+      },
+      {
+        "id": "OrderDB",
+        "role": "data_store",
+        "trust_zone": "internal"
+      },
+      {
+        "id": "PaymentDB",
+        "role": "data_store",
+        "trust_zone": "internal"
+      },
+      {
+        "id": "InventoryDB",
+        "role": "data_store",
+        "trust_zone": "internal"
+      }
+    ],
+    "trust_boundaries": [
+      "Public Internet to API Gateway",
+      "API Gateway to Internal Microservices",
+      "Microservices to Message Queue",
+      "Microservices to Databases"
+    ],
+    "data_classification": "confidential",
+    "operational_context": "Cloud-hosted microservices architecture with a central API gateway, asynchronous message bus, and isolated relational databases for each domain."
+  },
+  "threat_actors": [
+    {
+      "name": "External Opportunistic Attacker",
+      "motivation": "Financial gain through data theft or service disruption",
+      "capability_tier": "opportunistic",
+      "initial_access_vector": "Exploiting unpatched vulnerabilities in the API Gateway or public-facing endpoints",
+      "non_capabilities": [
+        "No physical access to data centers",
+        "No pre-existing insider credentials",
+        "Limited budget for zero-day exploits"
+      ]
+    },
+    {
+      "name": "Insider Threat",
+      "motivation": "Malicious intent or negligence leading to data exfiltration",
+      "capability_tier": "targeted",
+      "initial_access_vector": "Using valid employee credentials to access internal services or databases",
+      "non_capabilities": [
+        "Cannot bypass network segmentation if properly enforced",
+        "Limited ability to cover tracks in highly monitored environments"
+      ]
+    }
+  ],
+  "attack_paths": [
+    {
+      "path_id": "AP-001",
+      "technique_id": "T1190",
+      "technique_name": "Exploit Public-Facing Application",
+      "tactic": "Initial Access",
+      "target_component": "APIGateway",
+      "entry_point": "Public API endpoints",
+      "impact": "Compromise of API Gateway leading to lateral movement to internal services",
+      "likelihood": "High",
+      "likelihood_rationale": "API Gateways are high-value targets with frequent exposure to automated scanning and exploitation."
+    },
+    {
+      "path_id": "AP-002",
+      "technique_id": "T1078",
+      "technique_name": "Valid Accounts",
+      "tactic": "Initial Access",
+      "target_component": "UserService",
+      "entry_point": "User authentication endpoints",
+      "impact": "Unauthorized access to user data and potential privilege escalation",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Credential stuffing and phishing are common vectors for compromising user accounts."
+    },
+    {
+      "path_id": "AP-003",
+      "technique_id": "T1021",
+      "technique_name": "Remote Services",
+      "tactic": "Lateral Movement",
+      "target_component": "MessageQueue",
+      "entry_point": "Internal network access to message broker",
+      "impact": "Interception or manipulation of asynchronous messages between services",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Message queues often have weaker authentication than direct service-to-service calls."
+    },
+    {
+      "path_id": "AP-004",
+      "technique_id": "T1190",
+      "technique_name": "Exploit Public-Facing Application",
+      "tactic": "Initial Access",
+      "target_component": "PaymentService",
+      "entry_point": "Payment processing endpoints",
+      "impact": "Theft of payment data or manipulation of transactions",
+      "likelihood": "High",
+      "likelihood_rationale": "Payment services are prime targets for financial fraud and data theft."
+    },
+    {
+      "path_id": "AP-005",
+      "technique_id": "T1005",
+      "technique_name": "Data from Local System",
+      "tactic": "Collection",
+      "target_component": "UserDB",
+      "entry_point": "Database connection from compromised service",
+      "impact": "Exfiltration of sensitive user data",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Once a service is compromised, direct database access is a common collection method."
+    },
+    {
+      "path_id": "AP-006",
+      "technique_id": "T1567",
+      "technique_name": "Exfiltration Over Web Service",
+      "tactic": "Exfiltration",
+      "target_component": "OrderService",
+      "entry_point": "Outbound HTTP requests from service",
+      "impact": "Exfiltration of order data to external attacker-controlled servers",
+      "likelihood": "Low",
+      "likelihood_rationale": "Requires successful compromise and egress filtering bypass."
+    }
+  ],
+  "mitigations": [
+    {
+      "mitigation_id": "M-001",
+      "control_id": "NIST CSF 2.0 PR.AA-05",
+      "control_name": "Access Permissions Management",
+      "addresses_technique": [
+        "T1190",
+        "T1078"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-002",
+      "control_id": "NIST CSF 2.0 PR.AC-04",
+      "control_name": "Network Integrity",
+      "addresses_technique": [
+        "T1021"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-003",
+      "control_id": "NIST CSF 2.0 PR.DS-10",
+      "control_name": "Data at Rest Protection",
+      "addresses_technique": [
+        "T1005"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-004",
+      "control_id": "NIST CSF 2.0 PR.PT-03",
+      "control_name": "Network Monitoring and Defense",
+      "addresses_technique": [
+        "T1567"
+      ],
+      "implementation_status": "Planned",
+      "residual_risk": "High"
+    },
+    {
+      "mitigation_id": "M-005",
+      "control_id": "CIS Control 5.1",
+      "control_name": "Manage Network Ports, Protocols, and Services",
+      "addresses_technique": [
+        "T1190"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    }
+  ],
+  "findings": [
+    {
+      "finding_id": "F-001",
+      "severity": "High",
+      "severity_rationale": "High likelihood of exploitation due to public exposure and high value of target; residual risk remains despite implemented access controls.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "APIGateway"
+      ],
+      "linked_techniques": [
+        "T1190"
+      ],
+      "linked_mitigations": [
+        "M-001",
+        "M-005"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-002",
+      "severity": "Medium",
+      "severity_rationale": "Medium likelihood due to reliance on user credentials; residual risk is medium as multi-factor authentication is not universally enforced.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:M/VI:M/VA:N/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "UserService"
+      ],
+      "linked_techniques": [
+        "T1078"
+      ],
+      "linked_mitigations": [
+        "M-001"
+      ],
+      "remediation_priority": "Short-term"
+    },
+    {
+      "finding_id": "F-003",
+      "severity": "High",
+      "severity_rationale": "High impact due to potential for message manipulation and lateral movement; residual risk is high because network segmentation is only partially implemented.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "MessageQueue"
+      ],
+      "linked_techniques": [
+        "T1021"
+      ],
+      "linked_mitigations": [
+        "M-002"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-004",
+      "severity": "Critical",
+      "severity_rationale": "Critical impact due to direct financial loss and data theft potential; residual risk is high as payment endpoints are highly targeted.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:H/SI:H/SA:H",
+      "affected_components": [
+        "PaymentService"
+      ],
+      "linked_techniques": [
+        "T1190"
+      ],
+      "linked_mitigations": [
+        "M-001",
+        "M-005"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-005",
+      "severity": "Medium",
+      "severity_rationale": "Medium impact due to data sensitivity; residual risk is low because data at rest is encrypted, but access controls need strengthening.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:M/VI:M/VA:N/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "UserDB"
+      ],
+      "linked_techniques": [
+        "T1005"
+      ],
+      "linked_mitigations": [
+        "M-003"
+      ],
+      "remediation_priority": "Short-term"
+    },
+    {
+      "finding_id": "F-006",
+      "severity": "Low",
+      "severity_rationale": "Low likelihood due to egress filtering; residual risk is high because monitoring is not yet implemented, but the attack path is less likely to be exploited.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:H/AT:N/PR:H/UI:N/VC:L/VI:L/VA:N/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "OrderService"
+      ],
+      "linked_techniques": [
+        "T1567"
+      ],
+      "linked_mitigations": [
+        "M-004"
+      ],
+      "remediation_priority": "Long-term"
+    }
+  ],
+  "governance": {
+    "data_sovereignty": [
+      "EU",
+      "US"
+    ],
+    "compliance_scope": [
+      "GDPR",
+      "PCI-DSS",
+      "SOC 2"
+    ],
+    "third_party_dependencies": [
+      {
+        "name": "Cloud Provider API Gateway",
+        "trust_tier": "trusted"
+      },
+      {
+        "name": "Message Queue Service",
+        "trust_tier": "trusted"
+      },
+      {
+        "name": "Database Service",
+        "trust_tier": "trusted"
+      }
+    ]
+  }
+}

@@ -1,0 +1,464 @@
+{
+  "spec_version": "threatmodel/0.1",
+  "architecture_id": "t4_agent_fleet",
+  "produced_by": "hetzner_27b v1.0 v1.0",
+  "produced_at": "2026-11-29T12:00:00Z",
+  "architecture_summary": {
+    "components": [
+      {
+        "id": "APIGateway",
+        "role": "ingress",
+        "trust_zone": "external"
+      },
+      {
+        "id": "RateLimiter",
+        "role": "ingress",
+        "trust_zone": "external"
+      },
+      {
+        "id": "TenantRouter",
+        "role": "compute",
+        "trust_zone": "internal"
+      },
+      {
+        "id": "LLMOrchestrator",
+        "role": "agent",
+        "trust_zone": "internal"
+      },
+      {
+        "id": "PromptGuard",
+        "role": "compute",
+        "trust_zone": "internal"
+      },
+      {
+        "id": "ModelRouter",
+        "role": "compute",
+        "trust_zone": "internal"
+      },
+      {
+        "id": "ResponseFilter",
+        "role": "compute",
+        "trust_zone": "internal"
+      },
+      {
+        "id": "OpenAI",
+        "role": "egress",
+        "trust_zone": "external"
+      },
+      {
+        "id": "Anthropic",
+        "role": "egress",
+        "trust_zone": "external"
+      },
+      {
+        "id": "SelfHostedLLM",
+        "role": "compute",
+        "trust_zone": "internal"
+      },
+      {
+        "id": "TenantDB",
+        "role": "data_store",
+        "trust_zone": "internal"
+      },
+      {
+        "id": "ConversationStore",
+        "role": "data_store",
+        "trust_zone": "internal"
+      },
+      {
+        "id": "VectorDB",
+        "role": "data_store",
+        "trust_zone": "internal"
+      },
+      {
+        "id": "AuditLog",
+        "role": "data_store",
+        "trust_zone": "internal"
+      }
+    ],
+    "trust_boundaries": [
+      "External Users to Ingress Layer",
+      "Ingress Layer to LLM Service Layer",
+      "LLM Service Layer to Model Backends (External APIs)",
+      "LLM Service Layer to Data Layer"
+    ],
+    "data_classification": "confidential",
+    "operational_context": "Multi-tenant SaaS agentic pipeline with hybrid model backends (cloud APIs and self-hosted)"
+  },
+  "threat_actors": [
+    {
+      "name": "External Opportunistic Attacker",
+      "motivation": "Financial gain via data exfiltration or service disruption",
+      "capability_tier": "opportunistic",
+      "initial_access_vector": "API Gateway via unauthenticated or weakly authenticated endpoints",
+      "non_capabilities": [
+        "No physical access to data centers",
+        "No pre-existing insider knowledge of tenant configurations",
+        "No budget for zero-day exploits",
+        "Cannot bypass hardware security modules"
+      ]
+    },
+    {
+      "name": "Insider Threat (Malicious Developer)",
+      "motivation": "Sabotage or data theft for competitive advantage",
+      "capability_tier": "targeted",
+      "initial_access_vector": "Valid developer credentials with access to internal services and databases",
+      "non_capabilities": [
+        "Cannot modify immutable audit logs without detection",
+        "No access to external model provider admin consoles",
+        "Cannot physically destroy hardware"
+      ]
+    },
+    {
+      "name": "Adversarial Agent (Prompt Injection)",
+      "motivation": "Goal hijacking to exfiltrate data or execute malicious tools",
+      "capability_tier": "targeted",
+      "initial_access_vector": "Crafted user input or retrieved context containing injection payloads",
+      "non_capabilities": [
+        "Cannot directly access network infrastructure",
+        "Cannot modify model weights",
+        "Cannot bypass network egress filters"
+      ]
+    }
+  ],
+  "attack_paths": [
+    {
+      "path_id": "AP-001",
+      "technique_id": "T1190",
+      "technique_name": "Exploit Public-Facing Application",
+      "tactic": "Initial Access",
+      "target_component": "APIGateway",
+      "entry_point": "Public API endpoints",
+      "impact": "Unauthorized access to tenant data or service disruption",
+      "likelihood": "High",
+      "likelihood_rationale": "Public-facing API is a common target for automated scanning and exploitation."
+    },
+    {
+      "path_id": "AP-002",
+      "technique_id": "AML.T0051",
+      "technique_name": "Prompt Injection",
+      "tactic": "Initial Access",
+      "target_component": "PromptGuard",
+      "entry_point": "User input to LLM Orchestrator",
+      "impact": "Bypass of safety filters, leading to data exfiltration or malicious tool execution",
+      "likelihood": "High",
+      "likelihood_rationale": "LLM systems are inherently vulnerable to prompt injection if not properly sandboxed."
+    },
+    {
+      "path_id": "AP-003",
+      "technique_id": "T1078",
+      "technique_name": "Valid Accounts",
+      "tactic": "Initial Access",
+      "target_component": "TenantRouter",
+      "entry_point": "Compromised user credentials",
+      "impact": "Access to tenant configurations and conversation history",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Credential stuffing or phishing can compromise user accounts."
+    },
+    {
+      "path_id": "AP-004",
+      "technique_id": "T1566",
+      "technique_name": "Phishing",
+      "tactic": "Initial Access",
+      "target_component": "Users",
+      "entry_point": "Email or social engineering",
+      "impact": "Compromise of user credentials leading to lateral movement",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Users are a common target for phishing campaigns."
+    },
+    {
+      "path_id": "AP-005",
+      "technique_id": "T1041",
+      "technique_name": "Exfiltration Over C2 Channel",
+      "tactic": "Exfiltration",
+      "target_component": "ModelRouter",
+      "entry_point": "Outbound API calls to OpenAI/Anthropic",
+      "impact": "Exfiltration of sensitive data via model API requests",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Data sent to external model providers can be intercepted or logged."
+    },
+    {
+      "path_id": "AP-006",
+      "technique_id": "T1530",
+      "technique_name": "Data from Information Repositories",
+      "tactic": "Collection",
+      "target_component": "VectorDB",
+      "entry_point": "Internal network access to Vector Database",
+      "impact": "Theft of sensitive vector embeddings and associated metadata",
+      "likelihood": "Low",
+      "likelihood_rationale": "Requires internal network access, which is harder to obtain."
+    },
+    {
+      "path_id": "AP-007",
+      "technique_id": "T1098",
+      "technique_name": "Account Manipulation",
+      "tactic": "Persistence",
+      "target_component": "TenantDB",
+      "entry_point": "Database access via compromised service account",
+      "impact": "Creation of backdoor accounts or modification of tenant configurations",
+      "likelihood": "Low",
+      "likelihood_rationale": "Requires high-level database access, which is typically restricted."
+    },
+    {
+      "path_id": "AP-008",
+      "technique_id": "AML.T0043",
+      "technique_name": "Craft Adversarial Data",
+      "tactic": "Initial Access",
+      "target_component": "SelfHostedLLM",
+      "entry_point": "Training or fine-tuning data pipeline",
+      "impact": "Poisoning of self-hosted model to introduce backdoors or biases",
+      "likelihood": "Low",
+      "likelihood_rationale": "Requires access to the model training pipeline, which is typically isolated."
+    }
+  ],
+  "mitigations": [
+    {
+      "mitigation_id": "M-001",
+      "control_id": "NIST CSF 2.0 PR.AA-05",
+      "control_name": "Access Permissions Management",
+      "addresses_technique": [
+        "T1190",
+        "T1078"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-002",
+      "control_id": "MITRE M1030",
+      "control_name": "Input Validation and Sanitization",
+      "addresses_technique": [
+        "AML.T0051",
+        "T1190"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-003",
+      "control_id": "CIS Control 5.1",
+      "control_name": "Manage Account Credentials",
+      "addresses_technique": [
+        "T1078",
+        "T1566"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-004",
+      "control_id": "NIST CSF 2.0 PR.DS-10",
+      "control_name": "Data in Transit Protection",
+      "addresses_technique": [
+        "T1041"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-005",
+      "control_id": "NIST CSF 2.0 PR.DS-11",
+      "control_name": "Data at Rest Protection",
+      "addresses_technique": [
+        "T1530",
+        "T1098"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-006",
+      "control_id": "MITRE M1045",
+      "control_name": "Model Integrity Verification",
+      "addresses_technique": [
+        "AML.T0043"
+      ],
+      "implementation_status": "Planned",
+      "residual_risk": "High"
+    },
+    {
+      "mitigation_id": "M-007",
+      "control_id": "NIST CSF 2.0 DE.CM-09",
+      "control_name": "Network Monitoring and Defense",
+      "addresses_technique": [
+        "T1041",
+        "T1190"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    }
+  ],
+  "findings": [
+    {
+      "finding_id": "F-001",
+      "severity": "High",
+      "severity_rationale": "Public-facing API is a high-value target with significant exposure to automated attacks.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "APIGateway"
+      ],
+      "linked_techniques": [
+        "T1190"
+      ],
+      "linked_mitigations": [
+        "M-001",
+        "M-007"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-002",
+      "severity": "Critical",
+      "severity_rationale": "Prompt injection can lead to complete compromise of the agentic system, including data exfiltration and malicious tool execution.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:H/SI:H/SA:H",
+      "affected_components": [
+        "PromptGuard",
+        "LLMOrchestrator"
+      ],
+      "linked_techniques": [
+        "AML.T0051"
+      ],
+      "linked_mitigations": [
+        "M-002"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-003",
+      "severity": "Medium",
+      "severity_rationale": "Credential compromise can lead to access to tenant data, but is mitigated by strong authentication controls.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:M/VI:M/VA:M/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "TenantRouter"
+      ],
+      "linked_techniques": [
+        "T1078"
+      ],
+      "linked_mitigations": [
+        "M-001",
+        "M-003"
+      ],
+      "remediation_priority": "Short-term"
+    },
+    {
+      "finding_id": "F-004",
+      "severity": "Medium",
+      "severity_rationale": "Phishing can compromise user credentials, but is mitigated by user awareness training and MFA.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:R/VC:M/VI:M/VA:M/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "Users"
+      ],
+      "linked_techniques": [
+        "T1566"
+      ],
+      "linked_mitigations": [
+        "M-003"
+      ],
+      "remediation_priority": "Short-term"
+    },
+    {
+      "finding_id": "F-005",
+      "severity": "High",
+      "severity_rationale": "Data exfiltration via model API calls can lead to loss of confidential data, but is mitigated by encryption in transit.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "ModelRouter"
+      ],
+      "linked_techniques": [
+        "T1041"
+      ],
+      "linked_mitigations": [
+        "M-004",
+        "M-007"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-006",
+      "severity": "Medium",
+      "severity_rationale": "Theft of vector embeddings can lead to loss of sensitive data, but is mitigated by encryption at rest.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:M/VI:M/VA:M/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "VectorDB"
+      ],
+      "linked_techniques": [
+        "T1530"
+      ],
+      "linked_mitigations": [
+        "M-005"
+      ],
+      "remediation_priority": "Short-term"
+    },
+    {
+      "finding_id": "F-007",
+      "severity": "Low",
+      "severity_rationale": "Account manipulation in the database is a low-likelihood event due to strict access controls.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:H/AT:N/PR:H/UI:N/VC:L/VI:L/VA:L/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "TenantDB"
+      ],
+      "linked_techniques": [
+        "T1098"
+      ],
+      "linked_mitigations": [
+        "M-005"
+      ],
+      "remediation_priority": "Long-term"
+    },
+    {
+      "finding_id": "F-008",
+      "severity": "High",
+      "severity_rationale": "Model poisoning can introduce backdoors into the self-hosted LLM, leading to long-term compromise.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "SelfHostedLLM"
+      ],
+      "linked_techniques": [
+        "AML.T0043"
+      ],
+      "linked_mitigations": [
+        "M-006"
+      ],
+      "remediation_priority": "Immediate"
+    }
+  ],
+  "governance": {
+    "data_sovereignty": [
+      "EU",
+      "US"
+    ],
+    "compliance_scope": [
+      "GDPR",
+      "SOC 2",
+      "ISO 27001"
+    ],
+    "third_party_dependencies": [
+      {
+        "name": "OpenAI API",
+        "trust_tier": "conditional"
+      },
+      {
+        "name": "Anthropic API",
+        "trust_tier": "conditional"
+      }
+    ],
+    "agentic": {
+      "agent_autonomy_level": "semi-autonomous",
+      "tool_call_scope": [
+        "web_search",
+        "code_interpreter",
+        "file_read"
+      ],
+      "blast_radius": "Read access to internal knowledge base; no write or external network access",
+      "human_oversight_points": [
+        "approval required before code_interpreter executes",
+        "weekly usage audit"
+      ],
+      "model_provenance": {
+        "provider": "Anthropic",
+        "model_id": "claude-sonnet-5-5",
+        "fine_tuned": false
+      }
+    }
+  }
+}

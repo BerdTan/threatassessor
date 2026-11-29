@@ -1,0 +1,495 @@
+{
+  "spec_version": "threatmodel/0.1",
+  "architecture_id": "t4_rag_pipeline",
+  "produced_by": "gemini_flash v1.0 v1.0",
+  "produced_at": "2026-03-30T00:00:00Z",
+  "architecture_summary": {
+    "components": [
+      {
+        "id": "Users",
+        "role": "ingress",
+        "trust_zone": "External Untrusted Zone"
+      },
+      {
+        "id": "WebUI",
+        "role": "ingress",
+        "trust_zone": "DMZ / Web Layer"
+      },
+      {
+        "id": "AgentOrchestrator",
+        "role": "agent",
+        "trust_zone": "Core Application Zone"
+      },
+      {
+        "id": "PromptManager",
+        "role": "compute",
+        "trust_zone": "Core Application Zone"
+      },
+      {
+        "id": "ToolRegistry",
+        "role": "compute",
+        "trust_zone": "Core Application Zone"
+      },
+      {
+        "id": "LLMGateway",
+        "role": "egress",
+        "trust_zone": "Core Application Zone"
+      },
+      {
+        "id": "OpenAI",
+        "role": "llm",
+        "trust_zone": "External Provider Zone"
+      },
+      {
+        "id": "Anthropic",
+        "role": "llm",
+        "trust_zone": "External Provider Zone"
+      },
+      {
+        "id": "LocalLLM",
+        "role": "llm",
+        "trust_zone": "Internal AI Infrastructure Zone"
+      },
+      {
+        "id": "VectorDB",
+        "role": "data store",
+        "trust_zone": "Data Storage Zone"
+      },
+      {
+        "id": "DocumentStore",
+        "role": "data store",
+        "trust_zone": "Data Storage Zone"
+      },
+      {
+        "id": "EmbeddingService",
+        "role": "ml",
+        "trust_zone": "Core Application Zone"
+      },
+      {
+        "id": "WebSearch",
+        "role": "tool_caller",
+        "trust_zone": "External Integration Zone"
+      },
+      {
+        "id": "CodeExecution",
+        "role": "tool_caller",
+        "trust_zone": "Execution Sandbox Zone"
+      },
+      {
+        "id": "DatabaseTool",
+        "role": "tool_caller",
+        "trust_zone": "Data Access Zone"
+      },
+      {
+        "id": "APIIntegrations",
+        "role": "tool_caller",
+        "trust_zone": "External Integration Zone"
+      },
+      {
+        "id": "UserDB",
+        "role": "data store",
+        "trust_zone": "Data Storage Zone"
+      },
+      {
+        "id": "SessionStore",
+        "role": "data store",
+        "trust_zone": "Data Storage Zone"
+      },
+      {
+        "id": "AuditLog",
+        "role": "data store",
+        "trust_zone": "Data Storage Zone"
+      }
+    ],
+    "trust_boundaries": [
+      "External Users to DMZ Web UI Boundary",
+      "DMZ Web UI to Core Application Orchestrator Boundary",
+      "Agent Orchestration Layer to External LLM SaaS Providers Boundary",
+      "Agent Orchestration Layer to Sandbox Code Execution Environment Boundary",
+      "Tool Execution Layer to Internal Persistent Databases Boundary"
+    ],
+    "data_classification": "restricted",
+    "operational_context": "Hybrid cloud agentic RAG microservices platform hosted in Kubernetes with third-party LLM APIs and local model inference"
+  },
+  "threat_actors": [
+    {
+      "name": "External Adversary (Prompt Injector)",
+      "motivation": "Unauthorized data exfiltration, system compromise, server-side code execution",
+      "capability_tier": "targeted",
+      "initial_access_vector": "Web UI chat interface and malicious payload injection into retrieved documents",
+      "non_capabilities": [
+        "no internal network access",
+        "no database administrative credentials",
+        "no physical server access",
+        "no cloud control plane access"
+      ]
+    },
+    {
+      "name": "Malicious Insider",
+      "motivation": "Privilege escalation, intellectual property theft, audit log evasion",
+      "capability_tier": "targeted",
+      "initial_access_vector": "Direct internal network access to Tool Registry or Document Store ingestion pipelines",
+      "non_capabilities": [
+        "no access to third-party LLM API provider private keys",
+        "cannot bypass hardware MFA on root cloud provider account"
+      ]
+    }
+  ],
+  "attack_paths": [
+    {
+      "path_id": "AP-01",
+      "technique_id": "AML.T0051",
+      "technique_name": "LLM Prompt Injection",
+      "tactic": "Execution",
+      "target_component": "AgentOrchestrator",
+      "entry_point": "WebUI",
+      "impact": "Direct prompt injection via user chat interface overrides system prompts and triggers unauthorized tool execution",
+      "likelihood": "High",
+      "likelihood_rationale": "Public chat interface accepts unvalidated free-text user inputs directly passed into LLM orchestration context"
+    },
+    {
+      "path_id": "AP-02",
+      "technique_id": "AML.T0043",
+      "technique_name": "Craft Adversarial Data",
+      "tactic": "Initial Access",
+      "target_component": "VectorDB",
+      "entry_point": "DocumentStore",
+      "impact": "Indirect prompt injection embedded in ingested documents is retrieved by RAG pipeline to manipulate model responses",
+      "likelihood": "High",
+      "likelihood_rationale": "Document Store ingests third-party untrusted files that are automatically embedded and queried without content safety scanning"
+    },
+    {
+      "path_id": "AP-03",
+      "technique_id": "T1059.004",
+      "technique_name": "Command and Scripting Interpreter: Unix Shell",
+      "tactic": "Execution",
+      "target_component": "CodeExecution",
+      "entry_point": "AgentOrchestrator",
+      "impact": "Arbitrary code execution inside Code Execution Sandbox leading to container breakout or host resource exhaustion",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Agent Orchestrator automatically dispatches generated Python/shell code into execution sandbox"
+    },
+    {
+      "path_id": "AP-04",
+      "technique_id": "T1190",
+      "technique_name": "Exploit Public-Facing Application",
+      "tactic": "Initial Access",
+      "target_component": "WebUI",
+      "entry_point": "Users",
+      "impact": "Exploitation of web framework vulnerability allows session hijacking and cross-site scripting",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Web UI is internet-facing and exposes public HTTP endpoints"
+    },
+    {
+      "path_id": "AP-05",
+      "technique_id": "T1567.002",
+      "technique_name": "Exfiltration Over Web Service: Exfiltration to Cloud Storage",
+      "tactic": "Exfiltration",
+      "target_component": "APIIntegrations",
+      "entry_point": "ToolRegistry",
+      "impact": "Agent coerced into using external API tool or web search tool to exfiltrate database contents to attacker controlled HTTP server",
+      "likelihood": "Medium",
+      "likelihood_rationale": "API Integrations and Web Search tools have unrestricted egress internet connectivity"
+    },
+    {
+      "path_id": "AP-06",
+      "technique_id": "T1552.001",
+      "technique_name": "Unsecured Credentials: Credentials In Files",
+      "tactic": "Credential Access",
+      "target_component": "LLMGateway",
+      "entry_point": "PromptManager",
+      "impact": "Third-party OpenAI and Anthropic API secret keys stored in plaintext configuration files or logs exposed to unauthorized users",
+      "likelihood": "Low",
+      "likelihood_rationale": "Secrets are intended to be stored in environment variables, but improper logging or prompt debugging might capture them"
+    },
+    {
+      "path_id": "AP-07",
+      "technique_id": "T1499.004",
+      "technique_name": "Endpoint Denial of Service: Application Exhaustion",
+      "tactic": "Impact",
+      "target_component": "VectorDB",
+      "entry_point": "EmbeddingService",
+      "impact": "High-frequency complex vector search queries cause high memory usage and denial of service across Knowledge Layer",
+      "likelihood": "Medium",
+      "likelihood_rationale": "No strict rate limiting or query complexity throttling implemented between Orchestrator and VectorDB"
+    },
+    {
+      "path_id": "AP-08",
+      "technique_id": "T1078",
+      "technique_name": "Valid Accounts",
+      "tactic": "Defense Evasion",
+      "target_component": "DatabaseTool",
+      "entry_point": "UserDB",
+      "impact": "Database Tool executes SQL queries using overly permissive database connection credentials resulting in unauthorized table deletion",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Database Tool uses shared superuser database credentials instead of scoped read-only roles"
+    }
+  ],
+  "mitigations": [
+    {
+      "mitigation_id": "MIT-01",
+      "control_id": "NIST CSF 2.0 PR.AA-05",
+      "control_name": "Strict Tool Authorization and Human-in-the-Loop Safeguards",
+      "addresses_technique": [
+        "AML.T0051",
+        "T1059.004"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "MIT-02",
+      "control_id": "CSA ART 4.1.6",
+      "control_name": "RAG Ingestion Content Filtering and Indirect Injection Detection",
+      "addresses_technique": [
+        "AML.T0043"
+      ],
+      "implementation_status": "Planned",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "MIT-03",
+      "control_id": "CIS Control 10.5",
+      "control_name": "gVisor Container Isolation and Sandbox Resource Limits",
+      "addresses_technique": [
+        "T1059.004"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "MIT-04",
+      "control_id": "NIST CSF 2.0 PR.PS-01",
+      "control_name": "Web Application Firewall and Content Security Policy",
+      "addresses_technique": [
+        "T1190"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "MIT-05",
+      "control_id": "NIST CSF 2.0 PR.IR-01",
+      "control_name": "Egress Network Proxy with Strict Domain Whitelisting",
+      "addresses_technique": [
+        "T1567.002"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "MIT-06",
+      "control_id": "CIS Control 3.10",
+      "control_name": "Secrets Vault Integration and Dynamic API Key Injection",
+      "addresses_technique": [
+        "T1552.001"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "MIT-07",
+      "control_id": "NIST CSF 2.0 PR.PS-05",
+      "control_name": "API Gateway Rate Limiting and Vector Search Query Throttling",
+      "addresses_technique": [
+        "T1499.004"
+      ],
+      "implementation_status": "Planned",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "MIT-08",
+      "control_id": "NIST CSF 2.0 PR.AA-01",
+      "control_name": "Least Privilege Connection Scoping for Database Tools",
+      "addresses_technique": [
+        "T1078"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Low"
+    }
+  ],
+  "findings": [
+    {
+      "finding_id": "F-001",
+      "severity": "High",
+      "severity_rationale": "Direct prompt injection enables hijacking of orchestrator tool execution; severity rating is adjusted for partial human oversight controls.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:N",
+      "affected_components": [
+        "AgentOrchestrator",
+        "WebUI"
+      ],
+      "linked_techniques": [
+        "AML.T0051"
+      ],
+      "linked_mitigations": [
+        "MIT-01"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-002",
+      "severity": "High",
+      "severity_rationale": "Indirect prompt injection via retrieved documents poses severe privilege boundary breach; rating is residual prior to filter deployment.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:N",
+      "affected_components": [
+        "VectorDB",
+        "DocumentStore",
+        "AgentOrchestrator"
+      ],
+      "linked_techniques": [
+        "AML.T0043"
+      ],
+      "linked_mitigations": [
+        "MIT-02"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-003",
+      "severity": "High",
+      "severity_rationale": "Arbitrary code execution inside sandboxed tool could compromise backend host; rating is residual after container sandbox isolation.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:C/C:H/I:H/A:N",
+      "affected_components": [
+        "CodeExecution",
+        "AgentOrchestrator"
+      ],
+      "linked_techniques": [
+        "T1059.004"
+      ],
+      "linked_mitigations": [
+        "MIT-01",
+        "MIT-03"
+      ],
+      "remediation_priority": "Short-term"
+    },
+    {
+      "finding_id": "F-004",
+      "severity": "Medium",
+      "severity_rationale": "Public Web UI application vulnerability allows session hijacking; score is residual given implemented WAF controls.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:L/A:N",
+      "affected_components": [
+        "WebUI"
+      ],
+      "linked_techniques": [
+        "T1190"
+      ],
+      "linked_mitigations": [
+        "MIT-04"
+      ],
+      "remediation_priority": "Short-term"
+    },
+    {
+      "finding_id": "F-005",
+      "severity": "Medium",
+      "severity_rationale": "Exfiltration of retrieved data via outgoing tool API calls is possible without egress domain whitelisting.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N",
+      "affected_components": [
+        "APIIntegrations",
+        "WebSearch"
+      ],
+      "linked_techniques": [
+        "T1567.002"
+      ],
+      "linked_mitigations": [
+        "MIT-05"
+      ],
+      "remediation_priority": "Short-term"
+    },
+    {
+      "finding_id": "F-006",
+      "severity": "Low",
+      "severity_rationale": "Leakage of API keys from configuration files is unlikely due to centralized key vault isolation.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:H/PR:H/UI:N/S:U/C:L/I:N/A:N",
+      "affected_components": [
+        "LLMGateway",
+        "PromptManager"
+      ],
+      "linked_techniques": [
+        "T1552.001"
+      ],
+      "linked_mitigations": [
+        "MIT-06"
+      ],
+      "remediation_priority": "Long-term"
+    },
+    {
+      "finding_id": "F-007",
+      "severity": "Medium",
+      "severity_rationale": "Unthrottled vector search requests can lead to memory exhaustion and service unavailability.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "affected_components": [
+        "VectorDB",
+        "EmbeddingService"
+      ],
+      "linked_techniques": [
+        "T1499.004"
+      ],
+      "linked_mitigations": [
+        "MIT-07"
+      ],
+      "remediation_priority": "Short-term"
+    },
+    {
+      "finding_id": "F-008",
+      "severity": "Medium",
+      "severity_rationale": "Excessive privileges assigned to database access tool allow unauthorized data alteration.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:H/A:N",
+      "affected_components": [
+        "DatabaseTool",
+        "UserDB"
+      ],
+      "linked_techniques": [
+        "T1078"
+      ],
+      "linked_mitigations": [
+        "MIT-08"
+      ],
+      "remediation_priority": "Short-term"
+    }
+  ],
+  "governance": {
+    "data_sovereignty": [
+      "United States",
+      "European Union"
+    ],
+    "compliance_scope": [
+      "SOC 2 Type II",
+      "ISO/IEC 27001:2022",
+      "GDPR"
+    ],
+    "third_party_dependencies": [
+      {
+        "name": "OpenAI API",
+        "trust_tier": "conditional"
+      },
+      {
+        "name": "Anthropic API",
+        "trust_tier": "conditional"
+      },
+      {
+        "name": "External Search Engine Engine Provider",
+        "trust_tier": "untrusted"
+      }
+    ],
+    "agentic": {
+      "agent_autonomy_level": "semi-autonomous",
+      "tool_call_scope": [
+        "web_search",
+        "code_interpreter",
+        "database_query",
+        "external_api_call"
+      ],
+      "blast_radius": "Read and write access to User Database, execution of arbitrary generated Python code in sandbox container, and outbound HTTP access to external web services",
+      "human_oversight_points": [
+        "Human confirmation checkpoint prior to executing database write/delete actions",
+        "Human review required before invoking external API integration actions",
+        "Automated audit logging of all generated prompts and tool calls"
+      ],
+      "model_provenance": {
+        "provider": "OpenAI / Anthropic / Local",
+        "model_id": "gpt-4o / claude-3-5-sonnet / llama-3-70b-instruct",
+        "fine_tuned": false
+      }
+    }
+  }
+}

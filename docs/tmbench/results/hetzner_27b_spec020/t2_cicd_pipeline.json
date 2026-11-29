@@ -1,0 +1,343 @@
+{
+  "spec_version": "threatmodel/0.1",
+  "architecture_id": "t2_cicd_pipeline",
+  "produced_by": "hetzner_27b v1.0 v1.0",
+  "produced_at": "2026-11-29T12:00:00Z",
+  "architecture_summary": {
+    "components": [
+      {
+        "id": "GitHub",
+        "role": "ingress",
+        "trust_zone": "external"
+      },
+      {
+        "id": "BranchProtection",
+        "role": "compute",
+        "trust_zone": "external"
+      },
+      {
+        "id": "ActionsRunner",
+        "role": "compute",
+        "trust_zone": "internal"
+      },
+      {
+        "id": "SecretManager",
+        "role": "data_store",
+        "trust_zone": "internal"
+      },
+      {
+        "id": "SAST",
+        "role": "compute",
+        "trust_zone": "internal"
+      },
+      {
+        "id": "Artifactory",
+        "role": "data_store",
+        "trust_zone": "internal"
+      },
+      {
+        "id": "StagingEnv",
+        "role": "compute",
+        "trust_zone": "internal"
+      },
+      {
+        "id": "ProdEnv",
+        "role": "compute",
+        "trust_zone": "restricted"
+      },
+      {
+        "id": "DeployKey",
+        "role": "data_store",
+        "trust_zone": "restricted"
+      }
+    ],
+    "trust_boundaries": [
+      "External Developer to Source Control",
+      "Source Control to CI Layer",
+      "CI Layer to Artifact Layer",
+      "Artifact Layer to Deploy Layer",
+      "Staging to Production"
+    ],
+    "data_classification": "confidential",
+    "operational_context": "Cloud-hosted CI/CD pipeline with GitHub Actions, Artifactory, and multi-environment deployment"
+  },
+  "threat_actors": [
+    {
+      "name": "External Malicious Developer",
+      "motivation": "Financial gain or sabotage via supply chain compromise",
+      "capability_tier": "targeted",
+      "initial_access_vector": "Compromised developer credentials or malicious pull request",
+      "non_capabilities": [
+        "No physical access to data centers",
+        "No pre-existing insider knowledge of production infrastructure",
+        "No zero-day budget for hypervisor or kernel exploits"
+      ]
+    },
+    {
+      "name": "Insider Threat",
+      "motivation": "Data exfiltration or sabotage due to disgruntlement or coercion",
+      "capability_tier": "targeted",
+      "initial_access_vector": "Valid employee credentials with access to CI/CD secrets",
+      "non_capabilities": [
+        "Cannot bypass hardware security modules if present",
+        "Cannot access production databases directly without deployment pipeline",
+        "Limited to actions within their authorized role scope"
+      ]
+    }
+  ],
+  "attack_paths": [
+    {
+      "path_id": "AP-001",
+      "technique_id": "T1195.002",
+      "technique_name": "Supply Chain Compromise: Compromise Software Supply Chain",
+      "tactic": "Initial Access",
+      "target_component": "GitHub",
+      "entry_point": "Malicious pull request or dependency update",
+      "impact": "Introduction of malicious code into the build pipeline",
+      "likelihood": "High",
+      "likelihood_rationale": "Open-source dependencies and third-party actions are common vectors"
+    },
+    {
+      "path_id": "AP-002",
+      "technique_id": "T1552.001",
+      "technique_name": "Unsecured Credentials: Credentials In Files",
+      "tactic": "Credential Access",
+      "target_component": "SecretManager",
+      "entry_point": "Exfiltration of secrets from CI environment variables or files",
+      "impact": "Compromise of production credentials and API keys",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Secrets are often logged or exposed in CI logs if not properly masked"
+    },
+    {
+      "path_id": "AP-003",
+      "technique_id": "T1195.002",
+      "technique_name": "Supply Chain Compromise: Compromise Software Supply Chain",
+      "tactic": "Initial Access",
+      "target_component": "Artifactory",
+      "entry_point": "Tampered artifact uploaded to registry",
+      "impact": "Deployment of malicious binaries to staging and production",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Artifact integrity checks may be bypassed if signatures are not verified"
+    },
+    {
+      "path_id": "AP-004",
+      "technique_id": "T1078",
+      "technique_name": "Valid Accounts",
+      "tactic": "Initial Access",
+      "target_component": "ActionsRunner",
+      "entry_point": "Compromised GitHub Actions runner token",
+      "impact": "Execution of arbitrary code in CI environment",
+      "likelihood": "High",
+      "likelihood_rationale": "Runner tokens often have broad permissions and are long-lived"
+    },
+    {
+      "path_id": "AP-005",
+      "technique_id": "T1021.001",
+      "technique_name": "Remote Services: Remote Desktop Protocol",
+      "tactic": "Lateral Movement",
+      "target_component": "ProdEnv",
+      "entry_point": "Deploy key used to access production servers",
+      "impact": "Lateral movement from staging to production",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Deploy keys are often shared and not rotated frequently"
+    },
+    {
+      "path_id": "AP-006",
+      "technique_id": "T1041",
+      "technique_name": "Exfiltration Over C2 Channel",
+      "tactic": "Exfiltration",
+      "target_component": "StagingEnv",
+      "entry_point": "Outbound network connection from staging to attacker-controlled server",
+      "impact": "Exfiltration of sensitive data from staging environment",
+      "likelihood": "Low",
+      "likelihood_rationale": "Network egress controls may limit outbound traffic"
+    }
+  ],
+  "mitigations": [
+    {
+      "mitigation_id": "M-001",
+      "control_id": "NIST CSF 2.0 PR.IP-12",
+      "control_name": "Software and services are acquired, developed, or maintained in accordance with organizational policy",
+      "addresses_technique": [
+        "T1195.002"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-002",
+      "control_id": "CIS Control 5.1",
+      "control_name": "Manage the use of privileged local accounts",
+      "addresses_technique": [
+        "T1552.001"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-003",
+      "control_id": "NIST CSF 2.0 PR.DS-10",
+      "control_name": "Data at rest is protected",
+      "addresses_technique": [
+        "T1195.002"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-004",
+      "control_id": "CIS Control 5.3",
+      "control_name": "Manage the use of privileged accounts",
+      "addresses_technique": [
+        "T1078"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-005",
+      "control_id": "NIST CSF 2.0 PR.AA-05",
+      "control_name": "Access permissions and authorizations are managed",
+      "addresses_technique": [
+        "T1021.001"
+      ],
+      "implementation_status": "Planned",
+      "residual_risk": "High"
+    },
+    {
+      "mitigation_id": "M-006",
+      "control_id": "CIS Control 13.1",
+      "control_name": "Network connections are monitored and controlled",
+      "addresses_technique": [
+        "T1041"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    }
+  ],
+  "findings": [
+    {
+      "finding_id": "F-001",
+      "severity": "High",
+      "severity_rationale": "Residual risk after partial implementation of supply chain controls; malicious code can still be introduced via third-party dependencies.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "GitHub",
+        "ActionsRunner"
+      ],
+      "linked_techniques": [
+        "T1195.002"
+      ],
+      "linked_mitigations": [
+        "M-001"
+      ],
+      "remediation_priority": "Short-term"
+    },
+    {
+      "finding_id": "F-002",
+      "severity": "Medium",
+      "severity_rationale": "Residual risk after implementation of secret management controls; secrets are masked in logs but may still be exposed in environment variables.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "SecretManager"
+      ],
+      "linked_techniques": [
+        "T1552.001"
+      ],
+      "linked_mitigations": [
+        "M-002"
+      ],
+      "remediation_priority": "Short-term"
+    },
+    {
+      "finding_id": "F-003",
+      "severity": "High",
+      "severity_rationale": "Residual risk after implementation of artifact integrity checks; tampered artifacts can still be deployed if signatures are not verified.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "Artifactory",
+        "StagingEnv",
+        "ProdEnv"
+      ],
+      "linked_techniques": [
+        "T1195.002"
+      ],
+      "linked_mitigations": [
+        "M-003"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-004",
+      "severity": "High",
+      "severity_rationale": "Residual risk after partial implementation of runner token management; compromised tokens can execute arbitrary code in CI environment.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "ActionsRunner"
+      ],
+      "linked_techniques": [
+        "T1078"
+      ],
+      "linked_mitigations": [
+        "M-004"
+      ],
+      "remediation_priority": "Short-term"
+    },
+    {
+      "finding_id": "F-005",
+      "severity": "Critical",
+      "severity_rationale": "Adjusted for context: deploy keys are shared and not rotated, allowing lateral movement to production with high impact.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:H/VI:H/VA:H/SC:H/SI:H/SA:H",
+      "affected_components": [
+        "DeployKey",
+        "ProdEnv"
+      ],
+      "linked_techniques": [
+        "T1021.001"
+      ],
+      "linked_mitigations": [
+        "M-005"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-006",
+      "severity": "Low",
+      "severity_rationale": "Residual risk after implementation of network egress controls; outbound traffic is limited, reducing exfiltration risk.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:H/AT:N/PR:H/UI:N/VC:L/VI:N/VA:N/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "StagingEnv"
+      ],
+      "linked_techniques": [
+        "T1041"
+      ],
+      "linked_mitigations": [
+        "M-006"
+      ],
+      "remediation_priority": "Long-term"
+    }
+  ],
+  "governance": {
+    "data_sovereignty": [
+      "US"
+    ],
+    "compliance_scope": [
+      "SOC 2",
+      "ISO 27001"
+    ],
+    "third_party_dependencies": [
+      {
+        "name": "GitHub Actions",
+        "trust_tier": "trusted"
+      },
+      {
+        "name": "Artifactory",
+        "trust_tier": "trusted"
+      },
+      {
+        "name": "SAST Scanner",
+        "trust_tier": "conditional"
+      }
+    ]
+  }
+}

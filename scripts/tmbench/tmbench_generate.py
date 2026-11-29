@@ -104,7 +104,8 @@ Rules:
 - For AI/ML components include MITRE ATLAS techniques
 - Every threat actor must have a non-empty non_capabilities list
 - Every attack path must have a mitigation and a finding
-- High and Critical findings require a CVSS 3.1 vector
+- High and Critical findings require a structured severity vector: CVSS 4.0 is preferred, CVSS 3.1 is also accepted (spec §1.5)
+- When a finding's severity differs from its vector's base score, the rationale must say whether it is residual or adjusted (spec §1.5)
 - The produced_by field must be: {tool_name} v1.0"""
 
 USER_PROMPT_TEMPLATE = """Spec:
@@ -525,7 +526,7 @@ def ingest(tool: str, arch_id: str, tm: dict) -> None:
         Path(tmp_path).unlink(missing_ok=True)
 
 
-def run_one(tool: str, arch_id: str, dry_run: bool) -> bool:
+def run_one(tool: str, arch_id: str, dry_run: bool, tag: str = "") -> bool:
     if TOOL_CONFIGS.get(tool, {}).get("provider") == "ta_api":
         tm = call_ta_api(arch_id, tool=tool, dry_run=dry_run)
     else:
@@ -534,7 +535,7 @@ def run_one(tool: str, arch_id: str, dry_run: bool) -> bool:
     if tm is None:
         return False
 
-    ingest(tool, arch_id, tm)
+    ingest(f"{tool}_{tag}" if tag else tool, arch_id, tm)
     return True
 
 
@@ -546,6 +547,8 @@ def main() -> None:
     parser.add_argument("--arch", help="Single architecture ID to run")
     parser.add_argument("--all", action="store_true",
                         help="Run all 10 corpus architectures")
+    parser.add_argument("--results-tag", default="",
+                        help="Write results to results/<tool>_<tag>/ instead of results/<tool>/ (keeps earlier runs as records)")
     parser.add_argument("--dry-run", action="store_true",
                         help="Show what would be sent without calling the LLM")
     args = parser.parse_args()
@@ -564,7 +567,7 @@ def main() -> None:
     for arch_id in archs:
         if args.all:
             print(f"\n[{archs.index(arch_id)+1}/{len(archs)}] {arch_id}")
-        ok = run_one(args.tool, arch_id, dry_run=args.dry_run)
+        ok = run_one(args.tool, arch_id, dry_run=args.dry_run, tag=args.results_tag)
         if ok:
             success += 1
         if not args.dry_run and len(archs) > 1:

@@ -1,0 +1,367 @@
+{
+  "spec_version": "threatmodel/0.1",
+  "architecture_id": "t2_cicd_pipeline",
+  "produced_by": "hetzner v1.0 v1.0",
+  "produced_at": "2026-11-29T12:00:00Z",
+  "architecture_summary": {
+    "components": [
+      {
+        "id": "Developer",
+        "role": "agent",
+        "trust_zone": "External"
+      },
+      {
+        "id": "GitHub",
+        "role": "data_store",
+        "trust_zone": "Source_Control"
+      },
+      {
+        "id": "BranchProtection",
+        "role": "control",
+        "trust_zone": "Source_Control"
+      },
+      {
+        "id": "ActionsRunner",
+        "role": "compute",
+        "trust_zone": "CI_Layer"
+      },
+      {
+        "id": "SecretManager",
+        "role": "data_store",
+        "trust_zone": "CI_Layer"
+      },
+      {
+        "id": "SAST",
+        "role": "compute",
+        "trust_zone": "Artifact_Layer"
+      },
+      {
+        "id": "Artifactory",
+        "role": "data_store",
+        "trust_zone": "Artifact_Layer"
+      },
+      {
+        "id": "StagingEnv",
+        "role": "compute",
+        "trust_zone": "Deploy_Layer"
+      },
+      {
+        "id": "ProdEnv",
+        "role": "compute",
+        "trust_zone": "Deploy_Layer"
+      },
+      {
+        "id": "DeployKey",
+        "role": "data_store",
+        "trust_zone": "Deploy_Layer"
+      }
+    ],
+    "trust_boundaries": [
+      "External to Source Control (Developer -> GitHub)",
+      "Source Control to CI Layer (GitHub -> ActionsRunner)",
+      "CI Layer to Artifact Layer (ActionsRunner/SAST -> Artifactory)",
+      "Artifact Layer to Deploy Layer (Artifactory -> Staging/Prod)",
+      "Deploy Key Store to Production (DeployKey -> ProdEnv)"
+    ],
+    "data_classification": "confidential",
+    "operational_context": "Cloud-hosted CI/CD pipeline using GitHub Actions, storing secrets and artifacts in managed services, deploying to isolated staging and production environments."
+  },
+  "threat_actors": [
+    {
+      "name": "External Attacker (Supply Chain)",
+      "motivation": "Compromise software supply chain to inject malicious code or steal intellectual property.",
+      "capability_tier": "targeted",
+      "initial_access_vector": "Exploiting vulnerable dependencies or compromised third-party actions in the CI pipeline.",
+      "non_capabilities": [
+        "No direct access to production environment credentials",
+        "Cannot bypass branch protection rules without admin privileges",
+        "No physical access to hardware"
+      ]
+    },
+    {
+      "name": "Malicious Insider",
+      "motivation": "Sabotage, data theft, or financial gain.",
+      "capability_tier": "targeted",
+      "initial_access_vector": "Abusing legitimate developer or CI admin credentials.",
+      "non_capabilities": [
+        "No access to hardware security modules (HSM) if used for key signing",
+        "Cannot easily exfiltrate data without triggering audit logs"
+      ]
+    }
+  ],
+  "attack_paths": [
+    {
+      "path_id": "AP-001",
+      "technique_id": "T1190",
+      "technique_name": "Exploit Public-Facing Application",
+      "tactic": "Initial Access",
+      "target_component": "ActionsRunner",
+      "entry_point": "Vulnerable GitHub Action or dependency in workflow file",
+      "impact": "Code execution on CI runner, allowing access to secrets and artifacts.",
+      "likelihood": "High",
+      "likelihood_rationale": "CI pipelines frequently use third-party actions which may contain vulnerabilities or be compromised."
+    },
+    {
+      "path_id": "AP-002",
+      "technique_id": "T1078",
+      "technique_name": "Valid Accounts",
+      "tactic": "Initial Access",
+      "target_component": "GitHub",
+      "entry_point": "Compromised developer credentials or leaked token",
+      "impact": "Unauthorized access to source code and ability to modify workflows.",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Credential stuffing or phishing is common, but branch protection adds a layer of defense."
+    },
+    {
+      "path_id": "AP-003",
+      "technique_id": "T1530",
+      "technique_name": "Data from Cloud Storage",
+      "tactic": "Collection",
+      "target_component": "SecretManager",
+      "entry_point": "Insecure API call from compromised ActionsRunner",
+      "impact": "Exfiltration of secrets (API keys, DB credentials) stored in the manager.",
+      "likelihood": "High",
+      "likelihood_rationale": "If the runner is compromised, it has access to the secrets it needs to function."
+    },
+    {
+      "path_id": "AP-004",
+      "technique_id": "T1059",
+      "technique_name": "Command and Scripting Interpreter",
+      "tactic": "Execution",
+      "target_component": "ProdEnv",
+      "entry_point": "Malicious artifact deployed from Artifactory",
+      "impact": "Remote code execution in the production environment.",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Depends on the integrity of the artifact and the isolation of the production environment."
+    },
+    {
+      "path_id": "AP-005",
+      "technique_id": "T1552",
+      "technique_name": "Unsecured Credentials",
+      "tactic": "Credential Access",
+      "target_component": "DeployKey",
+      "entry_point": "Hardcoded credentials in workflow files or logs",
+      "impact": "Unauthorized deployment to production or access to production resources.",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Developers may accidentally commit secrets or logs may leak them."
+    },
+    {
+      "path_id": "AP-006",
+      "technique_id": "T1136",
+      "technique_name": "Create Account",
+      "tactic": "Persistence",
+      "target_component": "GitHub",
+      "entry_point": "Compromised admin account",
+      "impact": "Establishing persistent access to the repository and CI/CD pipeline.",
+      "likelihood": "Low",
+      "likelihood_rationale": "Requires high-level privileges which are typically protected by MFA and audit logs."
+    }
+  ],
+  "mitigations": [
+    {
+      "mitigation_id": "M-001",
+      "control_id": "NIST CSF 2.0 PR.AC-5",
+      "control_name": "Access Permissions are Managed",
+      "addresses_technique": [
+        "T1078",
+        "T1136"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-002",
+      "control_id": "NIST CSF 2.0 PR.DS-5",
+      "control_name": "Protocols are Used to Protect Data in Transit",
+      "addresses_technique": [
+        "T1530"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-003",
+      "control_id": "CIS Control 3",
+      "control_name": "Data Protection",
+      "addresses_technique": [
+        "T1190"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-004",
+      "control_id": "NIST CSF 2.0 DE.CM-1",
+      "control_name": "Networks are Monitored",
+      "addresses_technique": [
+        "T1059"
+      ],
+      "implementation_status": "Planned",
+      "residual_risk": "High"
+    },
+    {
+      "mitigation_id": "M-005",
+      "control_id": "NIST CSF 2.0 PR.IP-12",
+      "control_name": "Backups are Conducted",
+      "addresses_technique": [
+        "T1489"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-006",
+      "control_id": "NIST CSF 2.0 PR.AC-7",
+      "control_name": "Authentication is Managed",
+      "addresses_technique": [
+        "T1552"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    }
+  ],
+  "findings": [
+    {
+      "finding_id": "F-001",
+      "severity": "High",
+      "severity_rationale": "Severity is residual; while the runner is isolated, a compromise allows access to secrets, which are critical assets.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/AV:N/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "ActionsRunner",
+        "SecretManager"
+      ],
+      "linked_techniques": [
+        "T1190",
+        "T1530"
+      ],
+      "linked_mitigations": [
+        "M-001",
+        "M-003"
+      ],
+      "remediation_priority": "Short-term"
+    },
+    {
+      "finding_id": "F-002",
+      "severity": "Medium",
+      "severity_rationale": "Severity is adjusted; valid accounts are a common vector, but branch protection limits the impact of unauthorized commits.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:L/VI:L/AV:N/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "GitHub"
+      ],
+      "linked_techniques": [
+        "T1078"
+      ],
+      "linked_mitigations": [
+        "M-001"
+      ],
+      "remediation_priority": "Short-term"
+    },
+    {
+      "finding_id": "F-003",
+      "severity": "Critical",
+      "severity_rationale": "Severity is residual; exfiltration of secrets leads to full system compromise.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/AV:N/SC:H/SI:H/SA:H",
+      "affected_components": [
+        "SecretManager"
+      ],
+      "linked_techniques": [
+        "T1530"
+      ],
+      "linked_mitigations": [
+        "M-002"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-004",
+      "severity": "High",
+      "severity_rationale": "Severity is adjusted; RCE in production is critical, but network segmentation and WAFs reduce likelihood.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/AV:N/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "ProdEnv"
+      ],
+      "linked_techniques": [
+        "T1059"
+      ],
+      "linked_mitigations": [
+        "M-004"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-005",
+      "severity": "Medium",
+      "severity_rationale": "Severity is residual; hardcoded credentials are a common misconfiguration, but secret scanning tools mitigate this.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:L/VI:L/AV:N/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "DeployKey"
+      ],
+      "linked_techniques": [
+        "T1552"
+      ],
+      "linked_mitigations": [
+        "M-006"
+      ],
+      "remediation_priority": "Short-term"
+    },
+    {
+      "finding_id": "F-006",
+      "severity": "Low",
+      "severity_rationale": "Severity is residual; creating accounts requires high privileges and is usually detected by audit logs.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:H/AT:N/PR:H/UI:N/VC:L/VI:L/AV:N/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "GitHub"
+      ],
+      "linked_techniques": [
+        "T1136"
+      ],
+      "linked_mitigations": [
+        "M-001"
+      ],
+      "remediation_priority": "Long-term"
+    }
+  ],
+  "governance": {
+    "data_sovereignty": [
+      "US",
+      "EU"
+    ],
+    "compliance_scope": [
+      "SOC 2",
+      "ISO 27001"
+    ],
+    "third_party_dependencies": [
+      {
+        "name": "GitHub",
+        "trust_tier": "trusted"
+      },
+      {
+        "name": "Artifactory",
+        "trust_tier": "trusted"
+      },
+      {
+        "name": "Secrets Manager",
+        "trust_tier": "trusted"
+      }
+    ],
+    "agentic": {
+      "agent_autonomy_level": "supervised",
+      "tool_call_scope": [
+        "code_checkout",
+        "build",
+        "test",
+        "deploy"
+      ],
+      "blast_radius": "Access to source code, build artifacts, and deployment credentials. Potential for unauthorized code deployment if compromised.",
+      "human_oversight_points": [
+        "approval required for production deployment",
+        "manual review of security scan results"
+      ],
+      "model_provenance": {
+        "provider": "N/A",
+        "model_id": "N/A",
+        "fine_tuned": false
+      }
+    }
+  }
+}

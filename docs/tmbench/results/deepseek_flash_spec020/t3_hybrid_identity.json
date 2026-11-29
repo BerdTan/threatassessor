@@ -1,0 +1,858 @@
+{
+  "spec_version": "threatmodel/0.1",
+  "architecture_id": "t3_hybrid_identity",
+  "produced_by": "deepseek_flash v1.0 v1.0",
+  "produced_at": "2026-11-29T14:30:00Z",
+  "architecture_summary": {
+    "is_agentic": false,
+    "components": [
+      {
+        "id": "workstation",
+        "role": "endpoint (domain-joined user workstation)",
+        "trust_zone": "Endpoint Layer"
+      },
+      {
+        "id": "admin_ws",
+        "role": "endpoint (Tier-0 privileged access workstation)",
+        "trust_zone": "Endpoint Layer"
+      },
+      {
+        "id": "vpn_client",
+        "role": "ingress (remote access client)",
+        "trust_zone": "Endpoint Layer"
+      },
+      {
+        "id": "dc01",
+        "role": "compute / data store (primary domain controller)",
+        "trust_zone": "On-Premises AD (Tier 0)"
+      },
+      {
+        "id": "dc02",
+        "role": "compute / data store (replica domain controller)",
+        "trust_zone": "On-Premises AD (Tier 0)"
+      },
+      {
+        "id": "ntds",
+        "role": "data store (NTDS.dit credential database)",
+        "trust_zone": "On-Premises AD (Tier 0)"
+      },
+      {
+        "id": "krbtgt",
+        "role": "service account (Kerberos KDC key)",
+        "trust_zone": "On-Premises AD (Tier 0)"
+      },
+      {
+        "id": "adcs_server",
+        "role": "compute (Active Directory Certificate Services CA host)",
+        "trust_zone": "AD Certificate Services (Tier 0)"
+      },
+      {
+        "id": "cert_template",
+        "role": "configuration (certificate template definitions)",
+        "trust_zone": "AD Certificate Services (Tier 0)"
+      },
+      {
+        "id": "enrollment_svc",
+        "role": "ingress (ADCS web enrollment endpoint)",
+        "trust_zone": "AD Certificate Services (DMZ-facing)"
+      },
+      {
+        "id": "issuing_ca",
+        "role": "data store (issuing CA key material)",
+        "trust_zone": "AD Certificate Services (Tier 0)"
+      },
+      {
+        "id": "root_ca",
+        "role": "data store (offline root CA)",
+        "trust_zone": "Offline / Air-gapped"
+      },
+      {
+        "id": "crl_point",
+        "role": "egress (CRL distribution point)",
+        "trust_zone": "AD Certificate Services (DMZ-facing)"
+      },
+      {
+        "id": "aad_connect",
+        "role": "agent (directory synchronization engine)",
+        "trust_zone": "Hybrid Identity Bridge"
+      },
+      {
+        "id": "hybrid_agent",
+        "role": "agent (device hybrid-join registration)",
+        "trust_zone": "Hybrid Identity Bridge"
+      },
+      {
+        "id": "federation_proxy",
+        "role": "ingress / egress (federation and token broker)",
+        "trust_zone": "Hybrid Identity Bridge (DMZ)"
+      },
+      {
+        "id": "scim_provisioner",
+        "role": "agent (SCIM user/group provisioning)",
+        "trust_zone": "Hybrid Identity Bridge"
+      },
+      {
+        "id": "entra_id",
+        "role": "identity provider (Microsoft Entra ID / Azure AD)",
+        "trust_zone": "Cloud Identity"
+      },
+      {
+        "id": "mfa_gateway",
+        "role": "ingress (MFA and authentication broker)",
+        "trust_zone": "Cloud Identity"
+      },
+      {
+        "id": "conditional_access",
+        "role": "policy engine (Conditional Access evaluation)",
+        "trust_zone": "Cloud Identity"
+      },
+      {
+        "id": "pam_vault",
+        "role": "data store (privileged secrets vault)",
+        "trust_zone": "Cloud Identity"
+      },
+      {
+        "id": "siem_connector",
+        "role": "egress (log forwarding agent)",
+        "trust_zone": "Security Operations"
+      },
+      {
+        "id": "audit_log",
+        "role": "data store (centralized audit log)",
+        "trust_zone": "Security Operations"
+      }
+    ],
+    "trust_boundaries": [
+      "External \u2192 Endpoint Layer",
+      "Endpoint Layer \u2192 On-Premises AD (Tier 0)",
+      "On-Premises AD \u2192 AD Certificate Services",
+      "On-Premises AD \u2194 Hybrid Identity Bridge",
+      "Hybrid Identity Bridge \u2192 Cloud Identity (Entra ID)",
+      "Cloud Identity internal (Entra ID \u2192 PAM Vault)",
+      "Cloud Identity \u2192 External egress",
+      "Identity planes \u2192 Security Operations (SIEM)"
+    ],
+    "data_classification": "restricted",
+    "operational_context": "Hybrid identity deployment: on-premises Active Directory (Tier 0) synchronized to Microsoft Entra ID through Azure AD Connect, with ADCS issuing authentication certificates, a federation proxy brokering SAML/WS-Fed token issuance, and SCIM provisioning into the cloud tenant. Endpoints reach Tier 0 over VPN and internal network; all identity planes forward telemetry to an on-premises SIEM."
+  },
+  "threat_actors": [
+    {
+      "name": "External ransomware affiliate (initial access broker)",
+      "motivation": "Financial extortion via domain-wide ransomware deployment; monetizes stolen credentials and Kerberos material",
+      "capability_tier": "targeted",
+      "initial_access_vector": "Exploitation of internet-facing ADCS web enrollment (NTLM relay / ESC8) and credential stuffing against VPN",
+      "non_capabilities": [
+        "No physical access to datacenter or admin workstations",
+        "No pre-existing insider knowledge of internal naming, tiering, or CA hierarchy",
+        "No zero-day budget; relies on publicly documented ADCS and Kerberos abuse techniques",
+        "Cannot forge hardware-backed FIDO2 authenticators or bypass number-matched MFA without user interaction"
+      ]
+    },
+    {
+      "name": "Malicious or coerced internal administrator",
+      "motivation": "Sabotage, data theft for resale, or coercion by external criminal group",
+      "capability_tier": "targeted",
+      "initial_access_vector": "Legitimate privileged account on admin_ws or aad_connect server; abuses existing Tier-0 rights",
+      "non_capabilities": [
+        "Cannot alter offline root CA material without dual-control witnesses",
+        "Cannot silently disable immutable SIEM forwarding without generating a detectable configuration change",
+        "No ability to modify Microsoft-managed Entra ID service internals",
+        "Cannot exfiltrate data without traversing monitored egress paths"
+      ]
+    },
+    {
+      "name": "Nation-state identity-focused APT",
+      "motivation": "Long-dwell espionage; persistent access to cloud and on-prem identity to reach downstream SaaS data",
+      "capability_tier": "nation-state",
+      "initial_access_vector": "Password spraying against VPN, adversary-in-the-middle on federation flows, or supply-chain compromise of a hybrid bridge component",
+      "non_capabilities": [
+        "No physical intrusion into the facility",
+        "Cannot break FIDO2/HSM cryptography directly; must subvert the process around it",
+        "Cannot operate undetected indefinitely against write-once log retention",
+        "No ability to modify Microsoft Entra ID platform code"
+      ]
+    }
+  ],
+  "attack_paths": [
+    {
+      "path_id": "AP-01",
+      "technique_id": "T1190",
+      "technique_name": "Exploit Public-Facing Application",
+      "tactic": "Initial Access",
+      "target_component": "enrollment_svc",
+      "entry_point": "Internet-reachable ADCS web enrollment endpoint",
+      "impact": "NTLM relay to the CA yields a certificate for a Tier-0 machine account, enabling domain privilege escalation",
+      "likelihood": "High",
+      "likelihood_rationale": "Web enrollment is exposed and ESC8 conditions are commonly left unpatched; tooling is public and reliable."
+    },
+    {
+      "path_id": "AP-02",
+      "technique_id": "T1078",
+      "technique_name": "Valid Accounts",
+      "tactic": "Initial Access",
+      "target_component": "dc01",
+      "entry_point": "VPN client authenticating with a valid but compromised domain credential",
+      "impact": "Authenticated foothold on the internal network with domain user rights and reachability to Tier-0 services",
+      "likelihood": "High",
+      "likelihood_rationale": "Password-only or push-based VPN MFA is routinely defeated by phishing and credential reuse."
+    },
+    {
+      "path_id": "AP-03",
+      "technique_id": "T1110.003",
+      "technique_name": "Brute Force: Password Spraying",
+      "tactic": "Credential Access",
+      "target_component": "vpn_client",
+      "entry_point": "VPN and Entra ID authentication endpoints",
+      "impact": "Discovery of valid credentials that seed AP-02 and cloud-side access",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Smart lockout and Conditional Access reduce success, but legacy protocols and unenforced MFA leave residual exposure."
+    },
+    {
+      "path_id": "AP-04",
+      "technique_id": "T1558.001",
+      "technique_name": "Steal or Forge Kerberos Tickets: Golden Ticket",
+      "tactic": "Credential Access",
+      "target_component": "krbtgt",
+      "entry_point": "Compromised Tier-0 host with access to the krbtgt account hash",
+      "impact": "Forged TGTs grant persistent, unrevocable domain-wide access until double krbtgt rotation",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Requires prior Tier-0 compromise, but once achieved the technique is deterministic and highly persistent."
+    },
+    {
+      "path_id": "AP-05",
+      "technique_id": "T1003.003",
+      "technique_name": "OS Credential Dumping: NTDS",
+      "tactic": "Credential Access",
+      "target_component": "ntds",
+      "entry_point": "Local administrator or backup-operator context on dc01/dc02",
+      "impact": "Full extraction of every domain credential hash, collapsing the entire on-prem identity trust",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Well-tooled and fast once admin exists on a DC, but requires that prior privilege."
+    },
+    {
+      "path_id": "AP-06",
+      "technique_id": "T1649",
+      "technique_name": "Steal or Forge Authentication Certificates",
+      "tactic": "Credential Access",
+      "target_component": "cert_template",
+      "entry_point": "Low-privileged enrollee requesting a certificate from a misconfigured template (ESC1)",
+      "impact": "Certificate-based impersonation of domain administrators and persistent PKINIT authentication",
+      "likelihood": "High",
+      "likelihood_rationale": "Template misconfigurations are extremely common and Certipy-style exploitation is one command."
+    },
+    {
+      "path_id": "AP-07",
+      "technique_id": "T1552.001",
+      "technique_name": "Unsecured Credentials: Credentials In Files",
+      "tactic": "Credential Access",
+      "target_component": "aad_connect",
+      "entry_point": "Local administrator access to the Azure AD Connect server",
+      "impact": "Recovery of the AD DS connector and sync account credentials, granting both on-prem and cloud directory write access",
+      "likelihood": "Medium",
+      "likelihood_rationale": "The sync account is over-privileged by design and its credentials are recoverable from the host once admin is obtained."
+    },
+    {
+      "path_id": "AP-08",
+      "technique_id": "T1556.007",
+      "technique_name": "Modify Authentication Process: Hybrid Identity",
+      "tactic": "Persistence",
+      "target_component": "federation_proxy",
+      "entry_point": "Compromise of the federation proxy or its token-signing certificate",
+      "impact": "Forged SAML tokens accepted by Entra ID, allowing impersonation of any user including Global Administrators",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Requires Tier-0 access to the proxy or HSM, but yields durable cloud persistence that survives password resets."
+    },
+    {
+      "path_id": "AP-09",
+      "technique_id": "T1098.001",
+      "technique_name": "Account Manipulation: Additional Cloud Credentials",
+      "tactic": "Persistence",
+      "target_component": "entra_id",
+      "entry_point": "Compromised privileged cloud account or application with directory write scope",
+      "impact": "Attacker-added credentials or service principal secrets provide durable cloud access independent of the original account",
+      "likelihood": "Medium",
+      "likelihood_rationale": "PIM and Conditional Access raise the bar, but application-level credential additions are frequently unmonitored."
+    },
+    {
+      "path_id": "AP-10",
+      "technique_id": "T1550.001",
+      "technique_name": "Use Alternate Authentication Material: Application Access Token",
+      "tactic": "Lateral Movement",
+      "target_component": "entra_id",
+      "entry_point": "Token theft from an endpoint session or a compromised OAuth application",
+      "impact": "Replay of a valid access token into pam_vault and downstream SaaS without re-authentication",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Token replay bypasses MFA entirely and is only constrained by token lifetime and Conditional Access token protection."
+    },
+    {
+      "path_id": "AP-11",
+      "technique_id": "T1567",
+      "technique_name": "Exfiltration Over Web Service",
+      "tactic": "Exfiltration",
+      "target_component": "entra_id",
+      "entry_point": "Compromised cloud identity with Graph API or SaaS access",
+      "impact": "Bulk export of directory objects, mail, and files to an attacker-controlled cloud tenant over permitted HTTPS",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Blends into legitimate cloud traffic; DLP coverage of Graph and third-party SaaS is often incomplete."
+    },
+    {
+      "path_id": "AP-12",
+      "technique_id": "T1557",
+      "technique_name": "Adversary-in-the-Middle",
+      "tactic": "Collection",
+      "target_component": "federation_proxy",
+      "entry_point": "On-path position between endpoint and federation proxy or between proxy and Entra ID",
+      "impact": "Interception of session cookies and SAML assertions enabling real-time session hijack past MFA",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Requires network position or a malicious proxy, but phishing reverse-proxy kits make this routine for targeted actors."
+    },
+    {
+      "path_id": "AP-13",
+      "technique_id": "T1070.001",
+      "technique_name": "Indicator Removal: Clear Windows Event Logs",
+      "tactic": "Defense Evasion",
+      "target_component": "siem_connector",
+      "entry_point": "Administrative access to a domain controller or the SIEM forwarding host",
+      "impact": "Destruction of local event evidence to delay detection of AP-04, AP-05, and AP-06",
+      "likelihood": "Low",
+      "likelihood_rationale": "Off-host forwarding to write-once storage means local log clearing yields limited evidentiary loss."
+    },
+    {
+      "path_id": "AP-14",
+      "technique_id": "T1486",
+      "technique_name": "Data Encrypted for Impact",
+      "tactic": "Impact",
+      "target_component": "dc01",
+      "entry_point": "Domain-wide administrative access obtained through AP-04 or AP-05",
+      "impact": "Encryption of domain controllers and member servers, halting all authentication and business operations",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Depends on prior Tier-0 compromise, but ransomware affiliates reliably execute once domain admin is held."
+    },
+    {
+      "path_id": "AP-15",
+      "technique_id": "T1621",
+      "technique_name": "Multi-Factor Authentication Request Generation",
+      "tactic": "Credential Access",
+      "target_component": "mfa_gateway",
+      "entry_point": "Valid password plus repeated push notifications to the victim",
+      "impact": "MFA fatigue leads to an approved push, yielding a fully authenticated session",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Number matching materially reduces success, but legacy push enrolments and helpdesk-driven resets remain exploitable."
+    },
+    {
+      "path_id": "AP-16",
+      "technique_id": "T1098",
+      "technique_name": "Account Manipulation",
+      "tactic": "Persistence",
+      "target_component": "scim_provisioner",
+      "entry_point": "Compromise of the SCIM provisioning service principal or its bearer token",
+      "impact": "Attacker-controlled users and group memberships injected into Entra ID, including privileged group nesting",
+      "likelihood": "Low",
+      "likelihood_rationale": "The provisioning token is high-value but scoped and rotated; exploitation requires prior cloud application compromise."
+    }
+  ],
+  "mitigations": [
+    {
+      "mitigation_id": "M-01",
+      "control_id": "NIST CSF 2.0 PR.PS-01",
+      "control_name": "Configuration management \u2014 disable NTLM on ADCS, enforce Extended Protection for Authentication, HTTPS-only enrollment, and remove web enrollment where unused",
+      "addresses_technique": [
+        "T1190",
+        "T1649"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-02",
+      "control_id": "NIST CSF 2.0 PR.AA-05",
+      "control_name": "Phishing-resistant MFA (FIDO2) enforced for VPN, federation, and all privileged portals",
+      "addresses_technique": [
+        "T1078",
+        "T1110.003",
+        "T1621",
+        "T1557"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-03",
+      "control_id": "NIST CSF 2.0 PR.AA-01",
+      "control_name": "Credential lifecycle management \u2014 LAPS for local administrator accounts, gMSA for service accounts, elimination of plaintext sync credentials",
+      "addresses_technique": [
+        "T1003.003",
+        "T1552.001"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-04",
+      "control_id": "MITRE M1015 / NIST CSF 2.0 PR.AA-05",
+      "control_name": "Tiered administrative model with Privileged Access Workstations and just-in-time elevation for Tier-0 roles",
+      "addresses_technique": [
+        "T1558.001",
+        "T1486",
+        "T1078"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-05",
+      "control_id": "NIST CSF 2.0 PR.PS-02",
+      "control_name": "ADCS template hardening \u2014 remediate ESC1/ESC4/ESC8 conditions, require manager approval and authorized signatures on privileged templates",
+      "addresses_technique": [
+        "T1649",
+        "T1190"
+      ],
+      "implementation_status": "Planned",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-06",
+      "control_id": "NIST CSF 2.0 PR.AA-05",
+      "control_name": "Azure AD Connect server hardening \u2014 dedicated Tier-0 host, gMSA, no interactive administrator logon, scheduled credential rotation",
+      "addresses_technique": [
+        "T1552.001"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-07",
+      "control_id": "NIST CSF 2.0 PR.AA-01",
+      "control_name": "Token-signing and federation certificates held in HSM with dual control, short validity, and monitored rotation",
+      "addresses_technique": [
+        "T1556.007"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-08",
+      "control_id": "NIST CSF 2.0 PR.AA-05",
+      "control_name": "Entra ID Privileged Identity Management, Conditional Access enforcement, and approval-gated privileged role activation",
+      "addresses_technique": [
+        "T1098.001",
+        "T1550.001",
+        "T1098"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-09",
+      "control_id": "NIST CSF 2.0 PR.DS-05",
+      "control_name": "Egress DLP and cloud app governance monitoring for bulk identity and directory export",
+      "addresses_technique": [
+        "T1567",
+        "T1550.001"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-10",
+      "control_id": "NIST CSF 2.0 PR.DS-02",
+      "control_name": "TLS inspection and certificate pinning on federation proxy traffic with strict trust-anchor validation",
+      "addresses_technique": [
+        "T1557"
+      ],
+      "implementation_status": "Planned",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-11",
+      "control_id": "NIST CSF 2.0 DE.AE-03",
+      "control_name": "Immutable off-host log aggregation via Windows Event Forwarding to SIEM with write-once retention",
+      "addresses_technique": [
+        "T1070.001"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-12",
+      "control_id": "NIST CSF 2.0 PR.DS-11",
+      "control_name": "Offline immutable backups of domain controller system state with a tested forest recovery plan",
+      "addresses_technique": [
+        "T1486"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-13",
+      "control_id": "NIST CSF 2.0 PR.AA-05",
+      "control_name": "SCIM provisioning restricted to a dedicated service principal with least-privilege scopes and change approval",
+      "addresses_technique": [
+        "T1098"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-14",
+      "control_id": "NIST CSF 2.0 PR.AA-03",
+      "control_name": "Number-matching and contextual detail in MFA prompts with push rate limiting and alerting",
+      "addresses_technique": [
+        "T1621"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-15",
+      "control_id": "NIST CSF 2.0 ID.RA-01",
+      "control_name": "Continuous Tier-0 attack-path assessment across AD, ADCS, and Entra ID with quarterly purple-team validation",
+      "addresses_technique": [
+        "T1649",
+        "T1190"
+      ],
+      "implementation_status": "Planned",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-16",
+      "control_id": "NIST CSF 2.0 PR.AA-01",
+      "control_name": "krbtgt password rotation performed twice with replication verification and monitored change control",
+      "addresses_technique": [
+        "T1558.001"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    }
+  ],
+  "findings": [
+    {
+      "finding_id": "F-001",
+      "severity": "Critical",
+      "severity_rationale": "Unauthenticated internet exposure of ADCS web enrollment permits NTLM relay to a Tier-0 certificate, directly yielding domain compromise.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "affected_components": [
+        "enrollment_svc",
+        "adcs_server",
+        "issuing_ca"
+      ],
+      "linked_techniques": [
+        "T1190",
+        "T1649"
+      ],
+      "linked_mitigations": [
+        "M-01",
+        "M-05",
+        "M-15"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-002",
+      "severity": "High",
+      "severity_rationale": "A single valid credential plus push-based MFA yields an authenticated internal foothold with direct reachability to Tier-0 services.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H",
+      "affected_components": [
+        "vpn_client",
+        "dc01"
+      ],
+      "linked_techniques": [
+        "T1078"
+      ],
+      "linked_mitigations": [
+        "M-02",
+        "M-04"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-003",
+      "severity": "Medium",
+      "severity_rationale": "Password spraying is constrained by smart lockout and Conditional Access, but legacy authentication paths keep it viable as a credential-discovery step.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:L/A:N",
+      "affected_components": [
+        "vpn_client",
+        "mfa_gateway"
+      ],
+      "linked_techniques": [
+        "T1110.003"
+      ],
+      "linked_mitigations": [
+        "M-02",
+        "M-14"
+      ],
+      "remediation_priority": "Short-term (< 90 days)"
+    },
+    {
+      "finding_id": "F-004",
+      "severity": "Critical",
+      "severity_rationale": "Forged Kerberos tickets survive password resets and give unrevocable domain-wide persistence until krbtgt is rotated twice.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:C/C:H/I:H/A:H",
+      "affected_components": [
+        "krbtgt",
+        "dc01",
+        "dc02"
+      ],
+      "linked_techniques": [
+        "T1558.001"
+      ],
+      "linked_mitigations": [
+        "M-04",
+        "M-16"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-005",
+      "severity": "High",
+      "severity_rationale": "NTDS extraction collapses the entire on-premises credential trust in a single operation once administrative context on a DC exists.",
+      "severity_vector": "CVSS:3.1/AV:L/AC:L/PR:H/UI:N/S:C/C:H/I:H/A:H",
+      "affected_components": [
+        "ntds",
+        "dc01"
+      ],
+      "linked_techniques": [
+        "T1003.003"
+      ],
+      "linked_mitigations": [
+        "M-03",
+        "M-04"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-006",
+      "severity": "Critical",
+      "severity_rationale": "A misconfigured enrollment template lets any low-privileged user obtain a certificate that authenticates as a domain administrator.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "affected_components": [
+        "cert_template",
+        "adcs_server",
+        "issuing_ca"
+      ],
+      "linked_techniques": [
+        "T1649"
+      ],
+      "linked_mitigations": [
+        "M-05",
+        "M-15"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-007",
+      "severity": "High",
+      "severity_rationale": "The directory sync account holds write rights in both AD and Entra ID, so its credential recovery bridges the on-prem and cloud trust boundary.",
+      "severity_vector": "CVSS:3.1/AV:L/AC:L/PR:H/UI:N/S:C/C:H/I:H/A:H",
+      "affected_components": [
+        "aad_connect",
+        "dc01",
+        "entra_id"
+      ],
+      "linked_techniques": [
+        "T1552.001"
+      ],
+      "linked_mitigations": [
+        "M-06",
+        "M-03"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-008",
+      "severity": "Critical",
+      "severity_rationale": "Control of the federation token-signing key allows forging assertions for any cloud identity, including Global Administrators, and survives credential resets.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:C/C:H/I:H/A:H",
+      "affected_components": [
+        "federation_proxy",
+        "entra_id"
+      ],
+      "linked_techniques": [
+        "T1556.007"
+      ],
+      "linked_mitigations": [
+        "M-07",
+        "M-08"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-009",
+      "severity": "High",
+      "severity_rationale": "Attacker-added application secrets persist independently of the compromised account and are frequently missed by account-focused monitoring.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:N",
+      "affected_components": [
+        "entra_id",
+        "conditional_access"
+      ],
+      "linked_techniques": [
+        "T1098.001"
+      ],
+      "linked_mitigations": [
+        "M-08"
+      ],
+      "remediation_priority": "Short-term (< 90 days)"
+    },
+    {
+      "finding_id": "F-010",
+      "severity": "High",
+      "severity_rationale": "Token replay bypasses MFA entirely and reaches the privileged secrets vault, limited only by token lifetime and token-protection policy.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:N",
+      "affected_components": [
+        "entra_id",
+        "pam_vault"
+      ],
+      "linked_techniques": [
+        "T1550.001"
+      ],
+      "linked_mitigations": [
+        "M-08",
+        "M-09"
+      ],
+      "remediation_priority": "Short-term (< 90 days)"
+    },
+    {
+      "finding_id": "F-011",
+      "severity": "High",
+      "severity_rationale": "Bulk directory and SaaS export over permitted HTTPS blends with legitimate cloud traffic and DLP coverage of Graph is incomplete.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:C/C:H/I:N/A:N",
+      "affected_components": [
+        "entra_id",
+        "audit_log"
+      ],
+      "linked_techniques": [
+        "T1567"
+      ],
+      "linked_mitigations": [
+        "M-09",
+        "M-11"
+      ],
+      "remediation_priority": "Short-term (< 90 days)"
+    },
+    {
+      "finding_id": "F-012",
+      "severity": "High",
+      "severity_rationale": "Session-cookie interception on the federation path defeats MFA in real time and is achievable with commodity reverse-proxy phishing kits.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:C/C:H/I:H/A:N",
+      "affected_components": [
+        "federation_proxy",
+        "mfa_gateway"
+      ],
+      "linked_techniques": [
+        "T1557"
+      ],
+      "linked_mitigations": [
+        "M-10",
+        "M-02"
+      ],
+      "remediation_priority": "Short-term (< 90 days)"
+    },
+    {
+      "finding_id": "F-013",
+      "severity": "Low",
+      "severity_rationale": "Residual \u2014 immutable off-host forwarding to write-once SIEM storage is implemented, so local event-log clearing yields only limited evidentiary loss.",
+      "severity_vector": "CVSS:3.1/AV:L/AC:L/PR:H/UI:N/S:U/C:N/I:H/A:N",
+      "affected_components": [
+        "siem_connector",
+        "audit_log"
+      ],
+      "linked_techniques": [
+        "T1070.001"
+      ],
+      "linked_mitigations": [
+        "M-11"
+      ],
+      "remediation_priority": "Long-term (> 90 days)"
+    },
+    {
+      "finding_id": "F-014",
+      "severity": "Critical",
+      "severity_rationale": "Encryption of domain controllers halts all authentication and business operations, and recovery depends on forest-level restore capability.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:C/C:H/I:H/A:H",
+      "affected_components": [
+        "dc01",
+        "dc02",
+        "ntds"
+      ],
+      "linked_techniques": [
+        "T1486"
+      ],
+      "linked_mitigations": [
+        "M-12",
+        "M-04"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-015",
+      "severity": "Medium",
+      "severity_rationale": "Number matching and push rate limiting are implemented, but legacy push enrolments and helpdesk resets keep fatigue attacks partially viable.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:L/I:L/A:N",
+      "affected_components": [
+        "mfa_gateway",
+        "entra_id"
+      ],
+      "linked_techniques": [
+        "T1621"
+      ],
+      "linked_mitigations": [
+        "M-14",
+        "M-02"
+      ],
+      "remediation_priority": "Short-term (< 90 days)"
+    },
+    {
+      "finding_id": "F-016",
+      "severity": "Medium",
+      "severity_rationale": "The SCIM bearer token is scoped and rotated, but a compromised provisioning principal can still inject users into privileged group nesting.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:U/C:H/I:H/A:N",
+      "affected_components": [
+        "scim_provisioner",
+        "entra_id"
+      ],
+      "linked_techniques": [
+        "T1098"
+      ],
+      "linked_mitigations": [
+        "M-13",
+        "M-08"
+      ],
+      "remediation_priority": "Short-term (< 90 days)"
+    }
+  ],
+  "governance": {
+    "data_sovereignty": [
+      "United States",
+      "European Union (Ireland)"
+    ],
+    "compliance_scope": [
+      "SOC 2 Type II",
+      "ISO/IEC 27001:2022",
+      "GDPR",
+      "NIST SP 800-53 Rev 5",
+      "PCI-DSS 4.0"
+    ],
+    "third_party_dependencies": [
+      {
+        "name": "Microsoft Entra ID (Azure AD) identity platform",
+        "trust_tier": "trusted"
+      },
+      {
+        "name": "Microsoft Graph API",
+        "trust_tier": "trusted"
+      },
+      {
+        "name": "Public CRL distribution point hosting",
+        "trust_tier": "conditional"
+      },
+      {
+        "name": "Federated third-party SaaS applications (SAML/OIDC)",
+        "trust_tier": "conditional"
+      },
+      {
+        "name": "Hardware Security Module vendor for CA and token-signing keys",
+        "trust_tier": "trusted"
+      }
+    ]
+  }
+}

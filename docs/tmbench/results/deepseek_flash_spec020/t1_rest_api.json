@@ -1,0 +1,383 @@
+{
+  "spec_version": "threatmodel/0.1",
+  "architecture_id": "t1_rest_api",
+  "produced_by": "deepseek_flash v1.0 v1.0",
+  "produced_at": "2026-11-29T12:00:00Z",
+  "architecture_summary": {
+    "components": [
+      {
+        "id": "client",
+        "role": "external API client",
+        "trust_zone": "untrusted external"
+      },
+      {
+        "id": "api_gateway",
+        "role": "ingress / API gateway",
+        "trust_zone": "gateway"
+      },
+      {
+        "id": "auth_service",
+        "role": "authentication and authorization service",
+        "trust_zone": "auth"
+      },
+      {
+        "id": "redis_cache",
+        "role": "data store (session/token cache)",
+        "trust_zone": "auth"
+      },
+      {
+        "id": "app_server",
+        "role": "compute / application backend",
+        "trust_zone": "app"
+      }
+    ],
+    "trust_boundaries": [
+      "Internet to Gateway Layer (API Client to API Gateway)",
+      "Gateway Layer to Auth Layer (API Gateway to Auth Service)",
+      "Auth Layer to Redis Cache (Auth Service to Redis)",
+      "Gateway Layer to App Layer (API Gateway to App Server)"
+    ],
+    "data_classification": "confidential",
+    "operational_context": "Cloud-hosted, internet-facing multi-tier REST API with gateway, authentication, cache, and application tiers."
+  },
+  "threat_actors": [
+    {
+      "name": "External opportunistic attacker",
+      "motivation": "Financial gain through data theft, credential resale, or service disruption",
+      "capability_tier": "opportunistic",
+      "initial_access_vector": "Exploitation of exposed API endpoints, credential stuffing, or token interception",
+      "non_capabilities": [
+        "No physical access to datacenter or cloud hardware",
+        "No pre-existing insider knowledge of internal architecture",
+        "No zero-day exploit budget",
+        "Cannot directly reach Redis or App Server without compromising gateway or auth tier"
+      ]
+    },
+    {
+      "name": "Malicious or negligent insider",
+      "motivation": "Data exfiltration, sabotage, or privilege abuse",
+      "capability_tier": "targeted",
+      "initial_access_vector": "Compromised employee credentials or authorized cloud console access",
+      "non_capabilities": [
+        "No external internet-scale attack capability",
+        "Cannot modify client devices or external networks",
+        "Limited by least-privilege IAM and audit logging",
+        "No physical access to cloud provider facilities"
+      ]
+    }
+  ],
+  "attack_paths": [
+    {
+      "path_id": "P-001",
+      "technique_id": "T1190",
+      "technique_name": "Exploit Public-Facing Application",
+      "tactic": "Initial Access",
+      "target_component": "api_gateway",
+      "entry_point": "Public HTTPS endpoint exposed by API Gateway",
+      "impact": "Unauthorized access to backend APIs, potential data exfiltration or service disruption",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Gateway is internet-facing and high-value, but WAF, rate limiting, and patch cadence reduce exploitability."
+    },
+    {
+      "path_id": "P-002",
+      "technique_id": "T1078",
+      "technique_name": "Valid Accounts",
+      "tactic": "Initial Access",
+      "target_component": "auth_service",
+      "entry_point": "API Gateway forwards stolen or guessed credentials to Auth Service login/token endpoint",
+      "impact": "Account takeover and issuance of valid tokens for App Server access",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Credential stuffing is common against internet APIs, but MFA and lockout policies are partially implemented."
+    },
+    {
+      "path_id": "P-003",
+      "technique_id": "T1552",
+      "technique_name": "Unsecured Credentials",
+      "tactic": "Credential Access",
+      "target_component": "redis_cache",
+      "entry_point": "Auth Service to Redis cache connection; cache contents at rest",
+      "impact": "Theft of session tokens or service credentials leading to session hijacking",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Redis is internal but may lack strong auth/encryption; segmentation and ACLs are partial."
+    },
+    {
+      "path_id": "P-004",
+      "technique_id": "T1557",
+      "technique_name": "Adversary-in-the-Middle",
+      "tactic": "Credential Access",
+      "target_component": "api_gateway",
+      "entry_point": "Network path between API Client and API Gateway (data in transit)",
+      "impact": "Interception of bearer tokens or credentials, enabling impersonation",
+      "likelihood": "Low",
+      "likelihood_rationale": "TLS 1.2+ with HSTS is enforced, but legacy clients or internal plaintext hops could weaken protection."
+    },
+    {
+      "path_id": "P-005",
+      "technique_id": "T1550",
+      "technique_name": "Use Alternate Authentication Material",
+      "tactic": "Lateral Movement",
+      "target_component": "app_server",
+      "entry_point": "API Gateway to App Server using a stolen bearer token or session cookie",
+      "impact": "Unauthorized access to application data and operations",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Token replay is feasible if tokens are long-lived or not bound, but scoping and short TTL are partial."
+    },
+    {
+      "path_id": "P-006",
+      "technique_id": "T1499",
+      "technique_name": "Endpoint Denial of Service",
+      "tactic": "Impact",
+      "target_component": "api_gateway",
+      "entry_point": "Public API endpoint",
+      "impact": "Degradation or outage of API services",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Volumetric attacks are mitigated by rate limiting, but application-layer floods remain possible."
+    }
+  ],
+  "mitigations": [
+    {
+      "mitigation_id": "M-001",
+      "control_id": "NIST CSF 2.0 PR.AA-03",
+      "control_name": "Enforce strong authentication and MFA for API clients and administrators",
+      "addresses_technique": [
+        "T1190",
+        "T1078",
+        "T1550"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-002",
+      "control_id": "NIST CSF 2.0 PR.DS-02",
+      "control_name": "Enforce TLS 1.2+ with HSTS for all external and internal API traffic",
+      "addresses_technique": [
+        "T1557",
+        "T1190"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-003",
+      "control_id": "NIST CSF 2.0 PR.DS-01",
+      "control_name": "Encrypt Redis cache at rest and restrict cache access with ACLs",
+      "addresses_technique": [
+        "T1552"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-004",
+      "control_id": "NIST CSF 2.0 PR.AA-05",
+      "control_name": "Least-privilege authorization and token scoping between gateway, auth, and app",
+      "addresses_technique": [
+        "T1078",
+        "T1550"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-005",
+      "control_id": "NIST CSF 2.0 PR.IR-01",
+      "control_name": "Network segmentation and private subnets for Auth Service, Redis, and App Server",
+      "addresses_technique": [
+        "T1190",
+        "T1552",
+        "T1550",
+        "T1557"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-006",
+      "control_id": "NIST CSF 2.0 PR.PS-04",
+      "control_name": "Centralized audit logging and anomaly detection for auth and gateway events",
+      "addresses_technique": [
+        "T1078",
+        "T1550",
+        "T1499"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-007",
+      "control_id": "CIS Control 16.13",
+      "control_name": "Conduct application penetration testing and secure code review for gateway and auth",
+      "addresses_technique": [
+        "T1190"
+      ],
+      "implementation_status": "Planned",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-008",
+      "control_id": "MITRE M1037",
+      "control_name": "Rate limiting and WAF filtering at API Gateway",
+      "addresses_technique": [
+        "T1499",
+        "T1190"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-009",
+      "control_id": "NIST CSF 2.0 PR.AA-01",
+      "control_name": "Credential rotation and secrets management for service accounts",
+      "addresses_technique": [
+        "T1552",
+        "T1078"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-010",
+      "control_id": "MITRE M1041",
+      "control_name": "Token binding and short-lived session tokens",
+      "addresses_technique": [
+        "T1552",
+        "T1550"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    }
+  ],
+  "findings": [
+    {
+      "finding_id": "F-001",
+      "severity": "High",
+      "severity_rationale": "High because a public-facing gateway exploit could yield backend access, but AC:H and WAF/rate limiting reduce likelihood; rating matches the CVSS 3.1 base score of 8.1.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "affected_components": [
+        "api_gateway"
+      ],
+      "linked_techniques": [
+        "T1190"
+      ],
+      "linked_mitigations": [
+        "M-001",
+        "M-002",
+        "M-005",
+        "M-007",
+        "M-008"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-002",
+      "severity": "High",
+      "severity_rationale": "High because valid accounts can issue tokens and reach App Server data, but MFA and anomaly detection are partial; rating matches the CVSS 3.1 base score of 7.4.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:N",
+      "affected_components": [
+        "auth_service"
+      ],
+      "linked_techniques": [
+        "T1078"
+      ],
+      "linked_mitigations": [
+        "M-001",
+        "M-004",
+        "M-006",
+        "M-009"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-003",
+      "severity": "High",
+      "severity_rationale": "High because cache compromise exposes session tokens enabling account takeover, though segmentation and ACLs are partial; rating matches the CVSS 3.1 base score of 8.0.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:N",
+      "affected_components": [
+        "redis_cache"
+      ],
+      "linked_techniques": [
+        "T1552"
+      ],
+      "linked_mitigations": [
+        "M-003",
+        "M-005",
+        "M-009",
+        "M-010"
+      ],
+      "remediation_priority": "Short-term (< 90 days)"
+    },
+    {
+      "finding_id": "F-004",
+      "severity": "Medium",
+      "severity_rationale": "Medium because TLS enforcement makes interception difficult, but legacy clients or internal plaintext hops could expose tokens; rating matches the CVSS 3.1 base score of 5.2.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:H/I:N/A:N",
+      "affected_components": [
+        "api_gateway"
+      ],
+      "linked_techniques": [
+        "T1557"
+      ],
+      "linked_mitigations": [
+        "M-002",
+        "M-005"
+      ],
+      "remediation_priority": "Short-term (< 90 days)"
+    },
+    {
+      "finding_id": "F-005",
+      "severity": "High",
+      "severity_rationale": "High because a stolen bearer token can be replayed to the App Server, but token scoping and short TTL reduce impact; rating matches the CVSS 3.1 base score of 8.0.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:N",
+      "affected_components": [
+        "app_server"
+      ],
+      "linked_techniques": [
+        "T1550"
+      ],
+      "linked_mitigations": [
+        "M-001",
+        "M-004",
+        "M-006",
+        "M-010"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-006",
+      "severity": "Medium",
+      "severity_rationale": "Medium because rate limiting and WAF absorb volumetric attempts, but application-layer floods can still degrade availability; rating matches the CVSS 3.1 base score of 5.8.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "affected_components": [
+        "api_gateway"
+      ],
+      "linked_techniques": [
+        "T1499"
+      ],
+      "linked_mitigations": [
+        "M-006",
+        "M-008"
+      ],
+      "remediation_priority": "Short-term (< 90 days)"
+    }
+  ],
+  "governance": {
+    "data_sovereignty": [
+      "United States"
+    ],
+    "compliance_scope": [
+      "SOC 2 Type II",
+      "ISO/IEC 27001:2022"
+    ],
+    "third_party_dependencies": [
+      {
+        "name": "Cloud infrastructure provider (compute, network, managed Redis)",
+        "trust_tier": "trusted"
+      },
+      {
+        "name": "Public certificate authority for TLS certificates",
+        "trust_tier": "trusted"
+      }
+    ]
+  }
+}

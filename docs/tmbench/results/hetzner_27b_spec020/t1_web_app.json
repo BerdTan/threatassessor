@@ -1,0 +1,264 @@
+{
+  "spec_version": "threatmodel/0.1",
+  "architecture_id": "t1_web_app",
+  "produced_by": "hetzner_27b v1.0 v1.0",
+  "produced_at": "2026-11-29T12:00:00Z",
+  "architecture_summary": {
+    "components": [
+      {
+        "id": "browser",
+        "role": "client",
+        "trust_zone": "untrusted"
+      },
+      {
+        "id": "nginx",
+        "role": "ingress",
+        "trust_zone": "edge"
+      },
+      {
+        "id": "flask_api",
+        "role": "compute",
+        "trust_zone": "application"
+      },
+      {
+        "id": "postgresql",
+        "role": "data_store",
+        "trust_zone": "data"
+      }
+    ],
+    "trust_boundaries": [
+      "browser-to-nginx (untrusted to edge)",
+      "nginx-to-flask_api (edge to application)",
+      "flask_api-to-postgresql (application to data)"
+    ],
+    "data_classification": "confidential",
+    "operational_context": "cloud-hosted web application with reverse proxy, application server, and relational database"
+  },
+  "threat_actors": [
+    {
+      "name": "External Opportunistic Attacker",
+      "motivation": "Financial gain through data theft or service disruption",
+      "capability_tier": "opportunistic",
+      "initial_access_vector": "Exploiting unpatched vulnerabilities in Nginx or Flask API",
+      "non_capabilities": [
+        "No physical access to data center",
+        "No pre-existing insider knowledge",
+        "No zero-day exploit budget",
+        "No ability to bypass network perimeter directly"
+      ]
+    },
+    {
+      "name": "Insider Threat",
+      "motivation": "Malicious intent or negligence leading to data exposure",
+      "capability_tier": "targeted",
+      "initial_access_vector": "Valid credentials for application or database access",
+      "non_capabilities": [
+        "No ability to modify source code without code review",
+        "No access to infrastructure management plane",
+        "Limited to permissions granted by role"
+      ]
+    }
+  ],
+  "attack_paths": [
+    {
+      "path_id": "AP-001",
+      "technique_id": "T1190",
+      "technique_name": "Exploit Public-Facing Application",
+      "tactic": "Initial Access",
+      "target_component": "nginx",
+      "entry_point": "Public-facing Nginx reverse proxy",
+      "impact": "Remote code execution or denial of service on edge layer",
+      "likelihood": "High",
+      "likelihood_rationale": "Nginx is a common target for opportunistic scanning and exploitation"
+    },
+    {
+      "path_id": "AP-002",
+      "technique_id": "T1059.004",
+      "technique_name": "Command and Scripting Interpreter: Unix Shell",
+      "tactic": "Execution",
+      "target_component": "flask_api",
+      "entry_point": "Flask API server via command injection vulnerability",
+      "impact": "Arbitrary command execution on application server",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Flask applications are susceptible to command injection if input validation is insufficient"
+    },
+    {
+      "path_id": "AP-003",
+      "technique_id": "T1190",
+      "technique_name": "Exploit Public-Facing Application",
+      "tactic": "Initial Access",
+      "target_component": "flask_api",
+      "entry_point": "Flask API server via SQL injection",
+      "impact": "Unauthorized access to database and data exfiltration",
+      "likelihood": "High",
+      "likelihood_rationale": "SQL injection is a prevalent attack vector for web applications"
+    },
+    {
+      "path_id": "AP-004",
+      "technique_id": "T1078",
+      "technique_name": "Valid Accounts",
+      "tactic": "Initial Access",
+      "target_component": "postgresql",
+      "entry_point": "PostgreSQL database via compromised credentials",
+      "impact": "Direct access to sensitive data and potential data tampering",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Credential theft or reuse can lead to direct database access"
+    },
+    {
+      "path_id": "AP-005",
+      "technique_id": "T1041",
+      "technique_name": "Exfiltration Over C2 Channel",
+      "tactic": "Exfiltration",
+      "target_component": "flask_api",
+      "entry_point": "Flask API server via outbound HTTP requests",
+      "impact": "Exfiltration of sensitive data to external attacker-controlled server",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Compromised application server can be used to exfiltrate data over the network"
+    }
+  ],
+  "mitigations": [
+    {
+      "mitigation_id": "M-001",
+      "control_id": "NIST CSF 2.0 PR.AA-05",
+      "control_name": "Access permissions managed",
+      "addresses_technique": [
+        "T1190"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-002",
+      "control_id": "CIS Control 5.1",
+      "control_name": "Input validation and sanitization",
+      "addresses_technique": [
+        "T1059.004",
+        "T1190"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-003",
+      "control_id": "NIST CSF 2.0 PR.AC-04",
+      "control_name": "Access to local and remote systems is managed",
+      "addresses_technique": [
+        "T1078"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-004",
+      "control_id": "CIS Control 13.1",
+      "control_name": "Network traffic is monitored and controlled",
+      "addresses_technique": [
+        "T1041"
+      ],
+      "implementation_status": "Planned",
+      "residual_risk": "High"
+    }
+  ],
+  "findings": [
+    {
+      "finding_id": "F-001",
+      "severity": "High",
+      "severity_rationale": "High likelihood of exploitation due to public-facing nature and potential for remote code execution; residual risk after controls is medium.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "nginx"
+      ],
+      "linked_techniques": [
+        "T1190"
+      ],
+      "linked_mitigations": [
+        "M-001"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-002",
+      "severity": "High",
+      "severity_rationale": "Command injection can lead to full system compromise; partial implementation of input validation leaves residual risk.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "flask_api"
+      ],
+      "linked_techniques": [
+        "T1059.004"
+      ],
+      "linked_mitigations": [
+        "M-002"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-003",
+      "severity": "Critical",
+      "severity_rationale": "SQL injection can lead to complete data breach; high impact on confidentiality and integrity; residual risk is high due to partial controls.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "flask_api",
+        "postgresql"
+      ],
+      "linked_techniques": [
+        "T1190"
+      ],
+      "linked_mitigations": [
+        "M-002"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-004",
+      "severity": "Medium",
+      "severity_rationale": "Valid account misuse can lead to data access; implemented access controls reduce risk to low residual.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "postgresql"
+      ],
+      "linked_techniques": [
+        "T1078"
+      ],
+      "linked_mitigations": [
+        "M-003"
+      ],
+      "remediation_priority": "Short-term"
+    },
+    {
+      "finding_id": "F-005",
+      "severity": "Medium",
+      "severity_rationale": "Data exfiltration is possible if application server is compromised; planned network monitoring controls will reduce risk.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "flask_api"
+      ],
+      "linked_techniques": [
+        "T1041"
+      ],
+      "linked_mitigations": [
+        "M-004"
+      ],
+      "remediation_priority": "Short-term"
+    }
+  ],
+  "governance": {
+    "data_sovereignty": [
+      "EU"
+    ],
+    "compliance_scope": [
+      "GDPR",
+      "ISO 27001"
+    ],
+    "third_party_dependencies": [
+      {
+        "name": "Cloud Provider",
+        "trust_tier": "trusted"
+      },
+      {
+        "name": "PostgreSQL",
+        "trust_tier": "trusted"
+      }
+    ]
+  }
+}

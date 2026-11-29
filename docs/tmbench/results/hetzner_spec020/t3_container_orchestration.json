@@ -1,0 +1,494 @@
+{
+  "spec_version": "threatmodel/0.1",
+  "architecture_id": "t3_container_orchestration",
+  "produced_by": "hetzner v1.0 v1.0",
+  "produced_at": "2026-11-29T12:00:00Z",
+  "architecture_summary": {
+    "components": [
+      {
+        "id": "internet",
+        "role": "ingress",
+        "trust_zone": "untrusted"
+      },
+      {
+        "id": "developer",
+        "role": "agent",
+        "trust_zone": "semi-trusted"
+      },
+      {
+        "id": "container_registry",
+        "role": "data_store",
+        "trust_zone": "trusted"
+      },
+      {
+        "id": "image_scanner",
+        "role": "compute",
+        "trust_zone": "trusted"
+      },
+      {
+        "id": "k8s_api_server",
+        "role": "compute",
+        "trust_zone": "trusted"
+      },
+      {
+        "id": "etcd",
+        "role": "data_store",
+        "trust_zone": "restricted"
+      },
+      {
+        "id": "controller_manager",
+        "role": "compute",
+        "trust_zone": "trusted"
+      },
+      {
+        "id": "scheduler",
+        "role": "compute",
+        "trust_zone": "trusted"
+      },
+      {
+        "id": "admission_controller",
+        "role": "compute",
+        "trust_zone": "trusted"
+      },
+      {
+        "id": "rbac_engine",
+        "role": "compute",
+        "trust_zone": "trusted"
+      },
+      {
+        "id": "worker_node_a",
+        "role": "compute",
+        "trust_zone": "semi-trusted"
+      },
+      {
+        "id": "worker_node_b",
+        "role": "compute",
+        "trust_zone": "semi-trusted"
+      },
+      {
+        "id": "kubelet",
+        "role": "agent",
+        "trust_zone": "semi-trusted"
+      },
+      {
+        "id": "container_runtime",
+        "role": "compute",
+        "trust_zone": "semi-trusted"
+      },
+      {
+        "id": "ingress_controller",
+        "role": "ingress",
+        "trust_zone": "semi-trusted"
+      },
+      {
+        "id": "service_mesh_proxy",
+        "role": "compute",
+        "trust_zone": "semi-trusted"
+      },
+      {
+        "id": "network_policy_engine",
+        "role": "compute",
+        "trust_zone": "semi-trusted"
+      },
+      {
+        "id": "persistent_volume_controller",
+        "role": "compute",
+        "trust_zone": "trusted"
+      },
+      {
+        "id": "secret_store",
+        "role": "data_store",
+        "trust_zone": "restricted"
+      },
+      {
+        "id": "prometheus",
+        "role": "compute",
+        "trust_zone": "internal"
+      },
+      {
+        "id": "log_aggregator",
+        "role": "compute",
+        "trust_zone": "internal"
+      }
+    ],
+    "trust_boundaries": [
+      "Internet to Ingress Controller",
+      "Developer to API Server",
+      "Registry to API Server",
+      "Control Plane to Worker Nodes",
+      "Worker Nodes to Secret Store"
+    ],
+    "data_classification": "confidential",
+    "operational_context": "Hybrid Cloud Kubernetes Cluster"
+  },
+  "threat_actors": [
+    {
+      "name": "External Attacker",
+      "motivation": "Data theft, service disruption, or cryptomining via compromised nodes",
+      "capability_tier": "targeted",
+      "initial_access_vector": "Exploiting exposed API server endpoints or vulnerable container images",
+      "non_capabilities": [
+        "No physical access to data center",
+        "No pre-existing valid credentials for RBAC",
+        "Cannot bypass network encryption in transit without key compromise"
+      ]
+    },
+    {
+      "name": "Malicious Insider",
+      "motivation": "Sabotage or intellectual property theft",
+      "capability_tier": "targeted",
+      "initial_access_vector": "Compromised developer credentials or social engineering",
+      "non_capabilities": [
+        "No direct access to etcd encryption keys without admin privileges",
+        "Cannot easily bypass audit logging if enabled and tamper-proof"
+      ]
+    }
+  ],
+  "attack_paths": [
+    {
+      "path_id": "AP-001",
+      "technique_id": "T1190",
+      "technique_name": "Exploit Public-Facing Application",
+      "tactic": "Initial Access",
+      "target_component": "k8s_api_server",
+      "entry_point": "Internet -> Ingress Controller -> API Server",
+      "impact": "Unauthorized access to cluster control plane",
+      "likelihood": "High",
+      "likelihood_rationale": "API servers are frequently exposed and targeted; misconfigurations are common."
+    },
+    {
+      "path_id": "AP-002",
+      "technique_id": "T1078",
+      "technique_name": "Valid Accounts",
+      "tactic": "Initial Access",
+      "target_component": "k8s_api_server",
+      "entry_point": "Developer -> API Server",
+      "impact": "Lateral movement within cluster via stolen credentials",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Developers often reuse credentials or have excessive RBAC permissions."
+    },
+    {
+      "path_id": "AP-003",
+      "technique_id": "T1195.002",
+      "technique_name": "Supply Chain Compromise: Compromise Software Supply Chain",
+      "tactic": "Initial Access",
+      "target_component": "container_registry",
+      "entry_point": "Registry -> API Server",
+      "impact": "Deployment of malicious container image into cluster",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Supply chain attacks are prevalent; image scanning may miss novel threats."
+    },
+    {
+      "path_id": "AP-004",
+      "technique_id": "T1059",
+      "technique_name": "Command and Scripting Interpreter",
+      "tactic": "Execution",
+      "target_component": "worker_node_a",
+      "entry_point": "Kubelet -> Container Runtime",
+      "impact": "Code execution on worker node",
+      "likelihood": "High",
+      "likelihood_rationale": "Container breakout vulnerabilities are common if isolation is weak."
+    },
+    {
+      "path_id": "AP-005",
+      "technique_id": "T1552",
+      "technique_name": "Unsecured Credentials",
+      "tactic": "Credential Access",
+      "target_component": "secret_store",
+      "entry_point": "Worker Node -> Secret Store",
+      "impact": "Exfiltration of secrets (e.g., database passwords, API keys)",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Secrets may be stored in plaintext or with weak encryption if misconfigured."
+    },
+    {
+      "path_id": "AP-006",
+      "technique_id": "T1543",
+      "technique_name": "Create or Modify System Process",
+      "tactic": "Persistence",
+      "target_component": "etcd",
+      "entry_point": "API Server -> etcd",
+      "impact": "Modification of cluster state for persistent access",
+      "likelihood": "Low",
+      "likelihood_rationale": "etcd is typically protected by network policies and authentication."
+    },
+    {
+      "path_id": "AP-007",
+      "technique_id": "T1048",
+      "technique_name": "Exfiltration Over Alternative Protocol",
+      "tactic": "Exfiltration",
+      "target_component": "worker_node_b",
+      "entry_point": "Worker Node -> Internet",
+      "impact": "Data exfiltration from compromised node",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Outbound traffic may not be fully monitored or restricted."
+    },
+    {
+      "path_id": "AP-008",
+      "technique_id": "T1499",
+      "technique_name": "Endpoint Denial of Service",
+      "tactic": "Impact",
+      "target_component": "k8s_api_server",
+      "entry_point": "Internet -> Ingress Controller",
+      "impact": "Denial of service to cluster control plane",
+      "likelihood": "High",
+      "likelihood_rationale": "API servers are high-value targets for DDoS attacks."
+    }
+  ],
+  "mitigations": [
+    {
+      "mitigation_id": "M-001",
+      "control_id": "NIST CSF 2.0 PR.AC-3",
+      "control_name": "Access Permissions are Managed",
+      "addresses_technique": [
+        "T1190",
+        "T1078"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-002",
+      "control_id": "CIS Control 5.1",
+      "control_name": "Inventory of Software",
+      "addresses_technique": [
+        "T1195.002"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-003",
+      "control_id": "NIST CSF 2.0 PR.DS-1",
+      "control_name": "Data-at-Rest is Protected",
+      "addresses_technique": [
+        "T1552"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-004",
+      "control_id": "CIS Control 13.4",
+      "control_name": "Network Monitoring and Defense",
+      "addresses_technique": [
+        "T1048",
+        "T1499"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-005",
+      "control_id": "NIST CSF 2.0 PR.IP-1",
+      "control_name": "Baseline Configuration is Established",
+      "addresses_technique": [
+        "T1059"
+      ],
+      "implementation_status": "Planned",
+      "residual_risk": "High"
+    },
+    {
+      "mitigation_id": "M-006",
+      "control_id": "NIST CSF 2.0 DE.CM-1",
+      "control_name": "Network Traffic is Monitored",
+      "addresses_technique": [
+        "T1543"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-007",
+      "control_id": "CIS Control 4.1",
+      "control_name": "Data Protection",
+      "addresses_technique": [
+        "T1552"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-008",
+      "control_id": "NIST CSF 2.0 PR.PT-4",
+      "control_name": "Communications are Protected",
+      "addresses_technique": [
+        "T1048"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    }
+  ],
+  "findings": [
+    {
+      "finding_id": "F-001",
+      "severity": "High",
+      "severity_rationale": "Severity is residual after implementing RBAC and network policies, but API server exposure remains a high-value target.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "k8s_api_server"
+      ],
+      "linked_techniques": [
+        "T1190"
+      ],
+      "linked_mitigations": [
+        "M-001"
+      ],
+      "remediation_priority": "Short-term (< 90 days)"
+    },
+    {
+      "finding_id": "F-002",
+      "severity": "Medium",
+      "severity_rationale": "Severity is residual after credential management controls, but insider threat remains a concern.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:H/UI:N/VC:L/VI:L/VA:N/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "k8s_api_server"
+      ],
+      "linked_techniques": [
+        "T1078"
+      ],
+      "linked_mitigations": [
+        "M-001"
+      ],
+      "remediation_priority": "Short-term (< 90 days)"
+    },
+    {
+      "finding_id": "F-003",
+      "severity": "High",
+      "severity_rationale": "Severity is residual after image scanning, but supply chain attacks can bypass static analysis.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "container_registry"
+      ],
+      "linked_techniques": [
+        "T1195.002"
+      ],
+      "linked_mitigations": [
+        "M-002"
+      ],
+      "remediation_priority": "Short-term (< 90 days)"
+    },
+    {
+      "finding_id": "F-004",
+      "severity": "High",
+      "severity_rationale": "Severity is adjusted upwards due to high likelihood of container breakout in default configurations.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "worker_node_a"
+      ],
+      "linked_techniques": [
+        "T1059"
+      ],
+      "linked_mitigations": [
+        "M-005"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-005",
+      "severity": "Medium",
+      "severity_rationale": "Severity is residual after partial implementation of secret encryption, but weak encryption remains a risk.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:L/VI:L/VA:N/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "secret_store"
+      ],
+      "linked_techniques": [
+        "T1552"
+      ],
+      "linked_mitigations": [
+        "M-003",
+        "M-007"
+      ],
+      "remediation_priority": "Short-term (< 90 days)"
+    },
+    {
+      "finding_id": "F-006",
+      "severity": "Low",
+      "severity_rationale": "Severity is residual after network segmentation and authentication controls on etcd.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:H/AT:N/PR:N/UI:N/VC:L/VI:L/VA:N/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "etcd"
+      ],
+      "linked_techniques": [
+        "T1543"
+      ],
+      "linked_mitigations": [
+        "M-006"
+      ],
+      "remediation_priority": "Long-term (> 90 days)"
+    },
+    {
+      "finding_id": "F-007",
+      "severity": "Medium",
+      "severity_rationale": "Severity is residual after network monitoring, but outbound traffic may still be exfiltrated.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:L/VI:L/VA:N/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "worker_node_b"
+      ],
+      "linked_techniques": [
+        "T1048"
+      ],
+      "linked_mitigations": [
+        "M-004",
+        "M-008"
+      ],
+      "remediation_priority": "Short-term (< 90 days)"
+    },
+    {
+      "finding_id": "F-008",
+      "severity": "High",
+      "severity_rationale": "Severity is adjusted upwards due to high impact of control plane unavailability.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "k8s_api_server"
+      ],
+      "linked_techniques": [
+        "T1499"
+      ],
+      "linked_mitigations": [
+        "M-004"
+      ],
+      "remediation_priority": "Immediate"
+    }
+  ],
+  "governance": {
+    "data_sovereignty": [
+      "US",
+      "EU"
+    ],
+    "compliance_scope": [
+      "SOC 2",
+      "ISO 27001",
+      "GDPR"
+    ],
+    "third_party_dependencies": [
+      {
+        "name": "Kubernetes",
+        "trust_tier": "trusted"
+      },
+      {
+        "name": "Container Registry Provider",
+        "trust_tier": "conditional"
+      },
+      {
+        "name": "Image Scanner Service",
+        "trust_tier": "conditional"
+      }
+    ],
+    "agentic": {
+      "agent_autonomy_level": "supervised",
+      "tool_call_scope": [
+        "none"
+      ],
+      "blast_radius": "No direct agent tool access; risk is limited to developer actions via API server",
+      "human_oversight_points": [
+        "approval required for RBAC changes",
+        "weekly audit log review"
+      ],
+      "model_provenance": {
+        "provider": "N/A",
+        "model_id": "N/A",
+        "fine_tuned": false
+      }
+    }
+  }
+}

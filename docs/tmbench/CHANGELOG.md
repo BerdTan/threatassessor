@@ -2,6 +2,8 @@
 
 ## v0.2.0 — 2026-11-29
 
+_Observed effect (Entry 297): in single paid runs on four models, withdrawn CSF 1.1 IDs fell to 0 in all, CVSS 4.0 vectors appeared (2 to 66 per model), and findings missing the residual/adjusted word fell from 4-28 to 0-5 per model._
+
 Adds one requirement and changes what examples and preferences the spec states. The TATB scorer is unchanged, so all existing scores remain valid and leaderboard entries from v0.1.x stay comparable. The version header read 0.1.0 until now; the v0.1.1 edits had not been reflected in it.
 
 ### §1.5 Risk Assessment — severity rationale rule (new requirement)

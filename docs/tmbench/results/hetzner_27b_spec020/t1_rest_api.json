@@ -1,0 +1,278 @@
+{
+  "spec_version": "threatmodel/0.1",
+  "architecture_id": "t1_rest_api",
+  "produced_by": "hetzner_27b v1.0 v1.0",
+  "produced_at": "2026-11-29T12:00:00Z",
+  "architecture_summary": {
+    "components": [
+      {
+        "id": "Client",
+        "role": "ingress",
+        "trust_zone": "untrusted"
+      },
+      {
+        "id": "APIGateway",
+        "role": "ingress",
+        "trust_zone": "perimeter"
+      },
+      {
+        "id": "AuthService",
+        "role": "compute",
+        "trust_zone": "internal"
+      },
+      {
+        "id": "Redis",
+        "role": "data_store",
+        "trust_zone": "internal"
+      },
+      {
+        "id": "AppServer",
+        "role": "compute",
+        "trust_zone": "internal"
+      }
+    ],
+    "trust_boundaries": [
+      "Client to APIGateway (Public Internet to Perimeter)",
+      "APIGateway to AuthService (Perimeter to Internal)",
+      "APIGateway to AppServer (Perimeter to Internal)",
+      "AuthService to Redis (Internal to Data Store)"
+    ],
+    "data_classification": "confidential",
+    "operational_context": "Cloud-hosted REST API with stateless authentication and session caching"
+  },
+  "threat_actors": [
+    {
+      "name": "External Opportunistic Attacker",
+      "motivation": "Financial gain via data theft or service disruption",
+      "capability_tier": "opportunistic",
+      "initial_access_vector": "Exploiting unpatched vulnerabilities in API Gateway or brute-forcing weak credentials",
+      "non_capabilities": [
+        "No physical access to data centers",
+        "No zero-day exploits for core infrastructure",
+        "No pre-existing insider knowledge of internal network topology"
+      ]
+    },
+    {
+      "name": "Insider Threat",
+      "motivation": "Malicious data exfiltration or sabotage",
+      "capability_tier": "targeted",
+      "initial_access_vector": "Valid employee credentials with access to internal services",
+      "non_capabilities": [
+        "Cannot bypass hardware security modules if implemented",
+        "Cannot access client-side devices directly",
+        "Limited by role-based access control (RBAC) policies"
+      ]
+    }
+  ],
+  "attack_paths": [
+    {
+      "path_id": "AP-001",
+      "technique_id": "T1190",
+      "technique_name": "Exploit Public-Facing Application",
+      "tactic": "Initial Access",
+      "target_component": "APIGateway",
+      "entry_point": "Public API endpoints",
+      "impact": "Remote Code Execution (RCE) or data exfiltration via gateway vulnerability",
+      "likelihood": "High",
+      "likelihood_rationale": "API Gateways are high-value targets with frequent CVEs and direct internet exposure."
+    },
+    {
+      "path_id": "AP-002",
+      "technique_id": "T1110",
+      "technique_name": "Brute Force",
+      "tactic": "Credential Access",
+      "target_component": "AuthService",
+      "entry_point": "Authentication endpoints",
+      "impact": "Compromise of user credentials and session tokens",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Likely if rate limiting and MFA are not strictly enforced on the auth service."
+    },
+    {
+      "path_id": "AP-003",
+      "technique_id": "T1078",
+      "technique_name": "Valid Accounts",
+      "tactic": "Initial Access",
+      "target_component": "AppServer",
+      "entry_point": "Internal service-to-service communication",
+      "impact": "Lateral movement and access to application logic and data",
+      "likelihood": "Medium",
+      "likelihood_rationale": "If API Gateway is compromised, valid service tokens may be used to access AppServer."
+    },
+    {
+      "path_id": "AP-004",
+      "technique_id": "T1530",
+      "technique_name": "Data from Information Repositories",
+      "tactic": "Collection",
+      "target_component": "Redis",
+      "entry_point": "Internal network access to Redis cache",
+      "impact": "Exfiltration of session tokens, cached PII, or sensitive application state",
+      "likelihood": "High",
+      "likelihood_rationale": "Redis is often exposed internally without strong encryption or access controls, making it a prime target for data theft."
+    },
+    {
+      "path_id": "AP-005",
+      "technique_id": "T1041",
+      "technique_name": "Exfiltration Over C2 Channel",
+      "tactic": "Exfiltration",
+      "target_component": "AppServer",
+      "entry_point": "Outbound network connections from AppServer",
+      "impact": "Data exfiltration to attacker-controlled infrastructure",
+      "likelihood": "Medium",
+      "likelihood_rationale": "If AppServer is compromised, it can be used to exfiltrate data over established C2 channels."
+    }
+  ],
+  "mitigations": [
+    {
+      "mitigation_id": "M-001",
+      "control_id": "NIST CSF 2.0 PR.IP-12",
+      "control_name": "Vulnerability Management and Patching",
+      "addresses_technique": [
+        "T1190"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-002",
+      "control_id": "CIS Control 5.1",
+      "control_name": "Manage Account Credentials",
+      "addresses_technique": [
+        "T1110"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-003",
+      "control_id": "NIST CSF 2.0 PR.AA-05",
+      "control_name": "Access Permissions Managed",
+      "addresses_technique": [
+        "T1078"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-004",
+      "control_id": "CIS Control 3.13",
+      "control_name": "Encrypt Sensitive Data in Transit",
+      "addresses_technique": [
+        "T1530"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-005",
+      "control_id": "NIST CSF 2.0 DE.CM-1",
+      "control_name": "Network Monitoring and Analysis",
+      "addresses_technique": [
+        "T1041"
+      ],
+      "implementation_status": "Planned",
+      "residual_risk": "High"
+    }
+  ],
+  "findings": [
+    {
+      "finding_id": "F-001",
+      "severity": "High",
+      "severity_rationale": "High likelihood of exploitation due to direct internet exposure and potential for RCE; residual risk remains Medium due to implemented patching.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "APIGateway"
+      ],
+      "linked_techniques": [
+        "T1190"
+      ],
+      "linked_mitigations": [
+        "M-001"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-002",
+      "severity": "Medium",
+      "severity_rationale": "Brute force risk is mitigated by partial implementation of credential management; residual risk is Medium due to lack of strict MFA enforcement.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:L/VI:L/VA:N/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "AuthService"
+      ],
+      "linked_techniques": [
+        "T1110"
+      ],
+      "linked_mitigations": [
+        "M-002"
+      ],
+      "remediation_priority": "Short-term"
+    },
+    {
+      "finding_id": "F-003",
+      "severity": "Medium",
+      "severity_rationale": "Lateral movement risk is reduced by access permissions controls; residual risk is Medium due to potential token leakage.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:L/VI:L/VA:N/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "AppServer"
+      ],
+      "linked_techniques": [
+        "T1078"
+      ],
+      "linked_mitigations": [
+        "M-003"
+      ],
+      "remediation_priority": "Short-term"
+    },
+    {
+      "finding_id": "F-004",
+      "severity": "High",
+      "severity_rationale": "Data exfiltration from Redis is a high-impact event; residual risk is Low due to encryption in transit, but internal access controls need strengthening.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "Redis"
+      ],
+      "linked_techniques": [
+        "T1530"
+      ],
+      "linked_mitigations": [
+        "M-004"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-005",
+      "severity": "High",
+      "severity_rationale": "Exfiltration over C2 is a critical risk if AppServer is compromised; residual risk is High because network monitoring is only planned.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "AppServer"
+      ],
+      "linked_techniques": [
+        "T1041"
+      ],
+      "linked_mitigations": [
+        "M-005"
+      ],
+      "remediation_priority": "Immediate"
+    }
+  ],
+  "governance": {
+    "data_sovereignty": [
+      "EU",
+      "US"
+    ],
+    "compliance_scope": [
+      "GDPR",
+      "SOC 2"
+    ],
+    "third_party_dependencies": [
+      {
+        "name": "Cloud Provider API Gateway",
+        "trust_tier": "trusted"
+      },
+      {
+        "name": "Redis Managed Service",
+        "trust_tier": "trusted"
+      }
+    ]
+  }
+}

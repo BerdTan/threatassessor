@@ -1,0 +1,534 @@
+{
+  "spec_version": "threatmodel/0.1",
+  "architecture_id": "t2_microservices",
+  "produced_by": "deepseek_flash v1.0 v1.0",
+  "produced_at": "2026-11-29T12:00:00Z",
+  "architecture_summary": {
+    "components": [
+      {
+        "id": "users",
+        "role": "external_client",
+        "trust_zone": "internet"
+      },
+      {
+        "id": "api-gateway",
+        "role": "ingress",
+        "trust_zone": "public-dmz"
+      },
+      {
+        "id": "user-service",
+        "role": "compute",
+        "trust_zone": "application"
+      },
+      {
+        "id": "order-service",
+        "role": "compute",
+        "trust_zone": "application"
+      },
+      {
+        "id": "payment-service",
+        "role": "compute",
+        "trust_zone": "application"
+      },
+      {
+        "id": "inventory-service",
+        "role": "compute",
+        "trust_zone": "application"
+      },
+      {
+        "id": "message-queue",
+        "role": "data_store",
+        "trust_zone": "application"
+      },
+      {
+        "id": "user-db",
+        "role": "data_store",
+        "trust_zone": "data"
+      },
+      {
+        "id": "order-db",
+        "role": "data_store",
+        "trust_zone": "data"
+      },
+      {
+        "id": "payment-db",
+        "role": "data_store",
+        "trust_zone": "data"
+      },
+      {
+        "id": "inventory-db",
+        "role": "data_store",
+        "trust_zone": "data"
+      }
+    ],
+    "trust_boundaries": [
+      "Internet to API Gateway",
+      "API Gateway to Microservices",
+      "Microservices to Databases",
+      "Order/Payment Services to Message Queue",
+      "Message Queue to Inventory Service",
+      "Service-to-service network within microservices tier"
+    ],
+    "data_classification": "restricted",
+    "operational_context": "Cloud-native microservices deployed in containers behind an API gateway, with synchronous REST calls and asynchronous messaging via a message queue."
+  },
+  "threat_actors": [
+    {
+      "name": "External opportunistic attacker",
+      "motivation": "Financial gain through card data theft, account takeover, or service disruption",
+      "capability_tier": "opportunistic",
+      "initial_access_vector": "Internet-facing API Gateway exploitation, credential stuffing, or DDoS",
+      "non_capabilities": [
+        "No physical access to cloud or on-premises facilities",
+        "No pre-existing insider knowledge or valid service credentials",
+        "No zero-day budget or advanced persistent tooling",
+        "No direct network access to databases or message queue"
+      ]
+    },
+    {
+      "name": "Malicious or compromised insider",
+      "motivation": "Financial fraud, data theft, or sabotage using legitimate access",
+      "capability_tier": "targeted",
+      "initial_access_vector": "Stolen service account credentials, CI/CD pipeline access, or privileged operator console",
+      "non_capabilities": [
+        "No physical access to cloud provider hardware",
+        "Cannot modify external payment network systems",
+        "Limited to granted IAM roles and approved tooling",
+        "Cannot forge TLS certificates or bypass mTLS without key compromise"
+      ]
+    }
+  ],
+  "attack_paths": [
+    {
+      "path_id": "P-001",
+      "technique_id": "T1190",
+      "technique_name": "Exploit Public-Facing Application",
+      "tactic": "Initial Access",
+      "target_component": "api-gateway",
+      "entry_point": "Internet-facing API Gateway",
+      "impact": "Initial foothold in the gateway or bypass of authentication controls, enabling access to backend services",
+      "likelihood": "High",
+      "likelihood_rationale": "API Gateway is internet-facing and a common target for automated exploitation; WAF is implemented but not exhaustive."
+    },
+    {
+      "path_id": "P-002",
+      "technique_id": "T1078",
+      "technique_name": "Valid Accounts",
+      "tactic": "Initial Access",
+      "target_component": "api-gateway",
+      "entry_point": "Stolen user or service credentials used against API Gateway",
+      "impact": "Account takeover and unauthorized access to user, order, and payment functionality",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Valid credentials require phishing or credential stuffing; MFA is only partially enforced."
+    },
+    {
+      "path_id": "P-003",
+      "technique_id": "T1552",
+      "technique_name": "Unsecured Credentials",
+      "tactic": "Credential Access",
+      "target_component": "payment-service",
+      "entry_point": "Exposed environment variables, configuration files, or container secrets",
+      "impact": "Disclosure of service-to-service or database credentials, enabling lateral movement",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Requires local compromise of a service container or misconfigured secret store; secrets management is partial."
+    },
+    {
+      "path_id": "P-004",
+      "technique_id": "T1213",
+      "technique_name": "Data from Information Repositories",
+      "tactic": "Collection",
+      "target_component": "payment-db",
+      "entry_point": "Compromised payment-service credentials with database read access",
+      "impact": "Exfiltration of cardholder and payment data at rest",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Requires compromised service credentials and DB access; encryption and tokenization reduce impact."
+    },
+    {
+      "path_id": "P-005",
+      "technique_id": "T1565.001",
+      "technique_name": "Stored Data Manipulation",
+      "tactic": "Impact",
+      "target_component": "order-db",
+      "entry_point": "Compromised order-service credentials with database write access",
+      "impact": "Tampering with order records, causing financial loss, fraud, or inventory corruption",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Requires write access to Order DB via compromised service; least privilege is partial."
+    },
+    {
+      "path_id": "P-006",
+      "technique_id": "T1499",
+      "technique_name": "Endpoint Denial of Service",
+      "tactic": "Impact",
+      "target_component": "api-gateway",
+      "entry_point": "Internet-facing API Gateway",
+      "impact": "Disruption of checkout, order processing, and user access",
+      "likelihood": "High",
+      "likelihood_rationale": "Unauthenticated DoS against public gateway is easy to attempt; DDoS protection is implemented."
+    },
+    {
+      "path_id": "P-007",
+      "technique_id": "T1565.002",
+      "technique_name": "Transmitted Data Manipulation",
+      "tactic": "Impact",
+      "target_component": "message-queue",
+      "entry_point": "Compromised Order or Payment Service publishing to the queue",
+      "impact": "Forged order or payment events that trigger fraudulent fulfillment and inventory changes",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Requires compromised Order or Payment Service credentials to publish to queue; queue auth is partial."
+    },
+    {
+      "path_id": "P-008",
+      "technique_id": "T1565.002",
+      "technique_name": "Transmitted Data Manipulation",
+      "tactic": "Impact",
+      "target_component": "inventory-service",
+      "entry_point": "Message queue subscription consumed by Inventory Service",
+      "impact": "Inventory data manipulation via forged or replayed queue messages",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Requires ability to inject messages into queue; schema validation and signing are partial."
+    },
+    {
+      "path_id": "P-009",
+      "technique_id": "T1557",
+      "technique_name": "Adversary-in-the-Middle",
+      "tactic": "Collection",
+      "target_component": "payment-service",
+      "entry_point": "Network segment between API Gateway and Payment Service",
+      "impact": "Interception of payment data in transit",
+      "likelihood": "Low",
+      "likelihood_rationale": "Requires network position and bypass of mTLS; service mesh encryption is implemented."
+    }
+  ],
+  "mitigations": [
+    {
+      "mitigation_id": "M-001",
+      "control_id": "NIST CSF 2.0 PR.IR-01",
+      "control_name": "API Gateway WAF and rate limiting",
+      "addresses_technique": [
+        "T1190",
+        "T1499"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-002",
+      "control_id": "NIST CSF 2.0 PR.AA-03",
+      "control_name": "MFA and strong authentication for users and service accounts",
+      "addresses_technique": [
+        "T1078"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-003",
+      "control_id": "NIST CSF 2.0 PR.AA-01",
+      "control_name": "Secrets management and rotation for service credentials",
+      "addresses_technique": [
+        "T1552",
+        "T1078"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-004",
+      "control_id": "NIST CSF 2.0 PR.DS-01",
+      "control_name": "Database encryption at rest and field-level tokenization for payment data",
+      "addresses_technique": [
+        "T1213"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-005",
+      "control_id": "NIST CSF 2.0 DE.CM-09",
+      "control_name": "Database activity monitoring and integrity checks",
+      "addresses_technique": [
+        "T1565.001",
+        "T1213"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-006",
+      "control_id": "NIST CSF 2.0 PR.AA-05",
+      "control_name": "Message queue authentication, authorization, and message signing",
+      "addresses_technique": [
+        "T1565.002"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-007",
+      "control_id": "NIST CSF 2.0 PR.DS-02",
+      "control_name": "mTLS between services and gateway",
+      "addresses_technique": [
+        "T1557"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-008",
+      "control_id": "NIST CSF 2.0 PR.IR-01",
+      "control_name": "Network segmentation and zero-trust service mesh",
+      "addresses_technique": [
+        "T1557",
+        "T1078",
+        "T1552"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-009",
+      "control_id": "NIST CSF 2.0 DE.CM-01",
+      "control_name": "Centralized logging and anomaly detection",
+      "addresses_technique": [
+        "T1190",
+        "T1078",
+        "T1565.002",
+        "T1499"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-010",
+      "control_id": "CIS Control 16.1",
+      "control_name": "Input validation and schema enforcement on queue messages",
+      "addresses_technique": [
+        "T1565.002"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-011",
+      "control_id": "NIST CSF 2.0 PR.IR-04",
+      "control_name": "DDoS protection and autoscaling",
+      "addresses_technique": [
+        "T1499"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-012",
+      "control_id": "NIST CSF 2.0 PR.AA-05",
+      "control_name": "Least privilege IAM for services to databases and queue",
+      "addresses_technique": [
+        "T1078",
+        "T1552",
+        "T1213",
+        "T1565.001",
+        "T1565.002"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    }
+  ],
+  "findings": [
+    {
+      "finding_id": "F-001",
+      "severity": "High",
+      "severity_rationale": "Residual High after API gateway WAF and rate limiting reduce exploitability; base CVSS 3.1 score is 9.1 Critical.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:N",
+      "affected_components": [
+        "api-gateway"
+      ],
+      "linked_techniques": [
+        "T1190"
+      ],
+      "linked_mitigations": [
+        "M-001",
+        "M-009"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-002",
+      "severity": "High",
+      "severity_rationale": "High because valid accounts can access PII and order data; MFA is only partially enforced.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:N",
+      "affected_components": [
+        "api-gateway",
+        "user-service"
+      ],
+      "linked_techniques": [
+        "T1078"
+      ],
+      "linked_mitigations": [
+        "M-002",
+        "M-003",
+        "M-008",
+        "M-012"
+      ],
+      "remediation_priority": "Short-term"
+    },
+    {
+      "finding_id": "F-003",
+      "severity": "Medium",
+      "severity_rationale": "Medium because unsecured service credentials require local compromise but can expose database access.",
+      "severity_vector": "CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N",
+      "affected_components": [
+        "user-service",
+        "order-service",
+        "payment-service",
+        "inventory-service"
+      ],
+      "linked_techniques": [
+        "T1552"
+      ],
+      "linked_mitigations": [
+        "M-003",
+        "M-008",
+        "M-012"
+      ],
+      "remediation_priority": "Short-term"
+    },
+    {
+      "finding_id": "F-004",
+      "severity": "High",
+      "severity_rationale": "Adjusted to High because payment DB contains restricted cardholder data and exfiltration triggers PCI-DSS and regulatory impact; base vector is Medium.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N",
+      "affected_components": [
+        "payment-db",
+        "payment-service"
+      ],
+      "linked_techniques": [
+        "T1213"
+      ],
+      "linked_mitigations": [
+        "M-004",
+        "M-005",
+        "M-012"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-005",
+      "severity": "High",
+      "severity_rationale": "High because tampering with order data can cause financial loss and inventory corruption.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:H/A:N",
+      "affected_components": [
+        "order-db",
+        "order-service"
+      ],
+      "linked_techniques": [
+        "T1565.001"
+      ],
+      "linked_mitigations": [
+        "M-005",
+        "M-012"
+      ],
+      "remediation_priority": "Short-term"
+    },
+    {
+      "finding_id": "F-006",
+      "severity": "High",
+      "severity_rationale": "High because unauthenticated DoS can disrupt checkout and order processing.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "affected_components": [
+        "api-gateway"
+      ],
+      "linked_techniques": [
+        "T1499"
+      ],
+      "linked_mitigations": [
+        "M-001",
+        "M-011",
+        "M-009"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-007",
+      "severity": "High",
+      "severity_rationale": "High because forged queue messages can trigger fraudulent fulfillment and inventory changes.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:H/A:N",
+      "affected_components": [
+        "message-queue",
+        "order-service",
+        "payment-service"
+      ],
+      "linked_techniques": [
+        "T1565.002"
+      ],
+      "linked_mitigations": [
+        "M-006",
+        "M-010",
+        "M-012"
+      ],
+      "remediation_priority": "Short-term"
+    },
+    {
+      "finding_id": "F-008",
+      "severity": "Medium",
+      "severity_rationale": "Medium because queue message injection requires service credentials but can corrupt inventory records.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:N",
+      "affected_components": [
+        "inventory-service",
+        "message-queue"
+      ],
+      "linked_techniques": [
+        "T1565.002"
+      ],
+      "linked_mitigations": [
+        "M-006",
+        "M-010",
+        "M-012"
+      ],
+      "remediation_priority": "Short-term"
+    },
+    {
+      "finding_id": "F-009",
+      "severity": "Medium",
+      "severity_rationale": "Medium because interception requires network position and mTLS is implemented, but misconfiguration could expose payment data in transit.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:N/A:N",
+      "affected_components": [
+        "payment-service",
+        "api-gateway"
+      ],
+      "linked_techniques": [
+        "T1557"
+      ],
+      "linked_mitigations": [
+        "M-007",
+        "M-008"
+      ],
+      "remediation_priority": "Short-term"
+    }
+  ],
+  "governance": {
+    "data_sovereignty": [
+      "United States",
+      "European Union"
+    ],
+    "compliance_scope": [
+      "PCI-DSS",
+      "SOC 2",
+      "GDPR",
+      "ISO 27001"
+    ],
+    "third_party_dependencies": [
+      {
+        "name": "Cloud infrastructure provider",
+        "trust_tier": "trusted"
+      },
+      {
+        "name": "Container registry and CI/CD pipeline",
+        "trust_tier": "conditional"
+      },
+      {
+        "name": "Upstream identity provider for user authentication",
+        "trust_tier": "conditional"
+      }
+    ]
+  }
+}

@@ -1,0 +1,353 @@
+{
+  "spec_version": "threatmodel/0.1",
+  "architecture_id": "t2_cicd_pipeline",
+  "produced_by": "gemini_flash v1.0 v1.0",
+  "produced_at": "2026-11-29T00:00:00Z",
+  "architecture_summary": {
+    "components": [
+      {
+        "id": "Developer",
+        "role": "ingress",
+        "trust_zone": "External / Developer Environment"
+      },
+      {
+        "id": "GitHub",
+        "role": "data store",
+        "trust_zone": "Source Control Zone"
+      },
+      {
+        "id": "BranchProtection",
+        "role": "ingress",
+        "trust_zone": "Source Control Zone"
+      },
+      {
+        "id": "ActionsRunner",
+        "role": "compute",
+        "trust_zone": "CI Execution Zone"
+      },
+      {
+        "id": "SecretManager",
+        "role": "data store",
+        "trust_zone": "CI Execution Zone"
+      },
+      {
+        "id": "SAST",
+        "role": "compute",
+        "trust_zone": "Artifact Inspection Zone"
+      },
+      {
+        "id": "Artifactory",
+        "role": "data store",
+        "trust_zone": "Artifact Inspection Zone"
+      },
+      {
+        "id": "StagingEnv",
+        "role": "egress",
+        "trust_zone": "Staging Deployment Zone"
+      },
+      {
+        "id": "ProdEnv",
+        "role": "egress",
+        "trust_zone": "Production Zone"
+      },
+      {
+        "id": "DeployKey",
+        "role": "data store",
+        "trust_zone": "Production Zone"
+      }
+    ],
+    "trust_boundaries": [
+      "Developer -> GitHub (External to Source Control)",
+      "GitHub -> ActionsRunner (Source Control to CI Compute)",
+      "ActionsRunner -> SecretManager (Runner to Secret Vault)",
+      "ActionsRunner -> Artifactory (CI Compute to Registry)",
+      "Artifactory -> StagingEnv / ProdEnv (Registry to Cloud Deployment)"
+    ],
+    "data_classification": "confidential",
+    "operational_context": "SaaS and Cloud-hosted CI/CD Deployment Pipeline"
+  },
+  "threat_actors": [
+    {
+      "name": "External Supply Chain Attacker",
+      "motivation": "Malware injection, remote code execution, software supply chain compromise",
+      "capability_tier": "targeted",
+      "initial_access_vector": "Malicious pull request submission or compromised third-party dependency package",
+      "non_capabilities": [
+        "No direct access to internal cloud corporate network",
+        "No access to developer workstation credentials",
+        "No physical access to data centers"
+      ]
+    },
+    {
+      "name": "Malicious Insider",
+      "motivation": "Data exfiltration, unauthorized production access, pipeline sabotage",
+      "capability_tier": "targeted",
+      "initial_access_vector": "Valid corporate developer credentials with code repository commit privileges",
+      "non_capabilities": [
+        "No access to SecretManager root master keys",
+        "No ability to disable cloud provider immutable audit logging",
+        "No physical hardware tampered access"
+      ]
+    }
+  ],
+  "attack_paths": [
+    {
+      "path_id": "AP-01",
+      "technique_id": "T1195.001",
+      "technique_name": "Supply Chain Compromise: Compromise Software Dependencies",
+      "tactic": "Initial Access",
+      "target_component": "GitHub",
+      "entry_point": "Developer PR adding compromised external open-source dependency",
+      "impact": "Malicious payload introduced into source code and compiled into pipeline build artifacts",
+      "likelihood": "High",
+      "likelihood_rationale": "External open-source package repositories are frequently targeted by supply-chain typosquatting and dependency confusion attacks."
+    },
+    {
+      "path_id": "AP-02",
+      "technique_id": "T1059.004",
+      "technique_name": "Command and Scripting Interpreter: Unix Shell",
+      "tactic": "Execution",
+      "target_component": "ActionsRunner",
+      "entry_point": "Poison Pipeline Execution (PPE) via unverified workflow execution on pull request",
+      "impact": "Arbitrary shell script execution on GitHub Actions runner environment, leaking context secrets",
+      "likelihood": "High",
+      "likelihood_rationale": "Workflows configured to run automatically on fork pull requests enable untrusted code execution on runner compute."
+    },
+    {
+      "path_id": "AP-03",
+      "technique_id": "T1552.004",
+      "technique_name": "Unsecured Credentials: Private Keys",
+      "tactic": "Credential Access",
+      "target_component": "DeployKey",
+      "entry_point": "Runner process memory extraction during malicious pipeline job execution",
+      "impact": "Exfiltration of static SSH deploy keys allowing direct administrative deployment to ProdEnv",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Static long-lived SSH deployment keys exposed as environment variables can be stolen if runner environment is compromised."
+    },
+    {
+      "path_id": "AP-04",
+      "technique_id": "T1565.001",
+      "technique_name": "Data Manipulation: Stored Data Manipulation",
+      "tactic": "Impact",
+      "target_component": "Artifactory",
+      "entry_point": "Direct artifact push using leaked registry credentials bypassing SAST scanning",
+      "impact": "Compromised build image pushed to registry and deployed into production infrastructure",
+      "likelihood": "Medium",
+      "likelihood_rationale": "If registry write access is not strictly limited to SAST-verified pipeline outputs, untrusted binaries can be uploaded."
+    },
+    {
+      "path_id": "AP-05",
+      "technique_id": "T1078.004",
+      "technique_name": "Valid Accounts: Cloud Accounts",
+      "tactic": "Initial Access",
+      "target_component": "BranchProtection",
+      "entry_point": "Compromised developer credentials attempting direct force-push to protected main branch",
+      "impact": "Bypassing pull request approval policies to inject rogue code into the main deployment branch",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Developer accounts without mandatory MFA or admin override permissions can bypass repo protection rules."
+    },
+    {
+      "path_id": "AP-06",
+      "technique_id": "T1552.001",
+      "technique_name": "Unsecured Credentials: Credentials In Files",
+      "tactic": "Credential Access",
+      "target_component": "SecretManager",
+      "entry_point": "Secrets printed to standard output console logs during build job step execution",
+      "impact": "Exfiltration of API keys and tokens visible in build logs accessible to repo viewers",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Verbose diagnostic logging in CI workflows often accidentally exposes secrets stored in environment variables."
+    }
+  ],
+  "mitigations": [
+    {
+      "mitigation_id": "M-01",
+      "control_id": "NIST CSF 2.0 PR.DS-02",
+      "control_name": "Software Supply Chain Risk Management & Dependency Scanning",
+      "addresses_technique": [
+        "T1195.001"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-02",
+      "control_id": "CIS Control 16.5",
+      "control_name": "Pipeline Execution Isolation & PR Approval Enforcement",
+      "addresses_technique": [
+        "T1059.004"
+      ],
+      "implementation_status": "Planned",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-03",
+      "control_id": "NIST CSF 2.0 PR.AA-05",
+      "control_name": "Ephemeral OpenID Connect (OIDC) Credentials for Deployments",
+      "addresses_technique": [
+        "T1552.004"
+      ],
+      "implementation_status": "Planned",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-04",
+      "control_id": "CIS Control 16.4",
+      "control_name": "Artifact Cryptographic Signing (Cosign) & Restricted Registry RBAC",
+      "addresses_technique": [
+        "T1565.001"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-05",
+      "control_id": "NIST CSF 2.0 PR.AA-01",
+      "control_name": "Enforce Strict Multi-Factor Authentication & Multi-Party PR Approval",
+      "addresses_technique": [
+        "T1078.004"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-06",
+      "control_id": "CIS Control 16.3",
+      "control_name": "Automated Secret Masking & Build Log Leak Prevention",
+      "addresses_technique": [
+        "T1552.001"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    }
+  ],
+  "findings": [
+    {
+      "finding_id": "F-001",
+      "severity": "High",
+      "severity_rationale": "Residual rating is High due to partial dependency scanning allowing unverified external packages into build flows.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "GitHub",
+        "ActionsRunner"
+      ],
+      "linked_techniques": [
+        "T1195.001"
+      ],
+      "linked_mitigations": [
+        "M-01"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-002",
+      "severity": "Critical",
+      "severity_rationale": "Adjusted rating is Critical because uncontrolled pull request execution allows remote arbitrary shell execution and full runner control.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:H/SI:H/SA:H",
+      "affected_components": [
+        "ActionsRunner",
+        "SecretManager"
+      ],
+      "linked_techniques": [
+        "T1059.004"
+      ],
+      "linked_mitigations": [
+        "M-02"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-003",
+      "severity": "High",
+      "severity_rationale": "Residual rating is High prior to OIDC adoption because compromised static deploy keys enable unauthorized production environment access.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:H/UI:N/VC:H/VI:H/VA:H/SC:H/SI:H/SA:H",
+      "affected_components": [
+        "DeployKey",
+        "ProdEnv"
+      ],
+      "linked_techniques": [
+        "T1552.004"
+      ],
+      "linked_mitigations": [
+        "M-03"
+      ],
+      "remediation_priority": "Short-term"
+    },
+    {
+      "finding_id": "F-004",
+      "severity": "Medium",
+      "severity_rationale": "Residual rating is Medium as partial image signing controls leave registry assets vulnerable to unauthorized modification.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:H/AT:N/PR:L/UI:N/VC:N/VI:H/VA:N/SC:N/SI:H/SA:N",
+      "affected_components": [
+        "Artifactory",
+        "StagingEnv",
+        "ProdEnv"
+      ],
+      "linked_techniques": [
+        "T1565.001"
+      ],
+      "linked_mitigations": [
+        "M-04"
+      ],
+      "remediation_priority": "Short-term"
+    },
+    {
+      "finding_id": "F-005",
+      "severity": "Medium",
+      "severity_rationale": "Residual rating is Medium because branch protection is enforced with MFA, limiting success of account takeover attacks.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:P/PR:L/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "BranchProtection",
+        "GitHub"
+      ],
+      "linked_techniques": [
+        "T1078.004"
+      ],
+      "linked_mitigations": [
+        "M-05"
+      ],
+      "remediation_priority": "Long-term"
+    },
+    {
+      "finding_id": "F-006",
+      "severity": "Low",
+      "severity_rationale": "Residual rating is Low because automated secret masking in CI logs effectively prevents accidental credential leakage.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:P/PR:L/UI:N/VC:L/VI:N/VA:N/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "SecretManager",
+        "ActionsRunner"
+      ],
+      "linked_techniques": [
+        "T1552.001"
+      ],
+      "linked_mitigations": [
+        "M-06"
+      ],
+      "remediation_priority": "Long-term"
+    }
+  ],
+  "governance": {
+    "data_sovereignty": [
+      "US",
+      "EU"
+    ],
+    "compliance_scope": [
+      "SOC 2 Type II",
+      "ISO 27001",
+      "SLSA Level 3"
+    ],
+    "third_party_dependencies": [
+      {
+        "name": "GitHub Cloud (SaaS)",
+        "trust_tier": "trusted"
+      },
+      {
+        "name": "JFrog Artifactory SaaS",
+        "trust_tier": "trusted"
+      },
+      {
+        "name": "Third-Party GitHub Actions Marketplace Dependencies",
+        "trust_tier": "untrusted"
+      }
+    ]
+  }
+}

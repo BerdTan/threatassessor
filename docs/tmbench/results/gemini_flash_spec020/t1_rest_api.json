@@ -1,0 +1,243 @@
+{
+  "spec_version": "threatmodel/0.1",
+  "architecture_id": "t1_rest_api",
+  "produced_by": "gemini_flash v1.0 v1.0",
+  "produced_at": "2026-11-29T00:00:00Z",
+  "architecture_summary": {
+    "components": [
+      {
+        "id": "Client",
+        "role": "client",
+        "trust_zone": "external"
+      },
+      {
+        "id": "APIGateway",
+        "role": "ingress",
+        "trust_zone": "gateway_layer"
+      },
+      {
+        "id": "AuthService",
+        "role": "auth",
+        "trust_zone": "auth_layer"
+      },
+      {
+        "id": "Redis",
+        "role": "data_store",
+        "trust_zone": "auth_layer"
+      },
+      {
+        "id": "AppServer",
+        "role": "compute",
+        "trust_zone": "app_layer"
+      }
+    ],
+    "trust_boundaries": [
+      "Client (External) to APIGateway (Gateway Layer)",
+      "APIGateway (Gateway Layer) to AuthService (Auth Layer)",
+      "APIGateway (Gateway Layer) to AppServer (App Layer)",
+      "AuthService (Auth Layer) to Redis (Auth Layer)"
+    ],
+    "data_classification": "confidential",
+    "operational_context": "Cloud-hosted multi-tier REST API architecture serving web and mobile clients."
+  },
+  "threat_actors": [
+    {
+      "name": "External Web Attacker",
+      "motivation": "Data exfiltration, unauthorized API access, service disruption",
+      "capability_tier": "targeted",
+      "initial_access_vector": "Public-facing API Gateway endpoint",
+      "non_capabilities": [
+        "No physical access to cloud data center",
+        "No internal network access bypassing API Gateway",
+        "No pre-existing internal account credentials"
+      ]
+    },
+    {
+      "name": "Malicious Insider",
+      "motivation": "Financial gain, unauthorized access to user session data",
+      "capability_tier": "opportunistic",
+      "initial_access_vector": "Internal network access or compromised developer workstation",
+      "non_capabilities": [
+        "No root access to cloud infrastructure management console",
+        "No physical access to production hardware",
+        "No ability to bypass cryptographic key management controls without audit logs"
+      ]
+    }
+  ],
+  "attack_paths": [
+    {
+      "path_id": "AP-001",
+      "technique_id": "T1190",
+      "technique_name": "Exploit Public-Facing Application",
+      "tactic": "Initial Access",
+      "target_component": "APIGateway",
+      "entry_point": "Client",
+      "impact": "Exploitation of API Gateway vulnerabilities leading to unauthorized request routing or denial of service.",
+      "likelihood": "High",
+      "likelihood_rationale": "API Gateway is directly accessible via public internet and processes all ingress web traffic."
+    },
+    {
+      "path_id": "AP-002",
+      "technique_id": "T1556",
+      "technique_name": "Modify Authentication Process",
+      "tactic": "Persistence",
+      "target_component": "AuthService",
+      "entry_point": "APIGateway",
+      "impact": "Bypassing authentication checks to issue forged tokens and gain unauthorized identity context.",
+      "likelihood": "Medium",
+      "likelihood_rationale": "AuthService handles critical token issuance and verification logic across trust boundaries."
+    },
+    {
+      "path_id": "AP-003",
+      "technique_id": "T1539",
+      "technique_name": "Steal Web Session Cookie",
+      "tactic": "Credential Access",
+      "target_component": "Redis",
+      "entry_point": "AuthService",
+      "impact": "Interception or extraction of active user session tokens stored in Redis cache.",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Internal cache connections between AuthService and Redis may lack encrypted transit or authentication."
+    },
+    {
+      "path_id": "AP-004",
+      "technique_id": "T1078",
+      "technique_name": "Valid Accounts",
+      "tactic": "Defense Evasion",
+      "target_component": "AppServer",
+      "entry_point": "APIGateway",
+      "impact": "Unauthorized access to application resources using stolen or reused valid user tokens.",
+      "likelihood": "High",
+      "likelihood_rationale": "Stolen or leaked user API tokens can directly access application endpoints if authorization is weak."
+    }
+  ],
+  "mitigations": [
+    {
+      "mitigation_id": "M-001",
+      "control_id": "NIST CSF 2.0 PR.PS-01",
+      "control_name": "Web Application Firewall & Rate Limiting at API Gateway",
+      "addresses_technique": [
+        "T1190"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-002",
+      "control_id": "NIST CSF 2.0 PR.AA-01",
+      "control_name": "Cryptographic Token Verification & Standardized Auth Protocols",
+      "addresses_technique": [
+        "T1556"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-003",
+      "control_id": "NIST CSF 2.0 PR.DS-02",
+      "control_name": "Redis Access Control (AUTH/ACLs) & TLS in Transit",
+      "addresses_technique": [
+        "T1539"
+      ],
+      "implementation_status": "Planned",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-004",
+      "control_id": "NIST CSF 2.0 PR.AA-05",
+      "control_name": "Fine-Grained Role-Based Access Control (RBAC)",
+      "addresses_technique": [
+        "T1078"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    }
+  ],
+  "findings": [
+    {
+      "finding_id": "F-001",
+      "severity": "High",
+      "severity_rationale": "Residual rating reflects partial WAF deployment on public API Gateway endpoints.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N",
+      "affected_components": [
+        "APIGateway"
+      ],
+      "linked_techniques": [
+        "T1190"
+      ],
+      "linked_mitigations": [
+        "M-001"
+      ],
+      "remediation_priority": "Short-term"
+    },
+    {
+      "finding_id": "F-002",
+      "severity": "Medium",
+      "severity_rationale": "Adjusted rating as authentication verification controls are implemented but lack automated secret rotation.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N",
+      "affected_components": [
+        "AuthService"
+      ],
+      "linked_techniques": [
+        "T1556"
+      ],
+      "linked_mitigations": [
+        "M-002"
+      ],
+      "remediation_priority": "Long-term"
+    },
+    {
+      "finding_id": "F-003",
+      "severity": "High",
+      "severity_rationale": "Residual risk is High pending implementation of planned TLS encryption and authentication for Redis.",
+      "severity_vector": "CVSS:3.1/AV:A/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:N",
+      "affected_components": [
+        "Redis",
+        "AuthService"
+      ],
+      "linked_techniques": [
+        "T1539"
+      ],
+      "linked_mitigations": [
+        "M-003"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-004",
+      "severity": "Medium",
+      "severity_rationale": "Adjusted rating as valid account abuse impact is bounded by application role permissions.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N",
+      "affected_components": [
+        "AppServer"
+      ],
+      "linked_techniques": [
+        "T1078"
+      ],
+      "linked_mitigations": [
+        "M-004"
+      ],
+      "remediation_priority": "Short-term"
+    }
+  ],
+  "governance": {
+    "data_sovereignty": [
+      "US",
+      "EU"
+    ],
+    "compliance_scope": [
+      "SOC 2 Type II",
+      "ISO/IEC 27001",
+      "GDPR"
+    ],
+    "third_party_dependencies": [
+      {
+        "name": "Cloud Managed API Gateway",
+        "trust_tier": "trusted"
+      },
+      {
+        "name": "Redis In-Memory Data Store Service",
+        "trust_tier": "conditional"
+      }
+    ]
+  }
+}

@@ -1,0 +1,481 @@
+{
+  "spec_version": "threatmodel/0.1",
+  "architecture_id": "t3_container_orchestration",
+  "produced_by": "hetzner_27b v1.0 v1.0",
+  "produced_at": "2026-11-29T12:00:00Z",
+  "architecture_summary": {
+    "components": [
+      {
+        "id": "internet",
+        "role": "ingress",
+        "trust_zone": "external"
+      },
+      {
+        "id": "developer",
+        "role": "agent",
+        "trust_zone": "external"
+      },
+      {
+        "id": "container_registry",
+        "role": "data_store",
+        "trust_zone": "registry"
+      },
+      {
+        "id": "image_scanner",
+        "role": "compute",
+        "trust_zone": "registry"
+      },
+      {
+        "id": "k8s_api_server",
+        "role": "compute",
+        "trust_zone": "control_plane"
+      },
+      {
+        "id": "etcd",
+        "role": "data_store",
+        "trust_zone": "control_plane"
+      },
+      {
+        "id": "controller_manager",
+        "role": "compute",
+        "trust_zone": "control_plane"
+      },
+      {
+        "id": "scheduler",
+        "role": "compute",
+        "trust_zone": "control_plane"
+      },
+      {
+        "id": "admission_controller",
+        "role": "compute",
+        "trust_zone": "control_plane"
+      },
+      {
+        "id": "rbac_engine",
+        "role": "compute",
+        "trust_zone": "control_plane"
+      },
+      {
+        "id": "worker_node_a",
+        "role": "compute",
+        "trust_zone": "worker"
+      },
+      {
+        "id": "worker_node_b",
+        "role": "compute",
+        "trust_zone": "worker"
+      },
+      {
+        "id": "kubelet",
+        "role": "compute",
+        "trust_zone": "worker"
+      },
+      {
+        "id": "container_runtime",
+        "role": "compute",
+        "trust_zone": "worker"
+      },
+      {
+        "id": "ingress_controller",
+        "role": "ingress",
+        "trust_zone": "networking"
+      },
+      {
+        "id": "service_mesh_proxy",
+        "role": "compute",
+        "trust_zone": "networking"
+      },
+      {
+        "id": "network_policy_engine",
+        "role": "compute",
+        "trust_zone": "networking"
+      },
+      {
+        "id": "persistent_volume_controller",
+        "role": "compute",
+        "trust_zone": "storage"
+      },
+      {
+        "id": "secret_store",
+        "role": "data_store",
+        "trust_zone": "storage"
+      },
+      {
+        "id": "prometheus",
+        "role": "compute",
+        "trust_zone": "observability"
+      },
+      {
+        "id": "log_aggregator",
+        "role": "data_store",
+        "trust_zone": "observability"
+      }
+    ],
+    "trust_boundaries": [
+      "External to Registry (Developer to Container Registry)",
+      "External to Control Plane (Developer to K8s API Server)",
+      "External to Networking (Internet to Ingress Controller)",
+      "Registry to Control Plane (Image Scanner to K8s API Server)",
+      "Control Plane to Worker (K8s API Server to Kubelet)",
+      "Control Plane to Storage (K8s API Server to Secret Store)",
+      "Worker to Storage (Container Runtime to Secret Store)",
+      "Networking to Worker (Network Policy Engine to Worker Nodes)",
+      "Observability to Control Plane (Prometheus to K8s API Server)",
+      "Observability to Worker (Prometheus/Log Aggregator to Worker Nodes)"
+    ],
+    "data_classification": "confidential",
+    "operational_context": "Cloud-hosted Kubernetes cluster with external CI/CD integration and multi-zone networking"
+  },
+  "threat_actors": [
+    {
+      "name": "External Opportunistic Attacker",
+      "motivation": "Financial gain, botnet recruitment, or ransomware deployment",
+      "capability_tier": "opportunistic",
+      "initial_access_vector": "Exploiting unpatched vulnerabilities in the Ingress Controller or Container Registry",
+      "non_capabilities": [
+        "No physical access to data centers",
+        "No pre-existing credentials for the Kubernetes cluster",
+        "No zero-day exploits for the specific Kubernetes version",
+        "No ability to bypass hardware security modules"
+      ]
+    },
+    {
+      "name": "Insider Threat (Compromised Developer)",
+      "motivation": "Data exfiltration, sabotage, or unauthorized access to secrets",
+      "capability_tier": "targeted",
+      "initial_access_vector": "Using valid developer credentials to access the K8s API Server or Container Registry",
+      "non_capabilities": [
+        "No ability to modify the underlying hypervisor",
+        "No access to the physical etcd storage disks",
+        "Cannot bypass MFA if enforced on the CI/CD pipeline"
+      ]
+    }
+  ],
+  "attack_paths": [
+    {
+      "path_id": "AP-001",
+      "technique_id": "T1190",
+      "technique_name": "Exploit Public-Facing Application",
+      "tactic": "Initial Access",
+      "target_component": "ingress_controller",
+      "entry_point": "Internet traffic to Ingress Controller",
+      "impact": "Remote Code Execution (RCE) on the Ingress Controller, leading to lateral movement into the cluster",
+      "likelihood": "High",
+      "likelihood_rationale": "Ingress controllers are common targets for public-facing exploits due to their exposure to the internet."
+    },
+    {
+      "path_id": "AP-002",
+      "technique_id": "T1078",
+      "technique_name": "Valid Accounts",
+      "tactic": "Initial Access",
+      "target_component": "k8s_api_server",
+      "entry_point": "Developer credentials used to authenticate to K8s API Server",
+      "impact": "Unauthorized access to cluster resources, potential privilege escalation",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Developers have legitimate access, but credential theft or misuse is a common vector."
+    },
+    {
+      "path_id": "AP-003",
+      "technique_id": "T1195.002",
+      "technique_name": "Supply Chain Compromise: Compromise Software Supply Chain",
+      "tactic": "Initial Access",
+      "target_component": "container_registry",
+      "entry_point": "Malicious image pushed to Container Registry",
+      "impact": "Execution of malicious code within the cluster when the image is deployed",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Supply chain attacks are increasingly common, and the registry is a critical trust point."
+    },
+    {
+      "path_id": "AP-004",
+      "technique_id": "T1552.001",
+      "technique_name": "Unsecured Credentials: Credentials In Files",
+      "tactic": "Credential Access",
+      "target_component": "secret_store",
+      "entry_point": "Access to Secret Store via compromised Container Runtime",
+      "impact": "Exfiltration of sensitive secrets (API keys, database credentials)",
+      "likelihood": "High",
+      "likelihood_rationale": "Secrets are often stored in files or environment variables, making them vulnerable to access if the runtime is compromised."
+    },
+    {
+      "path_id": "AP-005",
+      "technique_id": "T1021.004",
+      "technique_name": "Remote Services: SSH",
+      "tactic": "Lateral Movement",
+      "target_component": "worker_node_a",
+      "entry_point": "SSH access to Worker Node A from compromised K8s API Server",
+      "impact": "Lateral movement to other worker nodes, potential full cluster compromise",
+      "likelihood": "Medium",
+      "likelihood_rationale": "SSH is a common lateral movement vector if not properly restricted."
+    },
+    {
+      "path_id": "AP-006",
+      "technique_id": "T1560.001",
+      "technique_name": "Archive Collected Data: Archive via Utility",
+      "tactic": "Collection",
+      "target_component": "etcd",
+      "entry_point": "Access to etcd via compromised K8s API Server",
+      "impact": "Exfiltration of cluster state and sensitive configuration data",
+      "likelihood": "Medium",
+      "likelihood_rationale": "etcd contains critical cluster state, making it a high-value target for data exfiltration."
+    },
+    {
+      "path_id": "AP-007",
+      "technique_id": "T1041",
+      "technique_name": "Exfiltration Over C2 Channel",
+      "tactic": "Exfiltration",
+      "target_component": "service_mesh_proxy",
+      "entry_point": "Outbound traffic through Service Mesh Proxy",
+      "impact": "Exfiltration of sensitive data to external attacker-controlled servers",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Service mesh proxies can be abused to exfiltrate data if not properly monitored."
+    },
+    {
+      "path_id": "AP-008",
+      "technique_id": "T1071.001",
+      "technique_name": "Application Layer Protocol: Web Protocols",
+      "tactic": "Command and Control",
+      "target_component": "prometheus",
+      "entry_point": "Compromised Prometheus instance used for C2",
+      "impact": "Establishment of a persistent C2 channel for further attacks",
+      "likelihood": "Low",
+      "likelihood_rationale": "Prometheus is typically internal, but if compromised, it can be used for C2."
+    }
+  ],
+  "mitigations": [
+    {
+      "mitigation_id": "M-001",
+      "control_id": "NIST CSF 2.0 PR.PS-01",
+      "control_name": "Vulnerability Management",
+      "addresses_technique": [
+        "T1190"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-002",
+      "control_id": "NIST CSF 2.0 PR.AA-03",
+      "control_name": "Access Control",
+      "addresses_technique": [
+        "T1078"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-003",
+      "control_id": "CIS Control 5.1",
+      "control_name": "Supply Chain Security",
+      "addresses_technique": [
+        "T1195.002"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-004",
+      "control_id": "NIST CSF 2.0 PR.DS-04",
+      "control_name": "Data Protection",
+      "addresses_technique": [
+        "T1552.001"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-005",
+      "control_id": "NIST CSF 2.0 PR.AC-04",
+      "control_name": "Network Segmentation",
+      "addresses_technique": [
+        "T1021.004"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-006",
+      "control_id": "NIST CSF 2.0 PR.DS-02",
+      "control_name": "Data Encryption",
+      "addresses_technique": [
+        "T1560.001"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-007",
+      "control_id": "NIST CSF 2.0 DE.CM-01",
+      "control_name": "Network Monitoring",
+      "addresses_technique": [
+        "T1041"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-008",
+      "control_id": "NIST CSF 2.0 DE.CM-06",
+      "control_name": "Anomaly Detection",
+      "addresses_technique": [
+        "T1071.001"
+      ],
+      "implementation_status": "Planned",
+      "residual_risk": "High"
+    }
+  ],
+  "findings": [
+    {
+      "finding_id": "F-001",
+      "severity": "High",
+      "severity_rationale": "Ingress Controller is exposed to the internet and is a common target for exploits. Residual risk is low due to implemented vulnerability management.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "ingress_controller"
+      ],
+      "linked_techniques": [
+        "T1190"
+      ],
+      "linked_mitigations": [
+        "M-001"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-002",
+      "severity": "Medium",
+      "severity_rationale": "Developer credentials are a potential vector for unauthorized access. Residual risk is medium due to implemented access controls.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:M/VI:M/VA:M/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "k8s_api_server"
+      ],
+      "linked_techniques": [
+        "T1078"
+      ],
+      "linked_mitigations": [
+        "M-002"
+      ],
+      "remediation_priority": "Short-term"
+    },
+    {
+      "finding_id": "F-003",
+      "severity": "High",
+      "severity_rationale": "Supply chain compromise can lead to execution of malicious code within the cluster. Residual risk is medium due to partial supply chain security controls.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "container_registry"
+      ],
+      "linked_techniques": [
+        "T1195.002"
+      ],
+      "linked_mitigations": [
+        "M-003"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-004",
+      "severity": "High",
+      "severity_rationale": "Secrets stored in files are vulnerable to exfiltration if the runtime is compromised. Residual risk is low due to implemented data protection controls.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "secret_store"
+      ],
+      "linked_techniques": [
+        "T1552.001"
+      ],
+      "linked_mitigations": [
+        "M-004"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-005",
+      "severity": "Medium",
+      "severity_rationale": "SSH lateral movement is possible if not properly restricted. Residual risk is low due to implemented network segmentation.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:M/VI:M/VA:M/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "worker_node_a"
+      ],
+      "linked_techniques": [
+        "T1021.004"
+      ],
+      "linked_mitigations": [
+        "M-005"
+      ],
+      "remediation_priority": "Short-term"
+    },
+    {
+      "finding_id": "F-006",
+      "severity": "Medium",
+      "severity_rationale": "etcd contains critical cluster state and is a high-value target for data exfiltration. Residual risk is low due to implemented data encryption.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:M/VI:M/VA:M/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "etcd"
+      ],
+      "linked_techniques": [
+        "T1560.001"
+      ],
+      "linked_mitigations": [
+        "M-006"
+      ],
+      "remediation_priority": "Short-term"
+    },
+    {
+      "finding_id": "F-007",
+      "severity": "Medium",
+      "severity_rationale": "Service mesh proxies can be abused to exfiltrate data if not properly monitored. Residual risk is medium due to partial network monitoring.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:M/VI:M/VA:M/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "service_mesh_proxy"
+      ],
+      "linked_techniques": [
+        "T1041"
+      ],
+      "linked_mitigations": [
+        "M-007"
+      ],
+      "remediation_priority": "Short-term"
+    },
+    {
+      "finding_id": "F-008",
+      "severity": "Low",
+      "severity_rationale": "Prometheus is typically internal, but if compromised, it can be used for C2. Residual risk is high due to planned anomaly detection.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:L/VI:L/VA:L/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "prometheus"
+      ],
+      "linked_techniques": [
+        "T1071.001"
+      ],
+      "linked_mitigations": [
+        "M-008"
+      ],
+      "remediation_priority": "Long-term"
+    }
+  ],
+  "governance": {
+    "data_sovereignty": [
+      "US",
+      "EU"
+    ],
+    "compliance_scope": [
+      "SOC 2",
+      "ISO 27001",
+      "GDPR"
+    ],
+    "third_party_dependencies": [
+      {
+        "name": "Container Registry Provider",
+        "trust_tier": "trusted"
+      },
+      {
+        "name": "Kubernetes Distribution Provider",
+        "trust_tier": "trusted"
+      },
+      {
+        "name": "Cloud Provider",
+        "trust_tier": "trusted"
+      }
+    ]
+  }
+}

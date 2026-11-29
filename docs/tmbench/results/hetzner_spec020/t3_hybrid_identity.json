@@ -1,0 +1,524 @@
+{
+  "spec_version": "threatmodel/0.1",
+  "architecture_id": "t3_hybrid_identity",
+  "produced_by": "hetzner v1.0 v1.0",
+  "produced_at": "2026-11-29T12:00:00Z",
+  "architecture_summary": {
+    "components": [
+      {
+        "id": "attacker",
+        "role": "external",
+        "trust_zone": "External"
+      },
+      {
+        "id": "remote_user",
+        "role": "user",
+        "trust_zone": "External"
+      },
+      {
+        "id": "workstation",
+        "role": "endpoint",
+        "trust_zone": "Endpoint_Layer"
+      },
+      {
+        "id": "admin_ws",
+        "role": "endpoint",
+        "trust_zone": "Endpoint_Layer"
+      },
+      {
+        "id": "vpn_client",
+        "role": "ingress",
+        "trust_zone": "Endpoint_Layer"
+      },
+      {
+        "id": "dc01",
+        "role": "compute",
+        "trust_zone": "On_Prem_AD"
+      },
+      {
+        "id": "dc02",
+        "role": "compute",
+        "trust_zone": "On_Prem_AD"
+      },
+      {
+        "id": "ntds",
+        "role": "data_store",
+        "trust_zone": "On_Prem_AD"
+      },
+      {
+        "id": "krbtgt",
+        "role": "service_account",
+        "trust_zone": "On_Prem_AD"
+      },
+      {
+        "id": "adcs_server",
+        "role": "compute",
+        "trust_zone": "AD_CS"
+      },
+      {
+        "id": "cert_template",
+        "role": "config",
+        "trust_zone": "AD_CS"
+      },
+      {
+        "id": "enrollment_svc",
+        "role": "ingress",
+        "trust_zone": "AD_CS"
+      },
+      {
+        "id": "issuing_ca",
+        "role": "compute",
+        "trust_zone": "AD_CS"
+      },
+      {
+        "id": "root_ca",
+        "role": "data_store",
+        "trust_zone": "AD_CS"
+      },
+      {
+        "id": "crl_point",
+        "role": "data_store",
+        "trust_zone": "AD_CS"
+      },
+      {
+        "id": "aad_connect",
+        "role": "agent",
+        "trust_zone": "Hybrid_Bridge"
+      },
+      {
+        "id": "hybrid_agent",
+        "role": "agent",
+        "trust_zone": "Hybrid_Bridge"
+      },
+      {
+        "id": "federation_proxy",
+        "role": "ingress",
+        "trust_zone": "Hybrid_Bridge"
+      },
+      {
+        "id": "scim_provisioner",
+        "role": "agent",
+        "trust_zone": "Hybrid_Bridge"
+      },
+      {
+        "id": "entra_id",
+        "role": "compute",
+        "trust_zone": "Cloud_Identity"
+      },
+      {
+        "id": "mfa_gateway",
+        "role": "compute",
+        "trust_zone": "Cloud_Identity"
+      },
+      {
+        "id": "conditional_access",
+        "role": "compute",
+        "trust_zone": "Cloud_Identity"
+      },
+      {
+        "id": "pam_vault",
+        "role": "data_store",
+        "trust_zone": "Cloud_Identity"
+      },
+      {
+        "id": "siem_connector",
+        "role": "agent",
+        "trust_zone": "Security_Ops"
+      },
+      {
+        "id": "audit_log",
+        "role": "data_store",
+        "trust_zone": "Security_Ops"
+      }
+    ],
+    "trust_boundaries": [
+      "External to Endpoint Layer (VPN/Internet)",
+      "Endpoint Layer to On-Prem AD",
+      "On-Prem AD to AD Certificate Services",
+      "On-Prem AD to Hybrid Identity Bridge",
+      "Hybrid Identity Bridge to Cloud Identity",
+      "Cloud Identity to Security Ops"
+    ],
+    "data_classification": "restricted",
+    "operational_context": "Hybrid Identity Infrastructure connecting On-Premises Active Directory with Cloud Identity (Entra ID) via Azure AD Connect, Federation, and SCIM. Critical trust anchors include NTDS, Krbtgt, and PKI hierarchy."
+  },
+  "threat_actors": [
+    {
+      "name": "External Attacker",
+      "motivation": "Data theft, ransomware deployment, or disruption of identity services.",
+      "capability_tier": "targeted",
+      "initial_access_vector": "Exploiting vulnerabilities in ADCS Web Enrollment Service or phishing remote users to gain initial foothold.",
+      "non_capabilities": [
+        "No physical access to on-premises data centers",
+        "No pre-existing valid domain credentials",
+        "Cannot directly interact with Root CA without intermediate compromise"
+      ]
+    },
+    {
+      "name": "Malicious Insider (Helpdesk/IT Admin)",
+      "motivation": "Privilege escalation, espionage, or sabotage.",
+      "capability_tier": "targeted",
+      "initial_access_vector": "Legitimate access to Admin Workstation or ADCS management interfaces.",
+      "non_capabilities": [
+        "No physical access to Root CA HSM",
+        "Cannot bypass MFA on MFA Gateway without compromising MFA tokens or backend",
+        "No access to PAM Vault approval workflows without social engineering or token theft"
+      ]
+    }
+  ],
+  "attack_paths": [
+    {
+      "path_id": "AP-001",
+      "technique_id": "T1558.003",
+      "technique_name": "Steal or Forge Kerberos Tickets: Golden Ticket",
+      "tactic": "Persistence",
+      "target_component": "krbtgt",
+      "entry_point": "Compromise of DC01 leading to extraction of krbtgt hash from NTDS.",
+      "impact": "Full domain persistence and ability to forge any Kerberos ticket, bypassing authentication controls.",
+      "likelihood": "High",
+      "likelihood_rationale": "Krbtgt is a high-value target; if DC01 is compromised, hash extraction is straightforward without immediate detection."
+    },
+    {
+      "path_id": "AP-002",
+      "technique_id": "T1499.002",
+      "technique_name": "Certificate Template Abuse: ESC1/ESC2",
+      "tactic": "Privilege Escalation",
+      "target_component": "adcs_server",
+      "entry_point": "Misconfigured certificate templates allowing low-privilege users to enroll for certificates with Client Authentication and no enrollment restrictions.",
+      "impact": "Attacker obtains a certificate that can be used to authenticate as Domain Admin or other privileged accounts.",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Requires specific misconfiguration in cert templates; common in legacy AD environments but mitigated by modern hardening."
+    },
+    {
+      "path_id": "AP-003",
+      "technique_id": "T1552.004",
+      "technique_name": "Unsecured Credentials: Private Keys",
+      "tactic": "Credential Access",
+      "target_component": "aad_connect",
+      "entry_point": "Extraction of service principal credentials or certificates from Azure AD Connect server.",
+      "impact": "Ability to sync malicious accounts to Entra ID or modify synchronization rules to escalate privileges in cloud.",
+      "likelihood": "High",
+      "likelihood_rationale": "AAD Connect stores credentials in clear text or weak encryption on the server; often overlooked in security audits."
+    },
+    {
+      "path_id": "AP-004",
+      "technique_id": "T1078",
+      "technique_name": "Valid Accounts: Domain Accounts",
+      "tactic": "Initial Access",
+      "target_component": "entra_id",
+      "entry_point": "Use of stolen on-prem credentials (synced to Entra ID) to log in via MFA Gateway.",
+      "impact": "Access to cloud resources and potential lateral movement to PAM Vault.",
+      "likelihood": "High",
+      "likelihood_rationale": "Credential stuffing or phishing is common; hybrid identity syncs compromised on-prem creds to cloud rapidly."
+    },
+    {
+      "path_id": "AP-005",
+      "technique_id": "T1190",
+      "technique_name": "Exploit Public-Facing Application",
+      "tactic": "Initial Access",
+      "target_component": "enrollment_svc",
+      "entry_point": "Exploitation of a vulnerability in the ADCS Web Enrollment Service (e.g., IIS vulnerability).",
+      "impact": "Remote code execution on ADCS server, leading to certificate issuance and potential domain compromise.",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Public-facing web services are frequent targets; patching status varies."
+    },
+    {
+      "path_id": "AP-006",
+      "technique_id": "T1098.004",
+      "technique_name": "Account Manipulation: SSH Authorized Keys",
+      "tactic": "Persistence",
+      "target_component": "scim_provisioner",
+      "entry_point": "Abuse of SCIM API to create backdoor service accounts or modify existing ones with elevated permissions.",
+      "impact": "Persistent access to cloud identity resources without triggering traditional credential-based alerts.",
+      "likelihood": "Low",
+      "likelihood_rationale": "SCIM abuse requires API access or misconfigured provisioning rules; less common than credential theft."
+    },
+    {
+      "path_id": "AP-007",
+      "technique_id": "T1556.003",
+      "technique_name": "Modify Authentication Process: Federation",
+      "tactic": "Credential Access",
+      "target_component": "federation_proxy",
+      "entry_point": "Interception or manipulation of SAML tokens via compromised Federation Proxy.",
+      "impact": "Ability to forge authentication assertions, bypassing MFA and Conditional Access policies.",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Federation proxies are critical trust points; compromise allows token forgery if signing keys are stolen."
+    },
+    {
+      "path_id": "AP-008",
+      "technique_id": "T1530",
+      "technique_name": "Data from Cloud Storage Object",
+      "tactic": "Collection",
+      "target_component": "audit_log",
+      "entry_point": "Unauthorized access to Audit Log Store via compromised SIEM Connector credentials.",
+      "impact": "Loss of integrity of security logs, enabling attacker to cover tracks.",
+      "likelihood": "Low",
+      "likelihood_rationale": "Audit logs are often protected; access requires compromise of SIEM connector or direct storage access."
+    }
+  ],
+  "mitigations": [
+    {
+      "mitigation_id": "M-001",
+      "control_id": "NIST CSF 2.0 PR.AC-5",
+      "control_name": "Protect Credentials",
+      "addresses_technique": [
+        "T1558.003",
+        "T1552.004"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-002",
+      "control_id": "CIS Control 7.3",
+      "control_name": "Configure Certificate Templates",
+      "addresses_technique": [
+        "T1499.002"
+      ],
+      "implementation_status": "Planned",
+      "residual_risk": "High"
+    },
+    {
+      "mitigation_id": "M-003",
+      "control_id": "NIST CSF 2.0 PR.IP-1",
+      "control_name": "Data Protection at Rest",
+      "addresses_technique": [
+        "T1552.004"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-004",
+      "control_id": "NIST CSF 2.0 PR.AC-7",
+      "control_name": "Authentication for Authorization",
+      "addresses_technique": [
+        "T1078"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-005",
+      "control_id": "CIS Control 11.1",
+      "control_name": "Secure Web Server Configuration",
+      "addresses_technique": [
+        "T1190"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-006",
+      "control_id": "NIST CSF 2.0 PR.DS-5",
+      "control_name": "Data Integrity",
+      "addresses_technique": [
+        "T1098.004"
+      ],
+      "implementation_status": "Planned",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-007",
+      "control_id": "NIST CSF 2.0 PR.AC-3",
+      "control_name": "Access Permissions",
+      "addresses_technique": [
+        "T1556.003"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-008",
+      "control_id": "NIST CSF 2.0 DE.CM-1",
+      "control_name": "Network Monitoring",
+      "addresses_technique": [
+        "T1530"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    }
+  ],
+  "findings": [
+    {
+      "finding_id": "F-001",
+      "severity": "Critical",
+      "severity_rationale": "Severity is adjusted to Critical because compromise of krbtgt allows full domain takeover, bypassing all authentication controls, despite residual risk being Medium due to monitoring.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "dc01",
+        "krbtgt",
+        "ntds"
+      ],
+      "linked_techniques": [
+        "T1558.003"
+      ],
+      "linked_mitigations": [
+        "M-001"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-002",
+      "severity": "High",
+      "severity_rationale": "Severity is High because certificate template abuse allows privilege escalation to Domain Admin, a significant impact, but mitigated by planned hardening.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "adcs_server",
+        "cert_template"
+      ],
+      "linked_techniques": [
+        "T1499.002"
+      ],
+      "linked_mitigations": [
+        "M-002"
+      ],
+      "remediation_priority": "Short-term"
+    },
+    {
+      "finding_id": "F-003",
+      "severity": "High",
+      "severity_rationale": "Severity is High because AAD Connect credential theft allows cloud identity compromise, a critical asset, with residual risk reduced by encryption.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "aad_connect",
+        "entra_id"
+      ],
+      "linked_techniques": [
+        "T1552.004"
+      ],
+      "linked_mitigations": [
+        "M-003"
+      ],
+      "remediation_priority": "Short-term"
+    },
+    {
+      "finding_id": "F-004",
+      "severity": "High",
+      "severity_rationale": "Severity is High because hybrid identity sync propagates on-prem compromise to cloud, bypassing MFA if tokens are stolen.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "entra_id",
+        "mfa_gateway"
+      ],
+      "linked_techniques": [
+        "T1078"
+      ],
+      "linked_mitigations": [
+        "M-004"
+      ],
+      "remediation_priority": "Short-term"
+    },
+    {
+      "finding_id": "F-005",
+      "severity": "Medium",
+      "severity_rationale": "Severity is Medium because while RCE on ADCS is serious, patching and WAF mitigate likelihood, and impact is contained to PKI.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:L/VI:L/VA:L/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "enrollment_svc",
+        "adcs_server"
+      ],
+      "linked_techniques": [
+        "T1190"
+      ],
+      "linked_mitigations": [
+        "M-005"
+      ],
+      "remediation_priority": "Short-term"
+    },
+    {
+      "finding_id": "F-006",
+      "severity": "Medium",
+      "severity_rationale": "Severity is Medium because SCIM abuse is less likely but allows persistent cloud access if API is misconfigured.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:L/VI:L/VA:L/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "scim_provisioner",
+        "entra_id"
+      ],
+      "linked_techniques": [
+        "T1098.004"
+      ],
+      "linked_mitigations": [
+        "M-006"
+      ],
+      "remediation_priority": "Long-term"
+    },
+    {
+      "finding_id": "F-007",
+      "severity": "High",
+      "severity_rationale": "Severity is High because federation token forgery bypasses MFA and Conditional Access, a critical control failure.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "federation_proxy",
+        "entra_id"
+      ],
+      "linked_techniques": [
+        "T1556.003"
+      ],
+      "linked_mitigations": [
+        "M-007"
+      ],
+      "remediation_priority": "Short-term"
+    },
+    {
+      "finding_id": "F-008",
+      "severity": "Medium",
+      "severity_rationale": "Severity is Medium because log tampering aids evasion but does not directly compromise identity, and access is restricted.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:L/VI:L/VA:L/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "siem_connector",
+        "audit_log"
+      ],
+      "linked_techniques": [
+        "T1530"
+      ],
+      "linked_mitigations": [
+        "M-008"
+      ],
+      "remediation_priority": "Long-term"
+    }
+  ],
+  "governance": {
+    "data_sovereignty": [
+      "US",
+      "EU"
+    ],
+    "compliance_scope": [
+      "SOC 2",
+      "ISO 27001",
+      "GDPR"
+    ],
+    "third_party_dependencies": [
+      {
+        "name": "Microsoft Azure",
+        "trust_tier": "trusted"
+      },
+      {
+        "name": "Microsoft Entra ID",
+        "trust_tier": "trusted"
+      },
+      {
+        "name": "Microsoft ADCS",
+        "trust_tier": "trusted"
+      }
+    ],
+    "agentic": {
+      "agent_autonomy_level": "semi-autonomous",
+      "tool_call_scope": [
+        "user_sync",
+        "group_sync",
+        "password_hash_sync"
+      ],
+      "blast_radius": "sync of malicious accounts or modification of synchronization rules to escalate privileges in cloud identity",
+      "human_oversight_points": [
+        "approval required for synchronization rule changes",
+        "weekly audit log review"
+      ],
+      "model_provenance": {
+        "provider": "Microsoft",
+        "model_id": "Azure AD Connect",
+        "fine_tuned": false
+      }
+    }
+  }
+}

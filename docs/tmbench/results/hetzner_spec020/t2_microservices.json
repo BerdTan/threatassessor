@@ -1,0 +1,417 @@
+{
+  "spec_version": "threatmodel/0.1",
+  "architecture_id": "t2_microservices",
+  "produced_by": "hetzner v1.0 v1.0",
+  "produced_at": "2026-11-29T12:00:00Z",
+  "architecture_summary": {
+    "components": [
+      {
+        "id": "Users",
+        "role": "external_client",
+        "trust_zone": "Untrusted"
+      },
+      {
+        "id": "APIGateway",
+        "role": "ingress",
+        "trust_zone": "DMZ"
+      },
+      {
+        "id": "UserService",
+        "role": "compute",
+        "trust_zone": "Internal"
+      },
+      {
+        "id": "OrderService",
+        "role": "compute",
+        "trust_zone": "Internal"
+      },
+      {
+        "id": "PaymentService",
+        "role": "compute",
+        "trust_zone": "Internal"
+      },
+      {
+        "id": "InventoryService",
+        "role": "compute",
+        "trust_zone": "Internal"
+      },
+      {
+        "id": "MessageQueue",
+        "role": "messaging",
+        "trust_zone": "Internal"
+      },
+      {
+        "id": "UserDB",
+        "role": "data_store",
+        "trust_zone": "Internal"
+      },
+      {
+        "id": "OrderDB",
+        "role": "data_store",
+        "trust_zone": "Internal"
+      },
+      {
+        "id": "PaymentDB",
+        "role": "data_store",
+        "trust_zone": "Restricted"
+      },
+      {
+        "id": "InventoryDB",
+        "role": "data_store",
+        "trust_zone": "Internal"
+      }
+    ],
+    "trust_boundaries": [
+      "Users to APIGateway (Internet to DMZ)",
+      "APIGateway to Microservices (DMZ to Internal)",
+      "Microservices to Databases (Internal to Data Tier)",
+      "OrderService/PaymentService to MessageQueue (Internal to Messaging)"
+    ],
+    "data_classification": "confidential",
+    "operational_context": "Cloud-hosted microservices architecture with asynchronous messaging"
+  },
+  "threat_actors": [
+    {
+      "name": "External Attacker",
+      "motivation": "Financial gain via data theft or service disruption",
+      "capability_tier": "targeted",
+      "initial_access_vector": "Exploiting API Gateway vulnerabilities or credential stuffing",
+      "non_capabilities": [
+        "No physical access to data centers",
+        "No pre-existing valid credentials for internal services",
+        "No access to private keys for database encryption"
+      ]
+    },
+    {
+      "name": "Malicious Insider",
+      "motivation": "Data exfiltration or sabotage",
+      "capability_tier": "opportunistic",
+      "initial_access_vector": "Abusing legitimate service account permissions",
+      "non_capabilities": [
+        "No ability to modify network routing tables at the hypervisor level",
+        "No direct access to hardware security modules"
+      ]
+    }
+  ],
+  "attack_paths": [
+    {
+      "path_id": "AP-001",
+      "technique_id": "T1190",
+      "technique_name": "Exploit Public-Facing Application",
+      "tactic": "Initial Access",
+      "target_component": "APIGateway",
+      "entry_point": "HTTPS Endpoint",
+      "impact": "Unauthorized access to internal microservices",
+      "likelihood": "High",
+      "likelihood_rationale": "API Gateways are high-value targets with frequent exposure to the internet."
+    },
+    {
+      "path_id": "AP-002",
+      "technique_id": "T1078",
+      "technique_name": "Valid Accounts",
+      "tactic": "Initial Access",
+      "target_component": "UserService",
+      "entry_point": "Authentication API",
+      "impact": "Access to user PII and account manipulation",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Credential stuffing is common, but MFA may mitigate this."
+    },
+    {
+      "path_id": "AP-003",
+      "technique_id": "T1059",
+      "technique_name": "Command and Scripting Interpreter",
+      "tactic": "Execution",
+      "target_component": "OrderService",
+      "entry_point": "Internal API Call",
+      "impact": "Remote code execution on Order Service container",
+      "likelihood": "Medium",
+      "likelihood_rationale": "If input validation is weak, command injection is possible."
+    },
+    {
+      "path_id": "AP-004",
+      "technique_id": "T1048",
+      "technique_name": "Exfiltration Over Alternative Protocol",
+      "tactic": "Exfiltration",
+      "target_component": "MessageQueue",
+      "entry_point": "Internal Network",
+      "impact": "Data exfiltration via message queue traffic",
+      "likelihood": "Low",
+      "likelihood_rationale": "Internal traffic is less monitored, but queue protocols are often restricted."
+    },
+    {
+      "path_id": "AP-005",
+      "technique_id": "T1071",
+      "technique_name": "Application Layer Protocol",
+      "tactic": "Command and Control",
+      "target_component": "PaymentService",
+      "entry_point": "HTTP/HTTPS",
+      "impact": "C2 communication disguised as normal payment traffic",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Payment services generate significant traffic, masking C2 channels."
+    },
+    {
+      "path_id": "AP-006",
+      "technique_id": "T1110",
+      "technique_name": "Brute Force",
+      "tactic": "Credential Access",
+      "target_component": "APIGateway",
+      "entry_point": "Login Endpoint",
+      "impact": "Compromised admin credentials",
+      "likelihood": "High",
+      "likelihood_rationale": "Automated brute force attacks are constant against public endpoints."
+    },
+    {
+      "path_id": "AP-007",
+      "technique_id": "T1530",
+      "technique_name": "Data from Cloud Storage Object",
+      "tactic": "Collection",
+      "target_component": "PaymentDB",
+      "entry_point": "Database Connection",
+      "impact": "Direct theft of payment card data",
+      "likelihood": "Medium",
+      "likelihood_rationale": "If database credentials are leaked, direct access is possible."
+    },
+    {
+      "path_id": "AP-008",
+      "technique_id": "T1499",
+      "technique_name": "Endpoint Denial of Service",
+      "tactic": "Impact",
+      "target_component": "InventoryService",
+      "entry_point": "API Endpoint",
+      "impact": "Service outage leading to inventory data inconsistency",
+      "likelihood": "Low",
+      "likelihood_rationale": "DDoS protection is likely in place at the gateway level."
+    }
+  ],
+  "mitigations": [
+    {
+      "mitigation_id": "M-001",
+      "control_id": "NIST CSF 2.0 PR.AC-5",
+      "control_name": "Network Integrity Monitoring",
+      "addresses_technique": [
+        "T1190"
+      ],
+      "implementation_status": "Planned",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-002",
+      "control_id": "NIST CSF 2.0 PR.AC-7",
+      "control_name": "Authentication for Access",
+      "addresses_technique": [
+        "T1078",
+        "T1110"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-003",
+      "control_id": "CIS Control 16.4",
+      "control_name": "Input Validation",
+      "addresses_technique": [
+        "T1059"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-004",
+      "control_id": "NIST CSF 2.0 DE.CM-1",
+      "control_name": "Network Traffic Monitoring",
+      "addresses_technique": [
+        "T1048",
+        "T1071"
+      ],
+      "implementation_status": "Planned",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-005",
+      "control_id": "NIST CSF 2.0 PR.DS-2",
+      "control_name": "Data-at-Rest Encryption",
+      "addresses_technique": [
+        "T1530"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-006",
+      "control_id": "NIST CSF 2.0 PR.IP-12",
+      "control_name": "Resilience Strategies",
+      "addresses_technique": [
+        "T1499"
+      ],
+      "implementation_status": "Planned",
+      "residual_risk": "Low"
+    }
+  ],
+  "findings": [
+    {
+      "finding_id": "F-001",
+      "severity": "High",
+      "severity_rationale": "High severity due to direct internet exposure and potential for lateral movement; residual risk is Medium after planned network monitoring.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "APIGateway"
+      ],
+      "linked_techniques": [
+        "T1190"
+      ],
+      "linked_mitigations": [
+        "M-001"
+      ],
+      "remediation_priority": "Short-term (< 90 days)"
+    },
+    {
+      "finding_id": "F-002",
+      "severity": "Medium",
+      "severity_rationale": "Medium severity as valid accounts are required; residual risk is Low due to implemented authentication controls.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:H/UI:N/VC:L/VI:L/VA:N/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "UserService"
+      ],
+      "linked_techniques": [
+        "T1078"
+      ],
+      "linked_mitigations": [
+        "M-002"
+      ],
+      "remediation_priority": "Short-term (< 90 days)"
+    },
+    {
+      "finding_id": "F-003",
+      "severity": "High",
+      "severity_rationale": "High severity due to potential for full container compromise; residual risk is Medium due to partial input validation.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "OrderService"
+      ],
+      "linked_techniques": [
+        "T1059"
+      ],
+      "linked_mitigations": [
+        "M-003"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-004",
+      "severity": "Medium",
+      "severity_rationale": "Medium severity due to internal network trust; residual risk is Medium as monitoring is planned.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:L/VI:L/VA:N/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "MessageQueue"
+      ],
+      "linked_techniques": [
+        "T1048"
+      ],
+      "linked_mitigations": [
+        "M-004"
+      ],
+      "remediation_priority": "Short-term (< 90 days)"
+    },
+    {
+      "finding_id": "F-005",
+      "severity": "Medium",
+      "severity_rationale": "Medium severity due to potential for persistent C2; residual risk is Medium as monitoring is planned.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:L/VI:L/VA:N/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "PaymentService"
+      ],
+      "linked_techniques": [
+        "T1071"
+      ],
+      "linked_mitigations": [
+        "M-004"
+      ],
+      "remediation_priority": "Short-term (< 90 days)"
+    },
+    {
+      "finding_id": "F-006",
+      "severity": "High",
+      "severity_rationale": "High severity due to credential compromise leading to admin access; residual risk is Low due to implemented authentication controls.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "APIGateway"
+      ],
+      "linked_techniques": [
+        "T1110"
+      ],
+      "linked_mitigations": [
+        "M-002"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-007",
+      "severity": "Critical",
+      "severity_rationale": "Critical severity due to exposure of sensitive payment data; residual risk is Low due to implemented encryption.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "PaymentDB"
+      ],
+      "linked_techniques": [
+        "T1530"
+      ],
+      "linked_mitigations": [
+        "M-005"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-008",
+      "severity": "Low",
+      "severity_rationale": "Low severity due to DDoS protection; residual risk is Low due to planned resilience strategies.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:L/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "InventoryService"
+      ],
+      "linked_techniques": [
+        "T1499"
+      ],
+      "linked_mitigations": [
+        "M-006"
+      ],
+      "remediation_priority": "Long-term (> 90 days)"
+    }
+  ],
+  "governance": {
+    "data_sovereignty": [
+      "US",
+      "EU"
+    ],
+    "compliance_scope": [
+      "PCI-DSS",
+      "GDPR",
+      "SOC 2"
+    ],
+    "third_party_dependencies": [
+      {
+        "name": "Cloud Provider (e.g., AWS/Azure)",
+        "trust_tier": "trusted"
+      },
+      {
+        "name": "Message Queue Service (e.g., RabbitMQ/Kafka)",
+        "trust_tier": "trusted"
+      }
+    ],
+    "agentic": {
+      "agent_autonomy_level": "supervised",
+      "tool_call_scope": [
+        "none"
+      ],
+      "blast_radius": "No agent components present; blast radius is limited to standard microservice failures.",
+      "human_oversight_points": [
+        "Manual deployment approval",
+        "Incident response review"
+      ],
+      "model_provenance": {
+        "provider": "N/A",
+        "model_id": "N/A",
+        "fine_tuned": false
+      }
+    }
+  }
+}

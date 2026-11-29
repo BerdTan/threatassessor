@@ -1,0 +1,292 @@
+{
+  "spec_version": "threatmodel/0.1",
+  "architecture_id": "t1_rest_api",
+  "produced_by": "hetzner v1.0 v1.0",
+  "produced_at": "2026-11-29T12:00:00Z",
+  "architecture_summary": {
+    "components": [
+      {
+        "id": "Client",
+        "role": "ingress",
+        "trust_zone": "Untrusted"
+      },
+      {
+        "id": "APIGateway",
+        "role": "ingress",
+        "trust_zone": "DMZ"
+      },
+      {
+        "id": "AuthService",
+        "role": "compute",
+        "trust_zone": "Trusted"
+      },
+      {
+        "id": "Redis",
+        "role": "data_store",
+        "trust_zone": "Trusted"
+      },
+      {
+        "id": "AppServer",
+        "role": "compute",
+        "trust_zone": "Trusted"
+      }
+    ],
+    "trust_boundaries": [
+      "Client to APIGateway (Internet to DMZ)",
+      "APIGateway to AuthService (DMZ to Trusted)",
+      "APIGateway to AppServer (DMZ to Trusted)",
+      "AuthService to Redis (Trusted Internal)"
+    ],
+    "data_classification": "confidential",
+    "operational_context": "Cloud-hosted REST API with separate auth and app layers"
+  },
+  "threat_actors": [
+    {
+      "name": "External Attacker",
+      "motivation": "Data theft or service disruption",
+      "capability_tier": "targeted",
+      "initial_access_vector": "Exploiting API Gateway vulnerabilities or credential stuffing",
+      "non_capabilities": [
+        "No physical access to data centers",
+        "No pre-existing valid credentials for internal services",
+        "Cannot bypass network-level DDoS protection"
+      ]
+    },
+    {
+      "name": "Insider Threat",
+      "motivation": "Data exfiltration or sabotage",
+      "capability_tier": "opportunistic",
+      "initial_access_vector": "Abusing legitimate access to AppServer or Redis",
+      "non_capabilities": [
+        "No root access to infrastructure without prior compromise",
+        "Cannot modify network routing tables"
+      ]
+    }
+  ],
+  "attack_paths": [
+    {
+      "path_id": "AP-001",
+      "technique_id": "T1190",
+      "technique_name": "Exploit Public-Facing Application",
+      "tactic": "Initial Access",
+      "target_component": "APIGateway",
+      "entry_point": "Public HTTP/HTTPS endpoint",
+      "impact": "Remote Code Execution on API Gateway",
+      "likelihood": "High",
+      "likelihood_rationale": "Public-facing components are frequently scanned and exploited."
+    },
+    {
+      "path_id": "AP-002",
+      "technique_id": "T1078",
+      "technique_name": "Valid Accounts",
+      "tactic": "Initial Access",
+      "target_component": "AuthService",
+      "entry_point": "Authentication API",
+      "impact": "Unauthorized access to user data via stolen credentials",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Credential stuffing is common but mitigated by rate limiting and MFA."
+    },
+    {
+      "path_id": "AP-003",
+      "technique_id": "T1071",
+      "technique_name": "Application Layer Protocol",
+      "tactic": "Command and Control",
+      "target_component": "AppServer",
+      "entry_point": "Internal API calls",
+      "impact": "Lateral movement and data exfiltration via legitimate protocols",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Internal traffic is often less monitored, allowing covert C2 channels."
+    },
+    {
+      "path_id": "AP-004",
+      "technique_id": "T1530",
+      "technique_name": "Data from Cloud Storage Object",
+      "tactic": "Collection",
+      "target_component": "Redis",
+      "entry_point": "Unsecured Redis port",
+      "impact": "Direct data exfiltration from cache",
+      "likelihood": "Low",
+      "likelihood_rationale": "Redis is typically internal, but misconfigurations can expose it."
+    },
+    {
+      "path_id": "AP-005",
+      "technique_id": "T1499",
+      "technique_name": "Endpoint Denial of Service",
+      "tactic": "Impact",
+      "target_component": "APIGateway",
+      "entry_point": "High-volume traffic",
+      "impact": "Service unavailability",
+      "likelihood": "High",
+      "likelihood_rationale": "DDoS attacks are common and can overwhelm standard gateways."
+    }
+  ],
+  "mitigations": [
+    {
+      "mitigation_id": "M-001",
+      "control_id": "NIST CSF 2.0 PR.DS-5",
+      "control_name": "Data-Driven Security Monitoring",
+      "addresses_technique": [
+        "T1190"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-002",
+      "control_id": "NIST CSF 2.0 PR.AC-7",
+      "control_name": "Authentication and Authorization",
+      "addresses_technique": [
+        "T1078"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-003",
+      "control_id": "CIS Control 13.4",
+      "control_name": "Network Monitoring and Defense",
+      "addresses_technique": [
+        "T1071"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-004",
+      "control_id": "NIST CSF 2.0 PR.IP-1",
+      "control_name": "Baseline Configuration",
+      "addresses_technique": [
+        "T1530"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-005",
+      "control_id": "NIST CSF 2.0 PR.DS-8",
+      "control_name": "Security Continuous Improvement",
+      "addresses_technique": [
+        "T1499"
+      ],
+      "implementation_status": "Planned",
+      "residual_risk": "High"
+    }
+  ],
+  "findings": [
+    {
+      "finding_id": "F-001",
+      "severity": "High",
+      "severity_rationale": "High severity due to direct impact on availability and potential for RCE, adjusted for existing WAF controls.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "APIGateway"
+      ],
+      "linked_techniques": [
+        "T1190"
+      ],
+      "linked_mitigations": [
+        "M-001"
+      ],
+      "remediation_priority": "Short-term (< 90 days)"
+    },
+    {
+      "finding_id": "F-002",
+      "severity": "Medium",
+      "severity_rationale": "Medium severity as credential stuffing is mitigated by rate limiting, but residual risk remains.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:L/VI:L/VA:N/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "AuthService"
+      ],
+      "linked_techniques": [
+        "T1078"
+      ],
+      "linked_mitigations": [
+        "M-002"
+      ],
+      "remediation_priority": "Short-term (< 90 days)"
+    },
+    {
+      "finding_id": "F-003",
+      "severity": "Medium",
+      "severity_rationale": "Medium severity due to potential for lateral movement, mitigated by network segmentation.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:L/VI:L/VA:N/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "AppServer"
+      ],
+      "linked_techniques": [
+        "T1071"
+      ],
+      "linked_mitigations": [
+        "M-003"
+      ],
+      "remediation_priority": "Long-term (> 90 days)"
+    },
+    {
+      "finding_id": "F-004",
+      "severity": "Low",
+      "severity_rationale": "Low severity as Redis is internal and protected by network policies.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:H/AT:N/PR:N/UI:N/VC:L/VI:L/VA:N/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "Redis"
+      ],
+      "linked_techniques": [
+        "T1530"
+      ],
+      "linked_mitigations": [
+        "M-004"
+      ],
+      "remediation_priority": "Long-term (> 90 days)"
+    },
+    {
+      "finding_id": "F-005",
+      "severity": "High",
+      "severity_rationale": "High severity due to significant impact on availability, residual risk remains high due to planned DDoS mitigation.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "APIGateway"
+      ],
+      "linked_techniques": [
+        "T1499"
+      ],
+      "linked_mitigations": [
+        "M-005"
+      ],
+      "remediation_priority": "Immediate"
+    }
+  ],
+  "governance": {
+    "data_sovereignty": [
+      "US",
+      "EU"
+    ],
+    "compliance_scope": [
+      "SOC 2",
+      "GDPR"
+    ],
+    "third_party_dependencies": [
+      {
+        "name": "Cloud Provider",
+        "trust_tier": "trusted"
+      },
+      {
+        "name": "Redis Cloud",
+        "trust_tier": "conditional"
+      }
+    ],
+    "agentic": {
+      "agent_autonomy_level": "supervised",
+      "tool_call_scope": [
+        "none"
+      ],
+      "blast_radius": "No agent components present",
+      "human_oversight_points": [
+        "none \u2014 fully autonomous"
+      ],
+      "model_provenance": {
+        "provider": "N/A",
+        "model_id": "N/A",
+        "fine_tuned": false
+      }
+    }
+  }
+}

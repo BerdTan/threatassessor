@@ -4,6 +4,25 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 297 — TP-2 paid runs: spec 0.2.0 compared on four models (2026-11-29)
+
+**Problem:** TP-2 left one item open: does the 0.2.0 spec (plus a two-line prompt change) change what models write? Single run per model, temperature 0.1, 9-10 architectures each, saved under `results/<tool>_spec020/`; the old records are untouched.
+
+**Result (before -> after, per model):**
+- Withdrawn CSF 1.1 IDs: gemini_flash 10 -> 0, hetzner 46 -> 0, hetzner_27b 21 -> 0, deepseek_flash 56 -> 0.
+- CVSS 4.0 vectors: 0 -> 17 (gemini, 36 still 3.1), 0 -> 64 (hetzner), 0 -> 66 (hetzner_27b), 0 -> 2 (deepseek, 66 still 3.1).
+- Findings missing the residual/adjusted word: 19 -> 2, 24 -> 5, 28 -> 5, 4 -> 0.
+- TATB means about the same (hetzner 12.1 -> 12.0, hetzner_27b 12.8 -> 12.7); no scoring regression seen.
+
+**Not clean, said plainly:**
+- Fewer files in some runs: gemini 9 (t3_hybrid_identity malformed JSON), hetzner 9 (t4_rag_pipeline malformed JSON), deepseek 7 of 10. These are genuine model output errors, not retried further, so means over different file sets are not strictly comparable.
+- DeepSeek: 7 early failures had 49-83 character bodies and clean raw calls, which looked like provider-side transport faults. I retried sequentially: 3 recovered, t4_agent_fleet was ingested from a diagnosis response (a real response to the same prompt), and 3 (t2_cicd_pipeline, t3_container_orchestration, t4_rag_pipeline) failed with real malformed JSON on two retries.
+- v4 adoption reflects the prompt change as well as the spec; v4 vector correctness was checked only for tier_mismatch (0), not metric by metric.
+- CSA ART improvement is spec-driven (the prompt names no control IDs); hetzner still has 2 unknown control IDs.
+- nemotron_ultra not run (slow).
+
+**Decision:** TP-2 closes. The unretried failures stay recorded as failures; no result record was edited.
+
 ### Entry 296 — TMbench spec bumped to 0.2.0; the skill's copy had drifted since 0.1.1 (TP-2) (2026-11-29)
 
 **Problem:** TP-2's last build item was "bump the spec version string". Looking at it showed two further things: the header still said 0.1.0 although CHANGELOG had a v0.1.1 (2026-11-08), and `.claude/skills/threat-model/spec/threatmodel.md`, the contract the generation skill reads, lacked the v0.1.1 changes (optional `control_id`, the agentic trigger role list, the agentic worked example). Entry 293 said "both copies"; that was true of the 1.5 edits only, so the two files had diverged without anyone noticing.

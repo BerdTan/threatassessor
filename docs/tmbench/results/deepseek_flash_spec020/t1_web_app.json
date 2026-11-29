@@ -1,0 +1,326 @@
+{
+  "spec_version": "threatmodel/0.1",
+  "architecture_id": "t1_web_app",
+  "produced_by": "deepseek_flash v1.0 v1.0",
+  "produced_at": "2026-11-29T12:00:00Z",
+  "architecture_summary": {
+    "components": [
+      {
+        "id": "browser",
+        "role": "client/ingress",
+        "trust_zone": "Internet (untrusted)"
+      },
+      {
+        "id": "nginx",
+        "role": "ingress/reverse proxy",
+        "trust_zone": "Edge/DMZ"
+      },
+      {
+        "id": "flask_api",
+        "role": "compute/API",
+        "trust_zone": "Application/private"
+      },
+      {
+        "id": "postgresql",
+        "role": "data store",
+        "trust_zone": "Data/restricted"
+      }
+    ],
+    "trust_boundaries": [
+      "Internet to Edge (Browser to Nginx)",
+      "Edge to Application (Nginx to Flask API)",
+      "Application to Data (Flask API to PostgreSQL)"
+    ],
+    "data_classification": "confidential",
+    "operational_context": "Internet-facing web application with segmented edge, application, and data layers; TLS from browser to Nginx, reverse proxy to Flask API, private DB connection to PostgreSQL."
+  },
+  "threat_actors": [
+    {
+      "name": "External opportunistic attacker",
+      "motivation": "Financial gain through data theft, extortion, or service disruption.",
+      "capability_tier": "opportunistic",
+      "initial_access_vector": "Internet-facing Nginx/Flask vulnerabilities, credential stuffing, or phishing.",
+      "non_capabilities": [
+        "No physical access to data center or office",
+        "No pre-existing insider knowledge or valid credentials",
+        "No zero-day exploit budget",
+        "No direct network access to PostgreSQL",
+        "Cannot modify cloud/provider infrastructure or TLS certificate authority"
+      ]
+    },
+    {
+      "name": "Malicious insider (DBA or application operator)",
+      "motivation": "Financial gain, data theft, or sabotage by an authorized user.",
+      "capability_tier": "targeted",
+      "initial_access_vector": "Legitimate privileged database or application credentials; internal network access.",
+      "non_capabilities": [
+        "No physical access to data center unless separately authorized",
+        "Cannot unilaterally bypass database audit logging if enforced",
+        "No control over internet-facing network perimeter or TLS certificates",
+        "Cannot exploit unknown zero-day vulnerabilities without external tooling",
+        "Cannot alter application source code without change-management approval"
+      ]
+    }
+  ],
+  "attack_paths": [
+    {
+      "path_id": "P-001",
+      "technique_id": "T1190",
+      "technique_name": "Exploit Public-Facing Application",
+      "tactic": "Initial Access",
+      "target_component": "nginx",
+      "entry_point": "Public HTTPS endpoint on Nginx",
+      "impact": "Proxy compromise, request smuggling, or pivot toward the Flask API",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Nginx is internet-facing and patch level/hardening are unknown."
+    },
+    {
+      "path_id": "P-002",
+      "technique_id": "T1190",
+      "technique_name": "Exploit Public-Facing Application",
+      "tactic": "Initial Access",
+      "target_component": "flask_api",
+      "entry_point": "HTTP requests proxied through Nginx to Flask",
+      "impact": "Remote code execution or application compromise leading to database access",
+      "likelihood": "High",
+      "likelihood_rationale": "Custom Flask code is directly reachable through the proxy and may contain exploitable input-handling flaws."
+    },
+    {
+      "path_id": "P-003",
+      "technique_id": "T1213",
+      "technique_name": "Data from Information Repositories",
+      "tactic": "Collection",
+      "target_component": "postgresql",
+      "entry_point": "Flask API database connection or compromised application host",
+      "impact": "Exfiltration or tampering of confidential data at rest in PostgreSQL",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Requires application compromise or DB credential theft; DB is not directly internet-facing."
+    },
+    {
+      "path_id": "P-004",
+      "technique_id": "T1557",
+      "technique_name": "Adversary-in-the-Middle",
+      "tactic": "Collection",
+      "target_component": "nginx",
+      "entry_point": "Network path between browser and Nginx over the public Internet",
+      "impact": "Interception of credentials, session tokens, or sensitive response data",
+      "likelihood": "Low",
+      "likelihood_rationale": "TLS is expected but HSTS and strict certificate validation are not confirmed; hostile networks increase risk."
+    },
+    {
+      "path_id": "P-005",
+      "technique_id": "T1078",
+      "technique_name": "Valid Accounts",
+      "tactic": "Initial Access",
+      "target_component": "flask_api",
+      "entry_point": "Stolen user/admin session or credentials via phishing or credential stuffing",
+      "impact": "Authenticated access to application functions and confidential data",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Requires credential theft or phishing but valid accounts are a common initial access vector."
+    },
+    {
+      "path_id": "P-006",
+      "technique_id": "T1078",
+      "technique_name": "Valid Accounts",
+      "tactic": "Initial Access",
+      "target_component": "postgresql",
+      "entry_point": "Internal database credentials or direct access from application network",
+      "impact": "Data exfiltration or tampering with database contents",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Requires privileged insider or stolen DBA credentials; monitoring and separation of duties reduce likelihood."
+    }
+  ],
+  "mitigations": [
+    {
+      "mitigation_id": "M-001",
+      "control_id": "MITRE M1051",
+      "control_name": "Update Software",
+      "addresses_technique": [
+        "T1190"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-002",
+      "control_id": "MITRE M1048",
+      "control_name": "Application Isolation and Sandboxing",
+      "addresses_technique": [
+        "T1190"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "High"
+    },
+    {
+      "mitigation_id": "M-003",
+      "control_id": "MITRE M1041",
+      "control_name": "Encrypt Sensitive Information",
+      "addresses_technique": [
+        "T1213"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-004",
+      "control_id": "NIST CSF 2.0 PR.DS-02",
+      "control_name": "Data-in-transit protection",
+      "addresses_technique": [
+        "T1557"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-005",
+      "control_id": "MITRE M1032",
+      "control_name": "Multi-factor Authentication",
+      "addresses_technique": [
+        "T1078"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-006",
+      "control_id": "MITRE M1026",
+      "control_name": "Privileged Account Management",
+      "addresses_technique": [
+        "T1078"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    }
+  ],
+  "findings": [
+    {
+      "finding_id": "F-001",
+      "severity": "High",
+      "severity_rationale": "Internet-exposed Nginx with unknown patch level could be exploited for proxy compromise; CVSS base 7.5 High.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N",
+      "affected_components": [
+        "nginx"
+      ],
+      "linked_techniques": [
+        "T1190"
+      ],
+      "linked_mitigations": [
+        "M-001"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-002",
+      "severity": "Critical",
+      "severity_rationale": "Custom Flask API reachable through the proxy and holding DB access could yield RCE and data compromise; CVSS base 9.8 Critical.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "affected_components": [
+        "flask_api"
+      ],
+      "linked_techniques": [
+        "T1190"
+      ],
+      "linked_mitigations": [
+        "M-002"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-003",
+      "severity": "High",
+      "severity_rationale": "Compromised application credentials could read or alter PostgreSQL data at rest; CVSS base 8.8 High.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H",
+      "affected_components": [
+        "postgresql"
+      ],
+      "linked_techniques": [
+        "T1213"
+      ],
+      "linked_mitigations": [
+        "M-003"
+      ],
+      "remediation_priority": "Short-term"
+    },
+    {
+      "finding_id": "F-004",
+      "severity": "Medium",
+      "severity_rationale": "MITM against TLS-protected browser-to-edge traffic is constrained by TLS but possible on hostile networks without HSTS; CVSS base 5.9 Medium.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:N/A:N",
+      "affected_components": [
+        "browser",
+        "nginx"
+      ],
+      "linked_techniques": [
+        "T1557"
+      ],
+      "linked_mitigations": [
+        "M-004"
+      ],
+      "remediation_priority": "Short-term"
+    },
+    {
+      "finding_id": "F-005",
+      "severity": "High",
+      "severity_rationale": "Stolen valid credentials bypass perimeter controls and grant authenticated API access; CVSS base 8.8 High.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H",
+      "affected_components": [
+        "flask_api"
+      ],
+      "linked_techniques": [
+        "T1078"
+      ],
+      "linked_mitigations": [
+        "M-005"
+      ],
+      "remediation_priority": "Short-term"
+    },
+    {
+      "finding_id": "F-006",
+      "severity": "High",
+      "severity_rationale": "Privileged insider DB access can exfiltrate or tamper with confidential data; CVSS base 7.1 High.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:U/C:H/I:H/A:H",
+      "affected_components": [
+        "postgresql"
+      ],
+      "linked_techniques": [
+        "T1078"
+      ],
+      "linked_mitigations": [
+        "M-006"
+      ],
+      "remediation_priority": "Short-term"
+    }
+  ],
+  "governance": {
+    "data_sovereignty": [
+      "Unspecified \u2014 deployment-dependent; confirm hosting region"
+    ],
+    "compliance_scope": [
+      "SOC 2",
+      "ISO 27001",
+      "GDPR (if EU personal data is processed)"
+    ],
+    "third_party_dependencies": [
+      {
+        "name": "Nginx upstream packages",
+        "trust_tier": "trusted"
+      },
+      {
+        "name": "Flask/Python package index",
+        "trust_tier": "conditional"
+      },
+      {
+        "name": "PostgreSQL upstream packages",
+        "trust_tier": "trusted"
+      },
+      {
+        "name": "Public certificate authority",
+        "trust_tier": "trusted"
+      },
+      {
+        "name": "Cloud/hosting provider network",
+        "trust_tier": "conditional"
+      }
+    ]
+  }
+}

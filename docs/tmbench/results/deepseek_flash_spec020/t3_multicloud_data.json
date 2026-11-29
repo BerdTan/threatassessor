@@ -1,0 +1,698 @@
+{
+  "spec_version": "threatmodel/0.1",
+  "architecture_id": "t3_multicloud_data",
+  "produced_by": "deepseek_flash v1.0 v1.0",
+  "produced_at": "2026-05-12T09:30:00Z",
+  "architecture_summary": {
+    "components": [
+      {
+        "id": "kinesis_producer",
+        "role": "ingress (AWS Kinesis external stream producer)",
+        "trust_zone": "external-internet"
+      },
+      {
+        "id": "pubsub_connector",
+        "role": "ingress (GCP Pub/Sub cross-cloud stream connector)",
+        "trust_zone": "external-internet"
+      },
+      {
+        "id": "sftp_ingest",
+        "role": "ingress gateway (partner SFTP drop, file-based batch feed)",
+        "trust_zone": "dmz-ingestion"
+      },
+      {
+        "id": "api_webhook",
+        "role": "ingress (public HTTPS webhook receiver for partner events)",
+        "trust_zone": "dmz-ingestion"
+      },
+      {
+        "id": "kafka_cluster",
+        "role": "data store + compute (streaming broker, multi-tenant topics)",
+        "trust_zone": "dmz-ingestion"
+      },
+      {
+        "id": "schema_registry",
+        "role": "data store (Avro/Protobuf schema metadata, ingestion contract enforcement)",
+        "trust_zone": "ingestion"
+      },
+      {
+        "id": "kafka_connect",
+        "role": "compute (managed connectors: SFTP source, cloud sink/source workers)",
+        "trust_zone": "ingestion"
+      },
+      {
+        "id": "flink_cluster",
+        "role": "compute (stateful stream processing, exactly-once sinks)",
+        "trust_zone": "processing"
+      },
+      {
+        "id": "spark_batch",
+        "role": "compute (batch ETL and enrichment jobs)",
+        "trust_zone": "processing"
+      },
+      {
+        "id": "data_quality_checker",
+        "role": "compute (validation, quarantine, and promotion gate)",
+        "trust_zone": "processing"
+      },
+      {
+        "id": "data_lake_raw",
+        "role": "data store (immutable raw zone, object storage)",
+        "trust_zone": "storage-data-plane"
+      },
+      {
+        "id": "data_lake_curated",
+        "role": "data store (conformed curated zone, object storage)",
+        "trust_zone": "storage-data-plane"
+      },
+      {
+        "id": "data_warehouse",
+        "role": "data store (mpp warehouse, dimensional models)",
+        "trust_zone": "storage-data-plane"
+      },
+      {
+        "id": "feature_store",
+        "role": "data store (online/offline ML feature serving)",
+        "trust_zone": "storage-data-plane"
+      },
+      {
+        "id": "ml_model_registry",
+        "role": "ml (model artifact and version registry)",
+        "trust_zone": "serving"
+      },
+      {
+        "id": "ml_serving_endpoint",
+        "role": "ml (inference endpoint consuming feature store and registry)",
+        "trust_zone": "serving"
+      },
+      {
+        "id": "bi_dashboard",
+        "role": "egress (human-facing analytics presentation layer)",
+        "trust_zone": "serving"
+      },
+      {
+        "id": "data_catalog",
+        "role": "data store (metadata, lineage, and classification catalog)",
+        "trust_zone": "platform-control-plane"
+      },
+      {
+        "id": "airflow_orchestrator",
+        "role": "orchestrator (DAG scheduling and job execution control plane)",
+        "trust_zone": "platform-control-plane"
+      },
+      {
+        "id": "iam_service",
+        "role": "security service (identity, service principals, cross-cloud federation)",
+        "trust_zone": "platform-control-plane"
+      }
+    ],
+    "trust_boundaries": [
+      "TB-1: public internet / partner networks -> ingestion tier (api_webhook, sftp_ingest, kinesis_producer, pubsub_connector)",
+      "TB-2: ingestion tier -> processing tier network segment (kafka_cluster to flink_cluster and spark_batch)",
+      "TB-3: processing tier -> storage data plane (flink/spark/data_quality_checker to data lake, warehouse, feature store under IAM-authenticated object access)",
+      "TB-4: storage data plane -> serving tier (data_lake_curated, data_warehouse, feature_store to ML registry, ML endpoint, BI dashboard)",
+      "TB-5: platform control plane -> all tiers (iam_service, airflow_orchestrator, data_catalog hold privileged credentials over every tier)",
+      "TB-6: cloud provider boundary AWS <-> GCP (kinesis_producer and pubsub_connector cross-cloud ingestion path, cross-cloud replication of lake zones)"
+    ],
+    "data_classification": "restricted",
+    "operational_context": "Hybrid multi-cloud data platform (AWS + GCP) deployed on managed Kubernetes with provider-managed object storage, streaming, and warehouse services; batch and streaming pipelines orchestrated by Airflow; ML training/serving stack is in-house; regulated customer and transactional data flows end to end."
+  },
+  "threat_actors": [
+    {
+      "name": "External Opportunistic Attacker",
+      "motivation": "Financial gain through data theft or extortion; opportunistic scanning of exposed ingestion endpoints and default or leaked credentials.",
+      "capability_tier": "opportunistic",
+      "initial_access_vector": "Internet-exposed api_webhook receiver and partner SFTP endpoint; credential stuffing against ingestion APIs; exploitation of unpatched connector software.",
+      "non_capabilities": [
+        "No physical access to data centers or cloud regions",
+        "No pre-existing insider knowledge of topic names, bucket layouts, or IAM role names",
+        "No zero-day budget; limited to public exploits and known CVEs",
+        "Cannot forge validly signed Kafka or cloud provider TLS certificates",
+        "Cannot bribe or coerce platform staff"
+      ]
+    },
+    {
+      "name": "Malicious or Negligent Insider (Data Engineer / Analyst)",
+      "motivation": "Data exfiltration for resale, grievance-driven sabotage, or accidental exposure through misconfigured jobs and broad production access.",
+      "capability_tier": "targeted",
+      "initial_access_vector": "Legitimate SSO and cloud console access to airflow_orchestrator, spark_batch, and data_warehouse; ability to commit DAGs and submit jobs.",
+      "non_capabilities": [
+        "Cannot disable provider-level audit logging (CloudTrail / GCP Audit Logs) in the destination account without separate IAM rights",
+        "Cannot break KMS-held keys or decrypt data they never had read entitlement to",
+        "Cannot modify the ML model registry promotion workflow without a second approver once implemented",
+        "No ability to alter network infrastructure or bypass the cross-cloud egress proxy",
+        "Limited to entitlements granted to their SSO group at the time of access"
+      ]
+    },
+    {
+      "name": "Adversarial ML Actor (model or data poisoning operator)",
+      "motivation": "Subvert model behavior for fraud evasion, competitive harm, or degrading decision quality in the ML serving endpoint.",
+      "capability_tier": "targeted",
+      "initial_access_vector": "Control of an upstream partner feed (api_webhook or sftp_ingest) used to inject crafted records into the feature store, or compromise of a model artifact source consumed by ml_model_registry.",
+      "non_capabilities": [
+        "Cannot read the curated zone or model registry directly; must act through the ingestion pipeline",
+        "Cannot retrain models at will or sign model artifacts unless a build credential is stolen",
+        "No ability to observe real-time inference responses at scale to close the feedback loop",
+        "Cannot tamper with provider-managed object storage internals or hardware",
+        "Cannot subvert the data_quality_checker ruleset without write access to its rule repository"
+      ]
+    }
+  ],
+  "attack_paths": [
+    {
+      "path_id": "P-001",
+      "technique_id": "T1190",
+      "technique_name": "Exploit Public-Facing Application",
+      "tactic": "Initial Access",
+      "target_component": "api_webhook",
+      "entry_point": "Public HTTPS webhook endpoint fronting kafka_cluster (TB-1)",
+      "impact": "Attacker achieves code or query execution in the webhook handler, writes arbitrary records directly into production Kafka topics, and uses the broker as a pivot into the processing tier.",
+      "likelihood": "High",
+      "likelihood_rationale": "Public unauthenticated-surface endpoint with deserialization of partner JSON into Avro via schema_registry; internet-wide scanning of such receivers is routine."
+    },
+    {
+      "path_id": "P-002",
+      "technique_id": "T1078",
+      "technique_name": "Valid Accounts",
+      "tactic": "Initial Access",
+      "target_component": "sftp_ingest",
+      "entry_point": "Partner SFTP account on the ingest gateway (TB-1), reused by kafka_connect source connector",
+      "impact": "Attacker drops malicious or tampered batch files that are ingested as legitimate partner data, establishing persistent foothold in the pipeline.",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Partner credentials are shared across organisations and often exempt from MFA; a single compromised partner yields valid ingress."
+    },
+    {
+      "path_id": "P-003",
+      "technique_id": "T1552.001",
+      "technique_name": "Unsecured Credentials: Credentials In Files",
+      "tactic": "Credential Access",
+      "target_component": "spark_batch",
+      "entry_point": "Job configuration and container images submitted to the processing tier, holding storage access keys (TB-3)",
+      "impact": "Attacker recovers long-lived object storage credentials and gains direct read/write access to the data lake and warehouse outside the pipeline.",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Legacy ETL jobs still embed static keys in config; any read of the job definition or image layer discloses them."
+    },
+    {
+      "path_id": "P-004",
+      "technique_id": "T1078.004",
+      "technique_name": "Valid Accounts: Cloud Accounts",
+      "tactic": "Privilege Escalation",
+      "target_component": "iam_service",
+      "entry_point": "Over-privileged federated service principal used by Airflow and catalog jobs (TB-5)",
+      "impact": "Attacker escalates from a pipeline identity to cross-account administrative rights, reaching every storage zone and the ML registry (lateral movement across all trust boundaries).",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Pipeline roles commonly carry wildcard storage permissions to avoid pipeline breakage; a stolen token grants broad, legitimate-looking access."
+    },
+    {
+      "path_id": "P-005",
+      "technique_id": "T1530",
+      "technique_name": "Data from Cloud Storage",
+      "tactic": "Collection",
+      "target_component": "data_lake_curated",
+      "entry_point": "Analyst or service read path from the serving tier into the curated zone (TB-4); data at rest",
+      "impact": "Bulk exfiltration of restricted curated datasets (customer, transactional, and financial attributes) from object storage.",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Curated zone is broadly readable by analyst roles to support BI and ML; the data is high value and centralised."
+    },
+    {
+      "path_id": "P-006",
+      "technique_id": "T1565.001",
+      "technique_name": "Stored Data Manipulation",
+      "tactic": "Impact",
+      "target_component": "data_lake_raw",
+      "entry_point": "Write path from data_quality_checker into the raw zone (TB-3); data at rest",
+      "impact": "Attacker alters or deletes raw records so that curated, warehouse, and ML feature data are silently corrupted, producing wrong analytics and model decisions with no crash signal.",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Raw zone is append-mostly but not immutable-by-policy; a compromised pipeline identity can overwrite partitions with plausible values."
+    },
+    {
+      "path_id": "P-007",
+      "technique_id": "T1557",
+      "technique_name": "Adversary-in-the-Middle",
+      "tactic": "Collection",
+      "target_component": "kafka_cluster",
+      "entry_point": "Cross-cloud replication link and inter-broker traffic between the AWS and GCP segments (TB-6); data in transit",
+      "impact": "Attacker intercepts or modifies in-flight topic data, harvesting restricted records and injecting altered events before they land in storage.",
+      "likelihood": "Low",
+      "likelihood_rationale": "Requires a foothold in the network path or a mis-issued trust anchor; endorsement across providers limits interception opportunities."
+    },
+    {
+      "path_id": "P-008",
+      "technique_id": "AML.T0020",
+      "technique_name": "Poison Training Data",
+      "tactic": "ML Attack Staging",
+      "target_component": "feature_store",
+      "entry_point": "Upstream partner feed (api_webhook / sftp_ingest) crafting records that survive validation and land in feature tables (TB-4)",
+      "impact": "Model behavior is skewed toward attacker-favourable outcomes (e.g. fraudulent transactions scored as benign) while offline metrics remain plausible.",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Feature pipelines accept partner-supplied labels and aggregates; statistical checks detect drift only after poisoning has propagated."
+    },
+    {
+      "path_id": "P-009",
+      "technique_id": "AML.T0010",
+      "technique_name": "ML Supply Chain Compromise",
+      "tactic": "Initial Access",
+      "target_component": "ml_model_registry",
+      "entry_point": "Model artifact promotion path from training jobs into the registry, consumed by ml_serving_endpoint (TB-4)",
+      "impact": "A backdoored model artifact is promoted and served, giving the attacker persistent, hard-to-detect influence over inference responses.",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Artifact signing and lineage attestation are not enforced at promotion; registry write access is held by automated build identities."
+    },
+    {
+      "path_id": "P-010",
+      "technique_id": "T1195.002",
+      "technique_name": "Compromise Software Supply Chain",
+      "tactic": "Initial Access",
+      "target_component": "airflow_orchestrator",
+      "entry_point": "DAG repository and Python package dependencies pulled by worker pods in the control plane (TB-5)",
+      "impact": "Malicious DAG or dependency executes with the orchestrator's privileged cross-account role, granting control of all processing and storage tiers.",
+      "likelihood": "Medium",
+      "likelihood_rationale": "DAGs are code with production credentials; unreviewed merges or a typosquatted library dependency yield execution at the highest privilege level."
+    },
+    {
+      "path_id": "P-011",
+      "technique_id": "T1567.002",
+      "technique_name": "Exfiltration to Cloud Storage",
+      "tactic": "Exfiltration",
+      "target_component": "data_warehouse",
+      "entry_point": "Warehouse export/unload capability invoked by an analyst or service identity, then copied to an attacker-controlled bucket (TB-4)",
+      "impact": "Restricted warehouse tables are transferred to an external cloud storage bucket, completing exfiltration without touching monitored internal endpoints.",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Unload-to-bucket is a normal analyst workflow; egress to non-corporate buckets is not uniformly blocked."
+    },
+    {
+      "path_id": "P-012",
+      "technique_id": "T1489",
+      "technique_name": "Service Stop",
+      "tactic": "Impact",
+      "target_component": "kafka_cluster",
+      "entry_point": "Ingestion brokers reachable from the ingestion network segment via an over-privileged client or exposed admin API (TB-2)",
+      "impact": "Brokers or critical topics are taken offline, halting all downstream pipelines, ML feature freshness, and BI reporting (denial of service).",
+      "likelihood": "Medium",
+      "likelihood_rationale": "A single compromised producer or connector identity with topic-admin rights can delete topics or exhaust broker resources."
+    }
+  ],
+  "mitigations": [
+    {
+      "mitigation_id": "M-001",
+      "control_id": "NIST CSF 2.0 PR.IR-01",
+      "control_name": "Webhook hardening: WAF, strict schema validation, mTLS/HMAC request signing, request size and rate limits",
+      "addresses_technique": [
+        "T1190"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-002",
+      "control_id": "NIST CSF 2.0 PR.AA-03",
+      "control_name": "Per-partner SFTP accounts with key-based auth, MFA on gateway administration, and credential rotation",
+      "addresses_technique": [
+        "T1078"
+      ],
+      "implementation_status": "Planned",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-003",
+      "control_id": "CIS Control 5.2",
+      "control_name": "Central secrets management with short-lived workload identity replacing credentials in job configs and images",
+      "addresses_technique": [
+        "T1552.001"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-004",
+      "control_id": "NIST CSF 2.0 PR.AA-05",
+      "control_name": "Least-privilege IAM: scoped per-pipeline roles, no wildcard storage principals, permission-boundary guardrails and periodic entitlement review",
+      "addresses_technique": [
+        "T1078.004"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-005",
+      "control_id": "NIST CSF 2.0 PR.DS-01",
+      "control_name": "Data-at-rest protection for curated data: per-zone KMS keys, bucket policies denying anonymous/cross-tenant reads, and DLP tagging from data_catalog",
+      "addresses_technique": [
+        "T1530"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-006",
+      "control_id": "NIST CSF 2.0 PR.DS-06",
+      "control_name": "Data integrity controls: write-once raw zone with object lock, per-batch checksums, and reconciliation between raw and curated zones",
+      "addresses_technique": [
+        "T1565.001"
+      ],
+      "implementation_status": "Planned",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-007",
+      "control_id": "NIST CSF 2.0 PR.DS-02",
+      "control_name": "In-transit protection: TLS 1.3 with mTLS for broker and cross-cloud replication, pinned external endpoints, and provider endorsement validation",
+      "addresses_technique": [
+        "T1557"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-008",
+      "control_name": "AI data provenance: verified partner labels, statistical poisoning detection on feature distributions, and quarantine replay before feature promotion",
+      "addresses_technique": [
+        "AML.T0020"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-009",
+      "control_name": "ML supply chain integrity: signed model artifacts, enforced lineage attestation and two-person promotion approval before serving",
+      "addresses_technique": [
+        "AML.T0010"
+      ],
+      "implementation_status": "Planned",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-010",
+      "control_id": "NIST CSF 2.0 PR.PS-01",
+      "control_name": "Pipeline-as-code governance: mandatory code review on DAGs, pinned and hash-verified dependencies, and isolated executor roles per DAG",
+      "addresses_technique": [
+        "T1195.002"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-011",
+      "control_id": "NIST CSF 2.0 DE.CM-01",
+      "control_name": "Egress control: allow-listed destination buckets, proxy inspection of warehouse unload targets, and alerting on anomalous export volume",
+      "addresses_technique": [
+        "T1567.002"
+      ],
+      "implementation_status": "Planned",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-012",
+      "control_id": "NIST CSF 2.0 PR.DS-11",
+      "control_name": "Resilience and tenant isolation for streaming: broker quotas, topic-level ACLs, multi-AZ replication, and tested restore runbooks",
+      "addresses_technique": [
+        "T1489"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Low"
+    }
+  ],
+  "findings": [
+    {
+      "finding_id": "F-001",
+      "severity": "Critical",
+      "severity_rationale": "Unauthenticated internet reachability of the webhook receiver with write access into production topics gives full loss of confidentiality, integrity, and availability of the ingestion plane; severity matches the vector base score.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "api_webhook",
+        "kafka_cluster",
+        "schema_registry"
+      ],
+      "linked_techniques": [
+        "T1190"
+      ],
+      "linked_mitigations": [
+        "M-001"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-002",
+      "severity": "High",
+      "severity_rationale": "A valid partner SFTP identity yields authenticated ingestion access with high integrity and confidentiality impact; severity matches the vector base score.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "sftp_ingest",
+        "kafka_connect",
+        "kafka_cluster"
+      ],
+      "linked_techniques": [
+        "T1078"
+      ],
+      "linked_mitigations": [
+        "M-002"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-003",
+      "severity": "Medium",
+      "severity_rationale": "Residual: the underlying vector scores 7.1 because static storage keys in job configs grant full data-plane read/write, but secret scanning, partial Vault migration, and key scoping reduce residual exposure to Medium.",
+      "severity_vector": "CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:N",
+      "affected_components": [
+        "spark_batch",
+        "flink_cluster",
+        "data_lake_raw"
+      ],
+      "linked_techniques": [
+        "T1552.001"
+      ],
+      "linked_mitigations": [
+        "M-003"
+      ],
+      "remediation_priority": "Short-term"
+    },
+    {
+      "finding_id": "F-004",
+      "severity": "Critical",
+      "severity_rationale": "Compromise of the federated pipeline principal crosses the control-plane boundary and grants scope-changed administrative reach over every storage zone and the model registry; severity matches the vector base score.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:C/C:H/I:H/A:H",
+      "affected_components": [
+        "iam_service",
+        "airflow_orchestrator",
+        "data_lake_raw",
+        "data_warehouse",
+        "ml_model_registry"
+      ],
+      "linked_techniques": [
+        "T1078.004"
+      ],
+      "linked_mitigations": [
+        "M-004"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-005",
+      "severity": "High",
+      "severity_rationale": "Broad analyst read access to the restricted curated zone supports bulk collection of regulated data; severity matches the vector base score.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:L/A:N",
+      "affected_components": [
+        "data_lake_curated",
+        "data_catalog"
+      ],
+      "linked_techniques": [
+        "T1530"
+      ],
+      "linked_mitigations": [
+        "M-005"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-006",
+      "severity": "Medium",
+      "severity_rationale": "Silent modification of raw partitions corrupts downstream analytics and models but requires a compromised pipeline identity; severity matches the vector base score.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:U/C:N/I:H/A:N",
+      "affected_components": [
+        "data_lake_raw",
+        "data_quality_checker",
+        "data_lake_curated"
+      ],
+      "linked_techniques": [
+        "T1565.001"
+      ],
+      "linked_mitigations": [
+        "M-006"
+      ],
+      "remediation_priority": "Short-term"
+    },
+    {
+      "finding_id": "F-007",
+      "severity": "Medium",
+      "severity_rationale": "Interception of the cross-cloud replication path exposes and can alter in-flight restricted events, but requires adjacent network position and a break in TLS trust; severity matches the vector base score.",
+      "severity_vector": "CVSS:3.1/AV:A/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:N",
+      "affected_components": [
+        "kafka_cluster",
+        "pubsub_connector",
+        "kinesis_producer"
+      ],
+      "linked_techniques": [
+        "T1557"
+      ],
+      "linked_mitigations": [
+        "M-007"
+      ],
+      "remediation_priority": "Short-term"
+    },
+    {
+      "finding_id": "F-008",
+      "severity": "Medium",
+      "severity_rationale": "Adjusted: poisoning of feature tables can bias ML decisions across the serving tier, but partner data is a minority share of training signal and drift detection truncates dwell time, so the finding is rated Medium despite high integrity impact on scoped models.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:H/A:N",
+      "affected_components": [
+        "feature_store",
+        "ml_model_registry",
+        "ml_serving_endpoint"
+      ],
+      "linked_techniques": [
+        "AML.T0020"
+      ],
+      "linked_mitigations": [
+        "M-008"
+      ],
+      "remediation_priority": "Short-term"
+    },
+    {
+      "finding_id": "F-009",
+      "severity": "High",
+      "severity_rationale": "An unsigned, unattested model artifact promoted to serving yields persistent integrity compromise of inference with cross-component scope; severity matches the vector base score.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:C/C:H/I:H/A:N",
+      "affected_components": [
+        "ml_model_registry",
+        "ml_serving_endpoint"
+      ],
+      "linked_techniques": [
+        "AML.T0010"
+      ],
+      "linked_mitigations": [
+        "M-009"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-010",
+      "severity": "High",
+      "severity_rationale": "Malicious DAG or dependency execution inherits the orchestrator's privileged cross-account role, giving full confidentiality, integrity, and availability impact on all tiers; severity matches the vector base score.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H",
+      "affected_components": [
+        "airflow_orchestrator",
+        "spark_batch",
+        "flink_cluster",
+        "iam_service"
+      ],
+      "linked_techniques": [
+        "T1195.002"
+      ],
+      "linked_mitigations": [
+        "M-010"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-011",
+      "severity": "Medium",
+      "severity_rationale": "Warehouse unload to an external bucket enables exfiltration of restricted tables, but requires a privileged account and is partially constrained by existing egress allow-lists; severity matches the vector base score.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:U/C:H/I:N/A:N",
+      "affected_components": [
+        "data_warehouse",
+        "bi_dashboard"
+      ],
+      "linked_techniques": [
+        "T1567.002"
+      ],
+      "linked_mitigations": [
+        "M-011"
+      ],
+      "remediation_priority": "Short-term"
+    },
+    {
+      "finding_id": "F-012",
+      "severity": "Medium",
+      "severity_rationale": "A compromised producer or connector identity with topic-admin rights can stop the streaming plane and starve downstream ML and BI consumers; severity matches the vector base score.",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:N/A:H",
+      "affected_components": [
+        "kafka_cluster",
+        "flink_cluster",
+        "ml_serving_endpoint"
+      ],
+      "linked_techniques": [
+        "T1489"
+      ],
+      "linked_mitigations": [
+        "M-012"
+      ],
+      "remediation_priority": "Short-term"
+    }
+  ],
+  "governance": {
+    "data_sovereignty": [
+      "United States (us-east-1)",
+      "European Union (eu-central-1 / europe-west1)"
+    ],
+    "compliance_scope": [
+      "SOC 2 Type II",
+      "ISO/IEC 27001:2022",
+      "GDPR",
+      "PCI-DSS v4.0"
+    ],
+    "third_party_dependencies": [
+      {
+        "name": "AWS Kinesis (stream ingestion)",
+        "trust_tier": "trusted"
+      },
+      {
+        "name": "Google Cloud Pub/Sub (cross-cloud ingestion)",
+        "trust_tier": "trusted"
+      },
+      {
+        "name": "Managed Kafka service provider (broker and connector hosting)",
+        "trust_tier": "trusted"
+      },
+      {
+        "name": "Partner SFTP uploads (external organisations)",
+        "trust_tier": "untrusted"
+      },
+      {
+        "name": "Partner webhook event producers",
+        "trust_tier": "untrusted"
+      },
+      {
+        "name": "Python package and container base image registries consumed by Airflow and Spark",
+        "trust_tier": "conditional"
+      },
+      {
+        "name": "Cloud object storage and warehouse services (AWS S3, GCP GCS, managed MPP warehouse)",
+        "trust_tier": "trusted"
+      }
+    ],
+    "agentic": {
+      "agent_autonomy_level": "supervised",
+      "tool_call_scope": [
+        "airflow_dag_trigger",
+        "spark_job_submit",
+        "flink_job_submit",
+        "object_storage_write",
+        "warehouse_query_execute",
+        "model_registry_promote"
+      ],
+      "blast_radius": "Write access to raw, curated, warehouse, and feature-store zones across two cloud providers; ability to start or stop all batch and streaming pipelines; ability to promote artifacts into the ML model registry and therefore influence every inference served by ml_serving_endpoint.",
+      "human_oversight_points": [
+        "approval required before model_registry_promote executes",
+        "code review required before any DAG or dependency change is merged",
+        "daily review of privileged pipeline execution and failed job alerts",
+        "on-call approval required to resume pipelines after integrity validation failures"
+      ],
+      "model_provenance": {
+        "provider": "Internal ML Platform",
+        "model_id": "fraud-scoring-v3.2",
+        "fine_tuned": true
+      }
+    }
+  }
+}

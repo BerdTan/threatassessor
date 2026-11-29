@@ -1,0 +1,486 @@
+{
+  "spec_version": "threatmodel/0.1",
+  "architecture_id": "t3_container_orchestration",
+  "produced_by": "gemini_flash v1.0 v1.0",
+  "produced_at": "2026-11-29T12:00:00Z",
+  "architecture_summary": {
+    "components": [
+      {
+        "id": "internet",
+        "role": "ingress",
+        "trust_zone": "External"
+      },
+      {
+        "id": "developer",
+        "role": "agent",
+        "trust_zone": "External"
+      },
+      {
+        "id": "container_registry",
+        "role": "data_store",
+        "trust_zone": "Registry"
+      },
+      {
+        "id": "image_scanner",
+        "role": "compute",
+        "trust_zone": "Registry"
+      },
+      {
+        "id": "k8s_api_server",
+        "role": "ingress",
+        "trust_zone": "Control_Plane"
+      },
+      {
+        "id": "etcd",
+        "role": "data_store",
+        "trust_zone": "Control_Plane"
+      },
+      {
+        "id": "controller_manager",
+        "role": "compute",
+        "trust_zone": "Control_Plane"
+      },
+      {
+        "id": "scheduler",
+        "role": "compute",
+        "trust_zone": "Control_Plane"
+      },
+      {
+        "id": "admission_controller",
+        "role": "compute",
+        "trust_zone": "Control_Plane"
+      },
+      {
+        "id": "rbac_engine",
+        "role": "compute",
+        "trust_zone": "Control_Plane"
+      },
+      {
+        "id": "worker_node_a",
+        "role": "compute",
+        "trust_zone": "Node_Tier"
+      },
+      {
+        "id": "worker_node_b",
+        "role": "compute",
+        "trust_zone": "Node_Tier"
+      },
+      {
+        "id": "kubelet",
+        "role": "agent",
+        "trust_zone": "Node_Tier"
+      },
+      {
+        "id": "container_runtime",
+        "role": "compute",
+        "trust_zone": "Node_Tier"
+      },
+      {
+        "id": "ingress_controller",
+        "role": "ingress",
+        "trust_zone": "Networking"
+      },
+      {
+        "id": "service_mesh_proxy",
+        "role": "egress",
+        "trust_zone": "Networking"
+      },
+      {
+        "id": "network_policy_engine",
+        "role": "compute",
+        "trust_zone": "Networking"
+      },
+      {
+        "id": "persistent_volume_controller",
+        "role": "compute",
+        "trust_zone": "Storage"
+      },
+      {
+        "id": "secret_store",
+        "role": "data_store",
+        "trust_zone": "Storage"
+      },
+      {
+        "id": "prometheus",
+        "role": "compute",
+        "trust_zone": "Observability"
+      },
+      {
+        "id": "log_aggregator",
+        "role": "data_store",
+        "trust_zone": "Observability"
+      }
+    ],
+    "trust_boundaries": [
+      "External Internet -> Ingress Controller",
+      "Developer/CI Agent -> Kubernetes Control Plane",
+      "Developer/CI Agent -> Container Registry",
+      "Kubernetes Control Plane -> Worker Nodes / Kubelet",
+      "Worker Nodes / Container Runtime -> Secret Store & Storage",
+      "Worker Nodes -> Observability (Prometheus & Log Aggregator)"
+    ],
+    "data_classification": "confidential",
+    "operational_context": "Production multi-tenant Kubernetes container orchestration platform deployed in a public/hybrid cloud environment."
+  },
+  "threat_actors": [
+    {
+      "name": "External Cybercriminal / Ransomware Group",
+      "motivation": "Financial extortion, cryptomining, and cluster resource hijacking",
+      "capability_tier": "targeted",
+      "initial_access_vector": "Exploiting publicly accessible application vulnerabilities via Ingress Controller or unauthenticated K8s API server",
+      "non_capabilities": [
+        "No direct physical access to cloud hardware",
+        "No valid cloud IAM or Kubernetes RBAC credentials initially",
+        "No direct network access to private etcd or control plane backing store"
+      ]
+    },
+    {
+      "name": "Compromised CI/CD Pipeline or Insider Developer",
+      "motivation": "Data exfiltration, unauthorized persistence, and lateral movement",
+      "capability_tier": "targeted",
+      "initial_access_vector": "Stolen CI agent API tokens, compromised developer workstations, or rogue commit access",
+      "non_capabilities": [
+        "No cloud hypervisor zero-day exploit capabilities",
+        "No direct access to physical datacenter infrastructure",
+        "Cannot modify root cloud provider account security policies"
+      ]
+    }
+  ],
+  "attack_paths": [
+    {
+      "path_id": "AP-01",
+      "technique_id": "T1190",
+      "technique_name": "Exploit Public-Facing Application",
+      "tactic": "Initial Access",
+      "target_component": "ingress_controller",
+      "entry_point": "internet",
+      "impact": "Remote code execution within the ingress pod leading to internal network reconnaissance.",
+      "likelihood": "High",
+      "likelihood_rationale": "Ingress controller is directly exposed to untrusted internet traffic and handles unauthenticated external requests."
+    },
+    {
+      "path_id": "AP-02",
+      "technique_id": "T1078.004",
+      "technique_name": "Valid Accounts: Cloud Accounts",
+      "tactic": "Initial Access",
+      "target_component": "k8s_api_server",
+      "entry_point": "developer",
+      "impact": "Unrestricted cluster management access enabling pod creation, credential dumping, and full cluster compromise.",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Developer/CI credentials could be leaked or hardcoded in source control repositories."
+    },
+    {
+      "path_id": "AP-03",
+      "technique_id": "T1204.003",
+      "technique_name": "User Execution: Malicious Image",
+      "tactic": "Execution",
+      "target_component": "container_registry",
+      "entry_point": "developer",
+      "impact": "Deployment of backdoored container images into production worker nodes.",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Registry allows image pushes that may bypass automated security scanning if policies are weak."
+    },
+    {
+      "path_id": "AP-04",
+      "technique_id": "T1552.004",
+      "technique_name": "Unsecured Credentials: Private Keys",
+      "tactic": "Credential Access",
+      "target_component": "etcd",
+      "entry_point": "k8s_api_server",
+      "impact": "Direct extraction of unencrypted service account tokens, TLS certificates, and application secrets stored in etcd.",
+      "likelihood": "Medium",
+      "likelihood_rationale": "etcd contains all cluster state and secrets; if API server permissions or etcd storage lack encryption, secrets are fully readable."
+    },
+    {
+      "path_id": "AP-05",
+      "technique_id": "T1611",
+      "technique_name": "Escape to Host",
+      "tactic": "Privilege Escalation",
+      "target_component": "worker_node_a",
+      "entry_point": "container_runtime",
+      "impact": "Attacker breaks out of container runtime to gain root host access on worker node and access Kubelet socket.",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Misconfigured privileged containers or kernel vulnerabilities allow container escapes."
+    },
+    {
+      "path_id": "AP-06",
+      "technique_id": "T1609",
+      "technique_name": "Container Administration Command",
+      "tactic": "Execution",
+      "target_component": "secret_store",
+      "entry_point": "container_runtime",
+      "impact": "Reading sensitive database keys and API tokens mounted inside container environment volumes.",
+      "likelihood": "High",
+      "likelihood_rationale": "Applications routinely mount secret store credentials into pod filesystems or environment variables."
+    },
+    {
+      "path_id": "AP-07",
+      "technique_id": "T1557",
+      "technique_name": "Adversary-in-the-Middle",
+      "tactic": "Credential Access",
+      "target_component": "service_mesh_proxy",
+      "entry_point": "ingress_controller",
+      "impact": "Eavesdropping or modifying cleartext pod-to-pod traffic in transit within the cluster networking layer.",
+      "likelihood": "Low",
+      "likelihood_rationale": "Service mesh proxy enforces strict mutual TLS (mTLS) by default across internal network communications."
+    },
+    {
+      "path_id": "AP-08",
+      "technique_id": "T1567",
+      "technique_name": "Exfiltration Over Web Service",
+      "tactic": "Exfiltration",
+      "target_component": "log_aggregator",
+      "entry_point": "worker_node_b",
+      "impact": "Extraction of sensitive application data, PII, and authorization headers logged in plain text to log store.",
+      "likelihood": "Medium",
+      "likelihood_rationale": "Applications frequently log verbose request payloads that end up aggregated in observability datastores."
+    }
+  ],
+  "mitigations": [
+    {
+      "mitigation_id": "M-01",
+      "control_id": "CIS Control 12.1",
+      "control_name": "Deploy Web Application Firewall (WAF) and Ingress Filtering",
+      "addresses_technique": [
+        "T1190"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-02",
+      "control_id": "NIST CSF 2.0 PR.AA-05",
+      "control_name": "Implement Least Privilege RBAC & Multi-Factor Authentication for API Server",
+      "addresses_technique": [
+        "T1078.004"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-03",
+      "control_id": "NIST CSF 2.0 PR.DS-06",
+      "control_name": "Automated Vulnerability Scanning and Admission Control Image Signing",
+      "addresses_technique": [
+        "T1204.003"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-04",
+      "control_id": "NIST CSF 2.0 PR.DS-01",
+      "control_name": "Enable etcd Encryption at Rest & Restrict etcd Network Access",
+      "addresses_technique": [
+        "T1552.004"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-05",
+      "control_id": "CIS Control 5.2",
+      "control_name": "Hardened Container Runtimes, AppArmor/Seccomp Profiles & Disallow Privileged Containers",
+      "addresses_technique": [
+        "T1611"
+      ],
+      "implementation_status": "Partial",
+      "residual_risk": "Medium"
+    },
+    {
+      "mitigation_id": "M-06",
+      "control_id": "NIST CSF 2.0 PR.AA-01",
+      "control_name": "External Vault Integration and Short-Lived Dynamic Secret Injection",
+      "addresses_technique": [
+        "T1609"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-07",
+      "control_id": "NIST CSF 2.0 PR.DS-02",
+      "control_name": "Enforce Strict mTLS via Service Mesh and Automated Certificate Rotation",
+      "addresses_technique": [
+        "T1557"
+      ],
+      "implementation_status": "Implemented",
+      "residual_risk": "Low"
+    },
+    {
+      "mitigation_id": "M-08",
+      "control_id": "NIST CSF 2.0 PR.PS-05",
+      "control_name": "Automated Log Sanitization, PII Redaction, and Access Auditing",
+      "addresses_technique": [
+        "T1567"
+      ],
+      "implementation_status": "Planned",
+      "residual_risk": "Medium"
+    }
+  ],
+  "findings": [
+    {
+      "finding_id": "F-001",
+      "severity": "High",
+      "severity_rationale": "High severity rating is adjusted due to direct public exposure of the ingress controller handling untrusted web traffic.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:L/VA:N/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "ingress_controller"
+      ],
+      "linked_techniques": [
+        "T1190"
+      ],
+      "linked_mitigations": [
+        "M-01"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-002",
+      "severity": "High",
+      "severity_rationale": "High severity rating reflects residual risk of broad administrative access if developer CI keys are compromised.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "k8s_api_server",
+        "rbac_engine"
+      ],
+      "linked_techniques": [
+        "T1078.004"
+      ],
+      "linked_mitigations": [
+        "M-02"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-003",
+      "severity": "Medium",
+      "severity_rationale": "Medium severity rating is residual due to partial image enforcement in the admission controller.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:P/PR:L/UI:N/VC:M/VI:H/VA:N/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "container_registry",
+        "image_scanner",
+        "admission_controller"
+      ],
+      "linked_techniques": [
+        "T1204.003"
+      ],
+      "linked_mitigations": [
+        "M-03"
+      ],
+      "remediation_priority": "Short-term"
+    },
+    {
+      "finding_id": "F-004",
+      "severity": "Medium",
+      "severity_rationale": "Medium severity rating is residual after implementing etcd encryption at rest.",
+      "severity_vector": "CVSS:4.0/AV:L/AC:L/AT:N/PR:H/UI:N/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "etcd"
+      ],
+      "linked_techniques": [
+        "T1552.004"
+      ],
+      "linked_mitigations": [
+        "M-04"
+      ],
+      "remediation_priority": "Short-term"
+    },
+    {
+      "finding_id": "F-005",
+      "severity": "High",
+      "severity_rationale": "High severity rating is adjusted for host node compromise potential resulting from container runtime escape.",
+      "severity_vector": "CVSS:4.0/AV:L/AC:L/AT:N/PR:L/UI:N/VC:H/VI:H/VA:H/SC:H/SI:H/SA:H",
+      "affected_components": [
+        "container_runtime",
+        "kubelet",
+        "worker_node_a",
+        "worker_node_b"
+      ],
+      "linked_techniques": [
+        "T1611"
+      ],
+      "linked_mitigations": [
+        "M-05"
+      ],
+      "remediation_priority": "Immediate"
+    },
+    {
+      "finding_id": "F-006",
+      "severity": "Medium",
+      "severity_rationale": "Medium severity rating is residual as secret store keys are restricted via short-lived tokens.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "secret_store",
+        "container_runtime"
+      ],
+      "linked_techniques": [
+        "T1609"
+      ],
+      "linked_mitigations": [
+        "M-06"
+      ],
+      "remediation_priority": "Short-term"
+    },
+    {
+      "finding_id": "F-007",
+      "severity": "Low",
+      "severity_rationale": "Low severity rating is residual because mandatory service mesh mTLS encrypts network traffic.",
+      "severity_vector": "CVSS:4.0/AV:A/AC:H/AT:P/PR:N/UI:N/VC:L/VI:L/VA:N/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "service_mesh_proxy",
+        "network_policy_engine"
+      ],
+      "linked_techniques": [
+        "T1557"
+      ],
+      "linked_mitigations": [
+        "M-07"
+      ],
+      "remediation_priority": "Long-term"
+    },
+    {
+      "finding_id": "F-008",
+      "severity": "Medium",
+      "severity_rationale": "Medium severity rating is adjusted for sensitive credential leakage risk in unredacted log data.",
+      "severity_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N",
+      "affected_components": [
+        "log_aggregator",
+        "prometheus"
+      ],
+      "linked_techniques": [
+        "T1567"
+      ],
+      "linked_mitigations": [
+        "M-08"
+      ],
+      "remediation_priority": "Short-term"
+    }
+  ],
+  "governance": {
+    "data_sovereignty": [
+      "US-East",
+      "EU-West"
+    ],
+    "compliance_scope": [
+      "SOC 2 Type II",
+      "ISO/IEC 27001",
+      "PCI-DSS v4.0",
+      "CIS Kubernetes Benchmark v1.8"
+    ],
+    "third_party_dependencies": [
+      {
+        "name": "Public Container Registries (Docker Hub, Quay.io)",
+        "trust_tier": "untrusted"
+      },
+      {
+        "name": "Managed Cloud Infrastructure Control Plane (AWS EKS / GCP GKE / Azure AKS)",
+        "trust_tier": "trusted"
+      },
+      {
+        "name": "Third-Party Helm Chart Repositories & Operators",
+        "trust_tier": "conditional"
+      }
+    ]
+  }
+}
