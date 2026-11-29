@@ -4,6 +4,14 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 284 — TC-1 closed as a model limit; failed critics marked ERROR (2026-11-29)
+
+**What:** ran TesterCritic directly (model passed in the constructor) on 21_agentic_ai_system, 99_simple_clientsvr, 07_gcp_serverless. Gemini 3.6 flash: 88, 85, 77 in one call each (the earlier saved gemini failure did not reproduce). Nemotron-3.5-super-vl:free: ERROR on all three, every retry uses the whole token budget (3 x 4000, and 3 x 8000 once the cap was lifted).
+**Why:** the raw output shows nemotron writing its chain of thought as visible text ("The user wants me to validate...") and running out before emitting JSON. OpenRouter's reasoning-off flag does not change that, so it is a property of the model's behaviour on this prompt, not a budget or flag bug. Tried and reverted: `extra_body={"reasoning":{"enabled":False}}`.
+**Decision:** do not use nemotron for the tester. A critic with no valid output is now rated ERROR with "CRITIC FAILED" (score 0 is a placeholder). Qwen stays the default.
+**Side finding:** `chatbot/modules/moe_orchestrator.py` is a dead duplicate that fails to import (LG-1).
+**Not tested:** other critics on nemotron; tester on other models.
+
 ### Entry 283 — Jev is opt-in (2026-11-29)
 
 **Problem:** `JevClient.is_enabled()` returned True whenever `JEV_API_KEY` was set unless `JEV_ENABLED` said no. Jev sends the first 2000 chars of a diagram to api.typesafe.ai and can raise governance severity, so a stray key made results network-dependent and non-deterministic (Entry 282).
