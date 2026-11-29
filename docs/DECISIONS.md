@@ -4,6 +4,14 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 298 — 14 corpus CSA ART citations settled (TP-1) (2026-11-29)
+
+**Problem:** the corpus cited CSA ART IDs that do not exist in the guide (1.3, 2.1, 2.2, 2.4, 3.1, 3.2, 3.3) or are category headings (4.1, 4.2).
+
+**Decision (author-approved):** 10 citations moved to real subsections (e.g. pin Actions / artifact signing -> 4.11.4, rate limiting -> 4.10.3, injection detection -> 4.4.7, ingestion scanning -> 4.7.2, model provenance -> 4.11.1, code sandbox -> 4.6.6, red-team programme -> 4.9.10). 3 dropped (message-queue signing, Spark job signing, Azure AD Connect hardening) because those architectures are not agentic and the guide covers agentic systems; the control_name stays. Subsections are red-team test areas, so a citation means "tested under this heading", not "this control implements it".
+
+**Checks:** corpus has no CSA ART findings left in TAprover; 89 taprover tests pass. TMbench scores were not re-run for this edit. Still open in TP-1: NIST SP 800-53, CIS Kubernetes Benchmark, CSA LOG-04.
+
 ### Entry 297 — TP-2 paid runs: spec 0.2.0 compared on four models (2026-11-29)
 
 **Problem:** TP-2 left one item open: does the 0.2.0 spec (plus a two-line prompt change) change what models write? Single run per model, temperature 0.1, 9-10 architectures each, saved under `results/<tool>_spec020/`; the old records are untouched.

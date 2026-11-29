@@ -176,7 +176,7 @@
   "mitigations": [
     {
       "mitigation_id": "M-001",
-      "control_id": "CSA ART 4.2",
+      "control_id": "CSA ART 4.4.7",
       "control_name": "Prompt injection detection and input sanitisation layer",
       "addresses_technique": ["AML.T0051"],
       "implementation_status": "Partial",
@@ -184,7 +184,7 @@
     },
     {
       "mitigation_id": "M-002",
-      "control_id": "CSA ART 4.1",
+      "control_id": "CSA ART 4.7.2",
       "control_name": "Document ingestion scanning for embedded instructions",
       "addresses_technique": ["AML.T0043"],
       "implementation_status": "Planned",
@@ -200,7 +200,7 @@
     },
     {
       "mitigation_id": "M-004",
-      "control_id": "CSA ART 3.3",
+      "control_id": "CSA ART 4.6.6",
       "control_name": "Code execution sandbox hardening with syscall filtering",
       "addresses_technique": ["T1059"],
       "implementation_status": "Partial",
@@ -216,7 +216,7 @@
     },
     {
       "mitigation_id": "M-006",
-      "control_id": "CSA ART 2.2",
+      "control_id": "CSA ART 4.11.1",
       "control_name": "Model provenance verification and integrity checks for local_llm",
       "addresses_technique": ["AML.T0048"],
       "implementation_status": "Planned",

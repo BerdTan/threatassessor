@@ -174,7 +174,6 @@
     },
     {
       "mitigation_id": "M-002",
-      "control_id": "CSA ART 1.3",
       "control_name": "Spark job signing and submission allowlist — restrict to signed DAG-triggered jobs only",
       "addresses_technique": ["T1059"],
       "implementation_status": "Planned",

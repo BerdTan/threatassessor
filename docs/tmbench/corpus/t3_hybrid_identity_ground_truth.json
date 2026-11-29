@@ -203,7 +203,6 @@
     },
     {
       "mitigation_id": "M-005",
-      "control_id": "CSA ART 3.2",
       "control_name": "Azure AD Connect service account hardening — dedicated low-privilege account, local admin removed, sync credentials in HSM",
       "addresses_technique": ["T1550"],
       "implementation_status": "Partial",

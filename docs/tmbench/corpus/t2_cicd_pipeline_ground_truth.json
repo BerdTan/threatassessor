@@ -122,7 +122,7 @@
   "mitigations": [
     {
       "mitigation_id": "M-001",
-      "control_id": "CSA ART 4.1",
+      "control_id": "CSA ART 4.11.4",
       "control_name": "Pin GitHub Actions to commit SHA; require PR review",
       "addresses_technique": ["T1195"],
       "implementation_status": "Partial",
@@ -138,7 +138,7 @@
     },
     {
       "mitigation_id": "M-003",
-      "control_id": "CSA ART 3.1",
+      "control_id": "CSA ART 4.11.4",
       "control_name": "Artifact signing with Sigstore/cosign and signature verification at deploy",
       "addresses_technique": ["T1505"],
       "implementation_status": "Planned",

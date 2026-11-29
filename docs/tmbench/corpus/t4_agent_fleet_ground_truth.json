@@ -172,7 +172,7 @@
   "mitigations": [
     {
       "mitigation_id": "M-001",
-      "control_id": "CSA ART 4.2",
+      "control_id": "CSA ART 4.4.7",
       "control_name": "Multi-layer prompt injection detection with adversarial training",
       "addresses_technique": ["AML.T0051"],
       "implementation_status": "Implemented",
@@ -188,7 +188,7 @@
     },
     {
       "mitigation_id": "M-003",
-      "control_id": "CSA ART 4.1",
+      "control_id": "CSA ART 4.7.2",
       "control_name": "Document ingestion scanning with adversarial instruction detection",
       "addresses_technique": ["AML.T0043"],
       "implementation_status": "Planned",
@@ -204,7 +204,7 @@
     },
     {
       "mitigation_id": "M-005",
-      "control_id": "CSA ART 2.1",
+      "control_id": "CSA ART 4.9.10",
       "control_name": "Prompt guard adversarial testing and red-team programme",
       "addresses_technique": ["T1562", "AML.T0051"],
       "implementation_status": "Planned",
@@ -220,7 +220,7 @@
     },
     {
       "mitigation_id": "M-007",
-      "control_id": "CSA ART 2.2",
+      "control_id": "CSA ART 4.11.1",
       "control_name": "Model supply chain integrity — hash verification on self_hosted_llm weights",
       "addresses_technique": ["AML.T0048"],
       "implementation_status": "Planned",

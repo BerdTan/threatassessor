@@ -146,7 +146,6 @@
     },
     {
       "mitigation_id": "M-004",
-      "control_id": "CSA ART 1.3",
       "control_name": "Message queue authentication and message signing",
       "addresses_technique": ["T1505"],
       "implementation_status": "Planned",
