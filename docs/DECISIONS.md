@@ -4,6 +4,20 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 301 — SAYP (SA Yellow Pages): a lookup directory for TA, captured not built (SY-1) (2026-11-29)
+
+**Problem:** finding the source for an ID or datum keeps costing time and went wrong once. TP-1 showed three cases: `CSA LOG-04` was in our own CCM store (`chatbot/data/ccm/`) while I wrote "origin unknown"; the corpus's CSA ART numbers had no recorded origin; the SP 800-53 catalog had to be sourced externally. The CCM store is also untracked, so a clean checkout lacks it, and nothing says so.
+
+**Idea (author):** a universal directory, SAYP, that is the semantic index for TA beyond static lookup: when a person or machine is lost, it gives the direction and the next step.
+
+**Proposed shape (not built):** one file of rows, one per source: what it holds, where, committed or local-only, refresh command, ID patterns it answers, licence, who uses it. Generated from the code (the ID patterns already live in TAprover) and kept in step by a test. `where(id_or_term)` returns matching rows. A miss returns "no source", never a best guess, since a guessing index would undo "unknown is not false" (Entry 249). Layer 1 is the deterministic directory; layer 2 (fuzzy match over descriptions; BM25 got 13/20 top-1 in the Entry 294 recall test) only if layer 1 is not enough. Plain files, no store, consistent with Entry 294. Exposed as `ta where` and an MCP tool.
+
+**Overlaps to check before building:** codemap skill (code structure), DECISIONS (history), skills inventory memory. SAYP is the data-and-lookup directory, not a copy of these.
+
+**Next:** author go-ahead, then schema and a first pass over `policies/frameworks`, `chatbot/data/*`, brain files, ssp, kev, atlas, caveat.
+
+**Blog:** the author sees this as the next post, "lost and found in TA". Evidence is already in Entries 295, 299, 300 (including my own wrong "unknown"). Not drafted; P45 and P46 are still unpublished.
+
 ### Entry 300 — CSA LOG-04 was a CCM control in our own datastore (TP-1) (2026-11-29)
 
 **Problem:** Entries 295 and 299 called `CSA LOG-04` "origin unknown". The user pointed out that our store should hold it. It does: `chatbot/data/ccm/` (CSA CCM v4.1 mapped to ATT&CK by CTID, loaded by `ccm_helper.py`, fetched by `scripts/data/fetch_ccm.py`) lists LOG-04 "Audit Logs Access and Accountability". I had not searched the repo for the ID before calling it unknown; Entry 295's remark that it is "in model results only" was true of the results files but missed the datastore. That directory is untracked, so a clean checkout would not have it.
