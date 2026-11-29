@@ -104,6 +104,8 @@ def diagnose(rows):
             a.update(advice="a CSA ART category heading is a threat area to test, not a control: cite the 4.x.y subsection the control addresses (or drop the ID and use control_name)")
         elif reason == "unknown_control" and "CSA ART" in rs[0]["evidence"]:
             a.update(advice="no such ID in the CSA Agentic AI Red Teaming Guide (only 4.1 to 4.12 and their subsections exist): pick the real subsection the control addresses, or drop the ID and use control_name")
+        elif reason == "ccm_not_in_subset":
+            a.update(advice="CCM ID is not in the ATT&CK-mapped subset we hold; check it against the full CSA CCM v4.1 and make sure the control name matches that control title")
         elif reason == "withdrawn_in_rev5":
             a.update(advice=f"{rs[0]['evidence']}: state the revision (Rev 4 or Rev 5) or cite the successor control")
         elif reason == "sp800_53_rev4":

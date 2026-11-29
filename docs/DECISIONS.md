@@ -4,6 +4,16 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 300 — CSA LOG-04 was a CCM control in our own datastore (TP-1) (2026-11-29)
+
+**Problem:** Entries 295 and 299 called `CSA LOG-04` "origin unknown". The user pointed out that our store should hold it. It does: `chatbot/data/ccm/` (CSA CCM v4.1 mapped to ATT&CK by CTID, loaded by `ccm_helper.py`, fetched by `scripts/data/fetch_ccm.py`) lists LOG-04 "Audit Logs Access and Accountability". I had not searched the repo for the ID before calling it unknown; Entry 295's remark that it is "in model results only" was true of the results files but missed the datastore. That directory is untracked, so a clean checkout would not have it.
+
+**Decision:** committed `policies/frameworks/csa_ccm_v4_1.json` (57 control IDs and titles, built by `build_frameworks.py --ccm`; CTID data is Apache 2.0). The catalog is only the ATT&CK-mapped subset of CCM, so: ID present -> VERIFIED; ID absent -> UNVERIFIABLE (`ccm_not_in_subset`), never REFUTED. Accepts `CSA LOG-04` and `CSA CCM LOG-04`. `CSA ART ...` is a different pattern and is unaffected.
+
+**Seen, not acted on:** the three model results that cite LOG-04 give control names such as "Strict Enforce-Mode Branch Protection...", which do not match LOG-04's title. The check proves existence, not that the name fits; that would be a separate check. Records are not edited.
+
+**Left open:** CIS Kubernetes Benchmark (licence).
+
 ### Entry 299 — NIST SP 800-53 Rev 5 control_existence (TP-1) (2026-11-29)
 
 **What:** `policies/frameworks/nist_sp800_53_r5.json` (13 KB, IDs only) built by `build_frameworks.py --sp800-53 <catalog.json>` from NIST's OSCAL catalog (usnistgov/oscal-content, Rev 5.2.0, public domain): 1014 current and 182 withdrawn controls, with each withdrawn control's "incorporated into" targets. Accepts `AC-6`, `AC-2(1)`, `AC-02`, with an optional `Rev 4` or `Rev 5`.

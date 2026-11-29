@@ -429,7 +429,6 @@ def test_framework_catalog_missing_is_unverifiable_not_refuted():
 
 def test_other_frameworks_not_claimed_here():
     assert _ctl("CIS Kubernetes Benchmark 5.1") == []
-    assert _ctl("CSA LOG-04") == []
 
 
 def test_framework_control_not_double_reported_as_mitigation_validity():
@@ -527,3 +526,13 @@ def test_sp800_53_current_withdrawn_unknown_and_revision_rules():
     assert v("NIST SP 800-53 Rev 5 SA-14") == [("REFUTED", "withdrawn")]
     assert v("NIST SP 800-53 Rev 4 AC-6") == [("UNVERIFIABLE", "sp800_53_rev4")]
     assert v("NIST SP 800-53 Rev 5") == [] and v("NIST 800-53") == []  # not an ID: no claim
+
+
+def test_csa_ccm_in_subset_verified_absent_is_unverifiable_not_false():
+    fw = tp.load_frameworks(tp.DEFAULT_FRAMEWORKS)
+    def v(cid):
+        return [(x["verdict"], x["reason"]) for x in tp.check_controls({"mitigations": [{"control_id": cid}]}, fw)]
+    assert v("CSA LOG-04") == [("VERIFIED", "ok")]
+    assert v("CSA CCM LOG-04") == [("VERIFIED", "ok")]
+    assert v("CSA LOG-99") == [("UNVERIFIABLE", "ccm_not_in_subset")]  # subset catalog: absence is not falsity
+    assert v("CSA ART 4.1.6") == [("VERIFIED", "ok")]  # ART IDs are not CCM IDs

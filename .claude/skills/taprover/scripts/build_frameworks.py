@@ -100,7 +100,25 @@ def build_sp800_53(path):
             "built": date.today().isoformat(), "current": sorted(cur), "withdrawn": dict(sorted(wd.items()))}
 
 
+def build_ccm(path):
+    """CSA CCM v4.1 controls that the CTID Mappings Explorer maps to ATT&CK (Apache 2.0). A SUBSET of CCM, not the full matrix."""
+    import yaml
+    d = yaml.safe_load(Path(path).read_text())
+    ctl = {k: v.get("description", "") for k, v in sorted(d["data"].items())}
+    if len(ctl) < 40:
+        raise SystemExit(f"expected about 57 controls, found {len(ctl)}")
+    return {"source": "CSA Cloud Controls Matrix v4.1, controls mapped to ATT&CK by the CTID Mappings Explorer (Apache 2.0): " + d.get("source", ""),
+            "note": "SUBSET only: controls CTID mapped to ATT&CK. A CCM ID absent here may still exist in the full matrix.",
+            "built": date.today().isoformat(), "controls": ctl}
+
+
 if __name__ == "__main__":
+    if len(sys.argv) >= 3 and sys.argv[1] == "--ccm":
+        out = Path(sys.argv[3] if len(sys.argv) > 3 else "policies/frameworks")
+        out.mkdir(parents=True, exist_ok=True)
+        c = build_ccm(sys.argv[2])
+        (out / "csa_ccm_v4_1.json").write_text(json.dumps(c, indent=1) + "\n")
+        sys.exit(print(f"CCM: {len(c['controls'])} controls (subset)") or 0)
     if len(sys.argv) >= 3 and sys.argv[1] == "--sp800-53":
         out = Path(sys.argv[3] if len(sys.argv) > 3 else "policies/frameworks")
         out.mkdir(parents=True, exist_ok=True)

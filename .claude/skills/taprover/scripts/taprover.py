@@ -540,18 +540,19 @@ def load_frameworks(directory):
     """ID-only catalogs from policies/frameworks, or None per framework that is missing."""
     out = {}
     for key, name in (("nist", "nist_csf_2_0.json"), ("cis", "cis_controls_v8_1.json"), ("cvss4", "cvss_v4_lookup.json"),
-                      ("csa_art", "csa_art_red_teaming.json"), ("sp800_53", "nist_sp800_53_r5.json")):
+                      ("csa_art", "csa_art_red_teaming.json"), ("sp800_53", "nist_sp800_53_r5.json"), ("ccm", "csa_ccm_v4_1.json")):
         f = Path(directory) / name
         out[key] = json.loads(f.read_text()) if f.exists() else None
     return out
 
 
 SP_ID = re.compile(r"^NIST (?:SP )?800-53(?: Rev\.? ?([45]))?\s+([A-Z]{2}-\d{1,2}(?:\(\d{1,2}\))?)$")
+CCM_ID = re.compile(r"^CSA (?:CCM )?([A-Z]{2,4}-\d{2})$")
 CSA_ART_ID = re.compile(r"^CSA ART (\d{1,2}(?:\.\d{1,2}){1,2})$")
 
 
 def is_framework_control(cid):
-    return isinstance(cid, str) and bool(NIST_ID.match(cid) or CIS_ID.match(cid) or CSA_ART_ID.match(cid) or SP_ID.match(cid))
+    return isinstance(cid, str) and bool(NIST_ID.match(cid) or CIS_ID.match(cid) or CSA_ART_ID.match(cid) or SP_ID.match(cid) or CCM_ID.match(cid))
 
 
 def _successors(note):
@@ -593,6 +594,16 @@ def _check_sp800_53(cid, rev, ctl, claim, cat):
     return _v("control_existence", claim, "REFUTED", f"{cid} is in neither the Rev 5 catalog nor its withdrawn list", "unknown_control")
 
 
+def _check_ccm(cid, ccm_id, claim, cat):
+    """CSA CCM v4.1. The loaded catalog is only the ATT&CK-mapped subset, so absence is not proof of a false ID."""
+    if not cat:
+        return _v("control_existence", claim, "UNVERIFIABLE", "framework catalog not loaded", "catalog_not_loaded")
+    if ccm_id in cat["controls"]:
+        return _v("control_existence", claim, "VERIFIED", f"{cid} exists in CSA CCM v4.1 ('{cat['controls'][ccm_id]}')", "ok")
+    return _v("control_existence", claim, "UNVERIFIABLE",
+              f"{cid} is not in the loaded CCM subset (only controls CTID mapped to ATT&CK); it may exist in the full matrix", "ccm_not_in_subset")
+
+
 def check_controls(meta, fw):
     """Cited NIST CSF / CIS Control IDs exist. CSF 1.1 IDs that 2.0 withdrew: valid when the model says "CSF 1.1", REFUTED when it
     says "2.0", UNVERIFIABLE when it names no version (a bare cite cannot be called false). Other frameworks are not checked here."""
@@ -602,6 +613,10 @@ def check_controls(meta, fw):
         if not is_framework_control(cid):
             continue
         claim = {"path": "ARCH", "technique_id": cid}
+        cc = CCM_ID.match(cid)
+        if cc:
+            out.append(_check_ccm(cid, cc.group(1), claim, (fw or {}).get("ccm")))
+            continue
         sm = SP_ID.match(cid)
         if sm:
             out.append(_check_sp800_53(cid, sm.group(1), sm.group(2), claim, (fw or {}).get("sp800_53")))
