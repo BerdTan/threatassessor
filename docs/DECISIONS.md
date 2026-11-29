@@ -4,6 +4,52 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 295 — TAprover closes TP-2 and most of TP-1: CSA ART catalog, exporter M-ID bug, 19 severity findings settled (2026-11-29)
+
+**Problem:** TP-2 had 19 corpus findings rated differently from their CVSS base score with no reason written. TP-1 listed "CSA CCM IDs" (17 corpus items) and "exporter M-IDs (intent unclear)".
+
+**TP-2 (author review, finding by finding).** 15 findings got "Residual risk" or "Adjusted for context" with the reason stated in the rationale. 4 ratings were corrected to match the vector or the author's judgement: t2_cicd F-002 and F-003 High to Critical (base 9.9 and 9.6), t2_microservices F-001 and t3_container F-001 Critical to High (base 8.4), t3_multicloud F-005 Medium to High (no MFA in place, base 7.6), and t3_hybrid F-002 Critical to Medium on the stated assumption that logs are collected and monitored (the gap is an alert not enabled for certain users, a configuration issue). That last finding changes if the architecture has no logging. Result: 0 `tier_adjusted` flags in the corpus; the 110 in model results are records and stay. Not done: the spec version string bump, and the comparison on the next model runs.
+
+**TP-1, exporter M-IDs was a real bug, not unclear intent.** The engine writes control mitigations as plain strings ("M1015"); `ta_exporter._build_otm` kept only dicts with an `id`, so every export had empty `mitre_mitigations` and `mitigation_validity` had nothing to check (Entry 261 follow-up). Fixed to accept both; a real export now yields M-IDs that TAprover verifies. Test added. Exports already on disk are not regenerated.
+
+**TP-1, CSA ART.** The roadmap called these "CCM IDs"; they are ART IDs (CCM is a different CSA catalog; the only CCM-style cite, `CSA LOG-04`, is in model results only). Source read: CSA Agentic AI Red Teaming Guide, 2025-08-26 (author supplied the PDF). Its numbering exists only in section 4: 12 category headings (4.1 to 4.12) and 86 subsections (4.x.y), all red-team test areas, not controls. The 49 distinct `csa_art` tags in `policies/soc_detection_rules.yaml` all exist in it. The TMbench corpus (spec v0.1 and corpus, commits bf78ccd and 53467c9, 2026-11-01) cites 9 IDs that do not: 1.3, 2.1, 2.2, 2.4, 3.1, 3.2, 3.3 do not exist (9 citations); 4.1 and 4.2 exist only as category headings and were used for unrelated controls (5 citations; 4.1 was also used for pinning GitHub Actions). No earlier entry records where these numbers came from; the likely cause is that they were written without checking the guide, which I cannot confirm. The spec's own example, "CSA ART 4.2", taught the same pattern as the withdrawn CSF IDs (Entry 292); it is now "CSA ART 4.1.6" in both spec copies.
+
+**Built:** `policies/frameworks/csa_art_red_teaming.json` (IDs and the 12 category headings only; the guide's licence forbids redistribution and modification, so no other text is copied; rebuild with `build_frameworks.py --csa-art <pdf>`, needs PyMuPDF). `control_existence` now returns VERIFIED for a subsection that exists, UNVERIFIABLE (`csa_art_category`) for a category heading, REFUTED (`unknown_control`) for an ID the guide does not have. `advise.py` gives advice for both, no automatic retag (the right subsection is the author's call). Tests: 89 pass (one added; one old assertion that CSA ART was "not claimed here" changed to `CSA LOG-04`).
+
+**Left open (the 14 corpus ART citations):** author picks the real subsection or drops the ID. Other frameworks still unchecked: NIST SP 800-53, CIS Kubernetes Benchmark (3 corpus items), CSA LOG-04. The guide is a draft-licensed PDF in `docs/archive/testing/` that the author will remove; the catalog is what remains.
+
+**Principles audit:** #1 and #9: REFUTED is used only where the source has no such ID, and category headings are UNVERIFIABLE rather than guessed. #4: the 4 rating corrections were the author's calls, not mine. #10: the claim that the corpus numbers have no recorded origin is stated as such, not explained away.
+
+### Entry 294 — TADatawatch: observe data access first, classify and restrict from what is seen (DW-1; idea stage, nothing built) (2026-11-29)
+
+**Problem:** TA holds data of different sensitivity (ATT&CK and CVE catalogs, the brain and its instances log, reports built from users' architectures, `.env`, caller and spend logs) and at least 15 modules and skills read the brain files directly. Nothing records who reads what. The repo lives on a Windows mount in WSL where every file shows mode 777, so filesystem permissions cannot enforce need-to-know. The question that started this: should TA have a second brain or memory (mem0, Hindsight)?
+
+**Evidence gathered (read, not built):**
+- mem0 and Hindsight both put an LLM call on every write and keep memories in a vector or Postgres store (Hindsight's embedded mode still runs a Postgres-family engine). Hindsight's README does not mention mem0; it is a separate system. Neither docs site was read, so storage defaults are partly unconfirmed.
+- Recall test (scratchpad, 20 questions written after seeing entry titles, so an upper bound): keyword BM25 over the 75 DECISIONS entries put the right entry first 13/20, top 3 16/20, top 5 18/20. Misses were vocabulary gaps, not missing data. No store needed for decision recall.
+- TA already has a brain (pattern file, 197-line instances log, cache, TACO modes) and uses embeddings for ATT&CK. A new memory product would duplicate those.
+
+**Decision (direction, not implementation):**
+1. Do not adopt mem0 or Hindsight. If memory recall grows, borrow two ideas on files: add-only entries with evidence and a superseded-by field, and keyword recall first with embeddings only for vocabulary-gap misses.
+2. Build **TADatawatch**: observe before restricting. One access function `data_access(caller, store, purpose)` for brain, report and tmbench reads; one jsonl line per read (time, caller, store, data class public/internal/sensitive, size, purpose). A report shows who reads what, what is new, and sensitive reads with no purpose. Rules are proposed from observed patterns and enforced only for the sensitive class, only after approval, in the same way `steer` is reserved in the spend gate.
+3. **Langfuse as an optional mirror** through the existing LangfuseSink, not the source of truth (cloud instance with a monthly limit; eval scripts skip it by default). Metadata only, never content. Send first-seen, sensitive, no-purpose and bulk events plus an hourly or daily rollup; a monthly send counter with a cap stops the mirror and logs that it stopped. Read current usage before choosing the cap (plan limit not known). No architecture or customer names or paths in the payload (store type and class only); caller hashed; a fixed field allowlist enforced by a test, plus a read-back test (Entry 264 step 9: over-narrow field scope returned empty).
+4. Build order: access function plus local jsonl on the brain files first, with no Langfuse; then the mirror; then the report; rules last.
+
+**Principles audit (PRINCIPLES.md):** 1 simplest: one function and one file, no store. 3 deterministic: no LLM on any step. 4 uncertainty visible: the report must list what it cannot see. 5 code not prompts: enforcement would live in the access function; tension named below. 6 observability: this is observability for data, and it needs the read-back test. 7 classify and execute separate: the function returns a decision and the logger records it; they stay apart. 9 memory with purpose: the log exists to drive classification rules, not to be complete. 10 written before built.
+
+**Tension and limits (stated plainly):**
+- Caller identity is self-asserted (`TM-CALLER`), so the log is soft attribution, not proof (Principle 5 limit, Entry 264).
+- Reads that open files directly bypass the function and will not appear; the report must say which reads it cannot see.
+- Where "sensitive" starts needs a human call (customer architectures and `.env` are clear; some report fields are not).
+- The name TAwatch is already used for the IoPC crosswalk; keep the two clearly separate or merge.
+- Possible stale duplicate: `technique_embeddings.json` (46 MB) beside the `.npz` (3 MB); not confirmed unused, so not touched.
+
+**Alternatives rejected:** default-deny sandbox first (blocks every read before we know which matter; slows all access); adopting mem0 or Hindsight (LLM on write plus a store; conflicts with the no-datastore limit and Principle 3); Langfuse as the only log (offline gaps, monthly limit, cloud holds the data); embeddings for decision recall now (keyword recall already answers most questions).
+
+**Status:** idea, nothing built. Next step is DW-1 on the ROADMAP.
+
+---
+
 ### Entry 293 — CVSS v4.0 scoring, spec 1.5 severity rule, prover enforces it (TP-1, third piece; TP-2) (2026-11-29)
 
 **Why v4 first (user):** v4 is the current standard; the spec was anchored on 3.1. A vector is a structured claim, so the check is that vector, score and rating agree or the gap is explained; there is no "right number" to second-guess.
