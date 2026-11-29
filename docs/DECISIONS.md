@@ -4,6 +4,13 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 282 — Governance severity tests depended on the live Jev API (GT-1); gen-blog writing principles (2026-11-29)
+
+**Problem:** `test_single_role_manipulation_is_medium_not_high` failed only in the full suite. Cause: `check_input` calls the live Jev API when `JEV_API_KEY` is set (governance.py, "Jev noul pre-flight"); a probability >= 0.85 raises severity to HIGH. Collecting some unit-test modules changed the environment enough to enable it, so the same input gave MEDIUM or HIGH depending on order and network.
+**Decision:** the governance test file pins `JEV_ENABLED=0` through an autouse fixture. Jev keeps its own tests (check-jev).
+**Unresolved:** in production, governance severity is not deterministic when Jev is enabled. That is by design (it augments the regex scan) but means the same diagram can score differently run to run.
+**Also:** gen-blog SKILL.md gained four author-judged writing principles (write from work done, talk like to a friend, frame the idea clearly, learning over time). Not scored; a deterministic check for them would be a guess.
+
 ### Entry 281 — Tester critic scored 0: Qwen "/no_think" is ignored (2026-11-28)
 
 Found during the PS-1 check. The tester returned score 0 (llm_completion_tokens 8000, truncated JSON, "using defaults"). Two causes, both measured:

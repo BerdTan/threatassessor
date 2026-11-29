@@ -32,6 +32,14 @@ MOE_RESULTS = FIXTURES / "moe_results"
 # Helpers
 # ---------------------------------------------------------------------------
 
+@pytest.fixture(autouse=True)
+def _no_live_jev(monkeypatch):
+    """The governance check calls the live Jev API when JEV_API_KEY is set; its
+    answer can raise severity to HIGH, so severity tests became order- and
+    network-dependent (GT-1). Pin it off here; Jev has its own tests."""
+    monkeypatch.setenv("JEV_ENABLED", "0")
+
+
 def _adapter() -> InhouseGovernanceAdapter:
     return InhouseGovernanceAdapter()
 
