@@ -1,8 +1,8 @@
 # threatmodel.md — Open Threat Model Specification v0.1
 
 **Status:** Draft  
-**Version:** 0.1.0  
-**Date:** 2026-11-01  
+**Version:** 0.2.0  
+**Date:** 2026-11-01 (updated 2026-11-29; see CHANGELOG.md)  
 **Maintainer:** ThreatAssessor project  
 **License:** CC BY 4.0 — use, adapt, benchmark freely; attribution required
 

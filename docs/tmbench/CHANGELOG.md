@@ -1,5 +1,31 @@
 # TMbench Spec Changelog
 
+## v0.2.0 — 2026-11-29
+
+Adds one requirement and changes what examples and preferences the spec states. The TATB scorer is unchanged, so all existing scores remain valid and leaderboard entries from v0.1.x stay comparable. The version header read 0.1.0 until now; the v0.1.1 edits had not been reflected in it.
+
+### §1.5 Risk Assessment — severity rationale rule (new requirement)
+- **Before:** `severity_rationale` was "one sentence explaining the rating"; nothing said what to do when the rating differs from the vector's score.
+- **After:** when `severity` differs from the base score of the vector, the sentence MUST say whether the rating is *residual* (after controls) or *adjusted* (for context). A rating two or more tiers above what the vector supports is an error.
+- **Rationale:** a label that differs from its score with no stated reason cannot be told from a mistake. Found while running the TAprover score check on the reference corpus (19 findings, Entry 295).
+- **Score impact:** none on TATB. Checked by TAprover (`cvss_validity`), not by the scorer.
+
+### §1.5 Risk Assessment — CVSS 4.0 preferred, 3.1 accepted, tiers stated
+- **After:** CVSS 4.0 is preferred for traditional systems and 3.1 is also accepted; the tier bands are written out. Scores are checked against FIRST's reference calculators (Entry 293).
+
+### §1.4 Mitigations — control example and version rule
+- **Before:** the sample control was a withdrawn NIST CSF 1.1 ID; model runs copied it 26 times (Entry 292).
+- **After:** the example is CSF 2.0 `PR.AA-05` and a CSA ART subsection (`4.1.6`, the guide numbers 4.1 to 4.12 and their subsections only); the framework version should be stated; a withdrawn CSF 1.1 ID must say `1.1`; controls that depend on each other are listed separately.
+- **Score impact:** none.
+
+### §8 Relationship to Other Standards
+- CVSS 4.0 listed as preferred, CVSS 3.1 as also accepted.
+
+### Skill copy re-synced
+- `.claude/skills/threat-model/spec/threatmodel.md` was missing the v0.1.1 changes (optional `control_id`, agentic trigger list, agentic worked example). It is now identical to `docs/tmbench/threatmodel.md`.
+
+---
+
 ## v0.1.1 — 2026-11-08
 
 Clarification patches only. No scoring logic changes; all existing scores remain valid.
