@@ -73,7 +73,7 @@ A compliant threat model MUST contain all six sections. A section is present if 
 ### 1.4 Mitigations
 
 **Required fields per mitigation:**
-- `control_id`: reference to a control framework (e.g. NIST CSF PR.AC-1, CIS Control 5.1, CSA ART 4.2)
+- `control_id`: reference to a control framework (e.g. NIST CSF 2.0 PR.AA-05, CIS Control 5.1, CSA ART 4.2) State the framework version when it matters (`NIST CSF 2.0 PR.AA-05`; a withdrawn CSF 1.1 ID must say `1.1`, e.g. `NIST CSF 1.1 PR.AC-3`). Controls can depend on each other: `PR.AA-05` (access permissions) presumes `PR.AA-01` (identities and credentials), so when a mitigation needs both, list each as its own mitigation rather than picking one.
 - `control_name`: human-readable label
 - `addresses_technique`: one or more `technique_id` values this control mitigates
 - `implementation_status`: Implemented / Partial / Planned / Not applicable

@@ -4,6 +4,15 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 292 — Spec control example is now CSF 2.0 and states the version; severity rule drafted (2026-11-29)
+
+**What:** both spec copies (`docs/tmbench/threatmodel.md`, `.claude/skills/threat-model/spec/threatmodel.md`) §1.4: the example `NIST CSF PR.AC-1` (withdrawn, split into PR.AA-01 and PR.AA-05, copied 26 times by model runs) is now `NIST CSF 2.0 PR.AA-05`. Two sentences added: state the CSF version when it matters (a withdrawn 1.1 ID says `1.1`), and controls can depend on each other.
+**Why PR.AA-05 and the dependency note:** user pick, with the point that permissions do not exist without identity: `PR.AA-05` (access permissions) presumes `PR.AA-01` (identities and credentials). So the spec does not present them as alternatives: a mitigation that needs both lists each as its own mitigation. Incidentally this explains why `PR.AC-1` split the way it did.
+**Verified:** the advice loop reports 0 `spec`-lever actions (129 actions down to 21 since Entry 291's first run); the three new-style IDs all VERIFY.
+**Not yet effective:** the model runs in `docs/tmbench/results/` are unchanged (records). The fix shows up only in the next runs; compare the share of withdrawn IDs then.
+**Drafted, not applied (needs your yes): the severity rule for spec 1.5.** Proposed text: "`severity` may differ from the CVSS base score. When it does, `severity_rationale` MUST say whether the rating is *residual* (after controls) or *adjusted* (context raises or lowers it). A rating two or more tiers above what the vector supports is an error." This turns 24 `tier_adjusted` (UNVERIFIABLE) findings into checkable ones: the prover can then require the word and refute its absence.
+**Alternatives rejected:** leaving PR.AC-1 with a `1.1` pin (teaches the old framework to every new run); `PR.AA-01` as the example (identity alone does not show a mitigation that limits what an authenticated caller can do).
+
 ### Entry 291 — TAprover findings feed an advice loop (observe, diagnose, gate, apply, verify) (2026-11-29)
 
 **Why:** user: a finding that is only tagged is talk; TAprover has to stay actionable so the corpus, the spec and the ADRs evolve from it. `withdrawn_in_2_0` was the case in hand: the tag was right and nothing moved.
