@@ -248,6 +248,20 @@ class CriticAgent(BaseAgent):
         # 6. Validate against rubric
         if not self._validate_output(critique_data):
             logger.warning(f"{self.role}: Output validation failed, using defaults")
+            # Entry 286: same-family fallback. A nemotron model that produced no valid output gets one
+            # more try on nemotron-3-ultra (or AGENT_MODEL_<ROLE>_FALLBACK). Not recursive.
+            _fb = None if getattr(self, "_fallback_active", False) else self._fallback_model(_model_lower)
+            if _fb:
+                logger.warning(f"{self.role}: no valid output from {_eff_model}; retrying once on fallback {_fb}")
+                _orig_model, self.model, self._fallback_active = self.model, _fb, True
+                try:
+                    _fb_score = self.critique(ground_truth)
+                finally:
+                    self.model, self._fallback_active = _orig_model, False
+                if _fb_score.rating != "ERROR":
+                    _fb_score.reasoning = f"[fallback model {_fb} used after {_eff_model} failed] " + (_fb_score.reasoning or "")
+                    return _fb_score
+                logger.warning(f"{self.role}: fallback {_fb} also failed")
             # TC-1: a failed critic must not look like a real score of 0. Mark it so the
             # report and any reader can tell "judged and scored 0" from "never produced output".
             critique_data = dict(critique_data or {})
@@ -485,6 +499,21 @@ SCORING GUIDANCE:
     def _parse_response(self, response: Any) -> Dict:
         """Parse LLM response (delegates to BaseAgent._parse_llm_response)."""
         return self._parse_llm_response(response)
+
+    NEMOTRON_FALLBACK = "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free"
+
+    def _fallback_model(self, current_model_lower: str) -> Optional[str]:
+        """Model to retry once on when this critic gets no valid output, else None.
+
+        AGENT_MODEL_<ROLE>_FALLBACK wins; otherwise any nemotron model other than ultra falls back
+        to ultra (same family, measured working for the tester, Entry 285).
+        """
+        import os
+        env = os.environ.get(f"AGENT_MODEL_{self.role.upper()}_FALLBACK", "").strip()
+        fb = env or (self.NEMOTRON_FALLBACK if "nemotron" in current_model_lower else "")
+        if not fb or fb.lower() == (current_model_lower or "") or fb.lower().endswith(current_model_lower or "\0"):
+            return None
+        return fb
 
     def _validate_output(self, critique_data: Dict) -> bool:
         """

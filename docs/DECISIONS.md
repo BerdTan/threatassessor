@@ -4,6 +4,12 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 286 — same-family fallback for critics; super does work at 16000 (2026-11-29)
+
+**Correction to Entries 284/285:** nemotron-3.5-super-vl:free is not unusable. With the 16000 cap it finished one call on 07_gcp_serverless (score 60, 14.9k tokens, 78 s). Entry 284 tested it only under 4000 and 8000. Super is slow and token-hungry (about twice ultra), lightning still loops.
+**Decision:** `CriticAgent` retries once on a fallback model when it gets no valid output. Fallback = `AGENT_MODEL_<ROLE>_FALLBACK` if set, else any nemotron model other than ultra falls back to `nemotron-3-ultra-550b-a55b:free`. Not recursive; a fallback score is labelled "[fallback model ... used after ... failed]". Tests: unit (3). The `AGENT_MODEL_TATB_LABELLER_FALLBACK` line in .env is read by no code; unchanged.
+**Not covered:** exceptions (provider errors) already go through llm_client provider fallback; this only covers a response that parses to nothing. Cost: a failing primary still spends its whole budget before the fallback runs.
+
 ### Entry 285 — nemotron-3-ultra works for the tester once the token cap is lifted (2026-11-29)
 
 **What:** tested the user's two replacement candidates on 3 archs. `nemotron-3.5-lightning:free`: ERROR, loops in visible reasoning (uses all 16000 on all 3 calls). `nemotron-3-ultra-550b-a55b:free`: fails under the old 4000 cap, but with 16000 it finishes in one call (7.2-8.6k tokens): 66, 70, 68 (63 on a rerun). Super stays unusable (Entry 284).
