@@ -4,6 +4,16 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 296 — TMbench spec bumped to 0.2.0; the skill's copy had drifted since 0.1.1 (TP-2) (2026-11-29)
+
+**Problem:** TP-2's last build item was "bump the spec version string". Looking at it showed two further things: the header still said 0.1.0 although CHANGELOG had a v0.1.1 (2026-11-08), and `.claude/skills/threat-model/spec/threatmodel.md`, the contract the generation skill reads, lacked the v0.1.1 changes (optional `control_id`, the agentic trigger role list, the agentic worked example). Entry 293 said "both copies"; that was true of the 1.5 edits only, so the two files had diverged without anyone noticing.
+
+**Decision:** version 0.2.0, not 0.1.2. v0.1.1 called itself "clarification patches only"; the §1.5 rule that a rating differing from its vector's score MUST say *residual* or *adjusted* is a new requirement on submitters, so it is a minor bump. The TATB scorer is unchanged (checked: the runner and `tmbench-check` do not read it; TAprover enforces it), so existing scores stay valid and v0.1.x leaderboard entries stay comparable. The `spec_version` field in the output schema stays `threatmodel/0.1` (a format id, used by the runner and the skill), not the document version. The skill copy was overwritten from `docs/tmbench/threatmodel.md`, which is now the canonical copy; `cmp` shows them identical. CHANGELOG has the v0.2.0 entry.
+
+**Limits:** the two copies are still maintained by hand, so they can drift again; a test that compares them would stop that and is not written. Whether the rule changes model behaviour is still unmeasured (needs the next paid model runs).
+
+**Alternatives rejected:** 0.1.2 (understates a new requirement); a symlink for the skill copy (the skill must ship as a plain file).
+
 ### Entry 295 — TAprover closes TP-2 and most of TP-1: CSA ART catalog, exporter M-ID bug, 19 severity findings settled (2026-11-29)
 
 **Problem:** TP-2 had 19 corpus findings rated differently from their CVSS base score with no reason written. TP-1 listed "CSA CCM IDs" (17 corpus items) and "exporter M-IDs (intent unclear)".
