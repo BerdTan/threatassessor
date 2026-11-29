@@ -429,7 +429,7 @@ def test_framework_catalog_missing_is_unverifiable_not_refuted():
 
 def test_other_frameworks_not_claimed_here():
     assert _ctl("CIS Kubernetes Benchmark 5.1") == []
-    assert _ctl("CSA ART 4.2") == []
+    assert _ctl("CSA LOG-04") == []
 
 
 def test_framework_control_not_double_reported_as_mitigation_validity():
@@ -501,3 +501,14 @@ def test_stated_residual_or_adjusted_makes_the_gap_checkable():
 def test_stating_adjusted_does_not_excuse_a_rating_two_tiers_above_the_vector():
     r = _cvss("Critical", "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N", rationale="adjusted for impact")  # 6.5 Medium
     assert (r["verdict"], r["reason"]) == ("REFUTED", "tier_mismatch")
+
+
+FW_ART = {**FW, "csa_art": {"categories": {"4.2": "Checker-Out-of-the-Loop"}, "subsections": ["4.2.1", "4.4.8"]}}
+
+
+def test_csa_art_subsection_exists_category_is_not_a_control_and_unknown_is_refuted():
+    ok, cat, bad = (_ctl(c, fw=FW_ART)[0] for c in ("CSA ART 4.4.8", "CSA ART 4.2", "CSA ART 2.1"))
+    assert ok["verdict"] == "VERIFIED"
+    assert (cat["verdict"], cat["reason"]) == ("UNVERIFIABLE", "csa_art_category") and "Checker-Out-of-the-Loop" in cat["evidence"]
+    assert (bad["verdict"], bad["reason"]) == ("REFUTED", "unknown_control")
+    assert _ctl("CSA ART 4.4.8", fw=None)[0]["reason"] == "catalog_not_loaded"

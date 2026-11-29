@@ -100,6 +100,10 @@ def diagnose(rows):
                      advice=f"{fx['from']} split into {fx.get('candidates')}: no single successor, so pin the version -> '{pin}' (lossless, keeps the author's meaning); migrate to 2.0 when the intended successor is chosen")
         elif reason in ("withdrawn_in_2_0", "withdrawn"):
             a.update(adr=lever != "record", advice=f"{fx.get('from')} split into {fx.get('candidates')}: pick the 2.0 control that matches the intent, so the spec teaches a current ID")
+        elif reason == "csa_art_category":
+            a.update(advice="a CSA ART category heading is a threat area to test, not a control: cite the 4.x.y subsection the control addresses (or drop the ID and use control_name)")
+        elif reason == "unknown_control" and "CSA ART" in rs[0]["evidence"]:
+            a.update(advice="no such ID in the CSA Agentic AI Red Teaming Guide (only 4.1 to 4.12 and their subsections exist): pick the real subsection the control addresses, or drop the ID and use control_name")
         elif reason == "tier_adjusted":
             a.update(advice="severity differs from the CVSS base score and the rationale does not say why: spec 1.5 requires the word 'residual' (after controls) or 'adjusted' (context). Only the author knows which; add it to severity_rationale")
         elif reason == "tier_mismatch":

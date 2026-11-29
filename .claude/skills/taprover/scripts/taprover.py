@@ -539,14 +539,18 @@ CIS_ID = re.compile(r"^CIS Controls?(?: v8(?:\.1)?)?\s+(\d{1,2})(?:\.(\d{1,2}))?
 def load_frameworks(directory):
     """ID-only catalogs from policies/frameworks, or None per framework that is missing."""
     out = {}
-    for key, name in (("nist", "nist_csf_2_0.json"), ("cis", "cis_controls_v8_1.json"), ("cvss4", "cvss_v4_lookup.json")):
+    for key, name in (("nist", "nist_csf_2_0.json"), ("cis", "cis_controls_v8_1.json"), ("cvss4", "cvss_v4_lookup.json"),
+                      ("csa_art", "csa_art_red_teaming.json")):
         f = Path(directory) / name
         out[key] = json.loads(f.read_text()) if f.exists() else None
     return out
 
 
+CSA_ART_ID = re.compile(r"^CSA ART (\d{1,2}(?:\.\d{1,2}){1,2})$")
+
+
 def is_framework_control(cid):
-    return isinstance(cid, str) and bool(NIST_ID.match(cid) or CIS_ID.match(cid))
+    return isinstance(cid, str) and bool(NIST_ID.match(cid) or CIS_ID.match(cid) or CSA_ART_ID.match(cid))
 
 
 def _successors(note):
@@ -554,6 +558,19 @@ def _successors(note):
     ids = re.findall(r"\b(?:GV|ID|PR|DE|RS|RC)\.[A-Z]{2}-\d{2}\b", note or "")
     cat_only = re.findall(r"\b(?:GV|ID|PR|DE|RS|RC)\.[A-Z]{2}\b(?!-)", note or "")
     return ids, bool(ids) and len(ids) == 1 and not cat_only
+
+
+def _check_csa_art(cid, num, claim, cat):
+    """CSA Agentic AI Red Teaming Guide (2025-08-26). Only section 4 carries IDs, and they are red-team test areas, not controls."""
+    if not cat:
+        return _v("control_existence", claim, "UNVERIFIABLE", "framework catalog not loaded", "catalog_not_loaded")
+    if num in cat["subsections"]:
+        return _v("control_existence", claim, "VERIFIED", f"{cid} exists in the CSA Agentic AI Red Teaming Guide (a red-team test area)", "ok")
+    if num in cat["categories"]:
+        return _v("control_existence", claim, "UNVERIFIABLE",
+                  f"{cid} is a category heading in the CSA guide ('{cat['categories'][num]}'), a threat area to test and not a control; cite a 4.{num.split('.')[1]}.x subsection",
+                  "csa_art_category")
+    return _v("control_existence", claim, "REFUTED", f"{cid} does not exist in the CSA Agentic AI Red Teaming Guide (IDs are 4.1 to 4.12 and their subsections)", "unknown_control")
 
 
 def check_controls(meta, fw):
@@ -565,6 +582,10 @@ def check_controls(meta, fw):
         if not is_framework_control(cid):
             continue
         claim = {"path": "ARCH", "technique_id": cid}
+        am = CSA_ART_ID.match(cid)
+        if am:
+            out.append(_check_csa_art(cid, am.group(1), claim, (fw or {}).get("csa_art")))
+            continue
         nm, cm = NIST_ID.match(cid), CIS_ID.match(cid)
         cat = (fw or {}).get("nist" if nm else "cis")
         if not cat:

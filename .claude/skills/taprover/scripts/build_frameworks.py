@@ -9,6 +9,10 @@
   CVSS v4.0: FIRST's macrovector lookup (FIRSTdotorg/cvss-v4-calculator, cvss_lookup.js, BSD-2-Clause, (c) FIRST, Red Hat and
     contributors). Parsed as data; the JavaScript is never executed.
 
+  CSA Agentic AI Red Teaming Guide (2025-08-26, PDF you downloaded): `build_frameworks.py --csa-art <guide.pdf> [out_dir]` (needs
+    PyMuPDF). Section numbers only, plus the 12 short category headings (quoted, attributed). The guide's licence forbids
+    redistribution, so no other text is copied. Its 4.x / 4.x.y numbers are red-team test areas, not controls.
+
 Usage: build_frameworks.py <csf.xlsx> <cis.json> [cvss_lookup.js] [out_dir]   (needs openpyxl; run offline on files you downloaded)
 """
 import json, re, sys
@@ -53,7 +57,28 @@ def build_cvss4(path):
             "license": "BSD-2-Clause, Copyright FIRST, Red Hat, and contributors", "built": date.today().isoformat(), "lookup": lookup}
 
 
+def build_csa_art(pdf):
+    import fitz  # PyMuPDF
+    text = "\n".join(p.get_text() for p in fitz.open(pdf))
+    cats = {}
+    for m in re.finditer(r"(?m)^(4\.(?:[1-9]|1[0-2]))\s+([A-Z][^\n]*?)\s*\.{4,}", text):  # table of contents: full headings
+        cats.setdefault(m.group(1), m.group(2).strip())
+    subs = sorted({m.group(1) for m in re.finditer(r"(?m)^(4\.\d{1,2}\.\d{1,2})\s+\S", text)},
+                  key=lambda x: [int(n) for n in x.split(".")])
+    if len(cats) != 12 or len(subs) != 86:
+        raise SystemExit(f"expected 12 categories and 86 subsections, found {len(cats)} and {len(subs)}")
+    return {"source": "Cloud Security Alliance, Agentic AI Red Teaming Guide, 2025-08-26 (section numbers only; category headings quoted with attribution)",
+            "note": "4.x / 4.x.y are red-team test areas, not controls. IDs outside section 4 do not exist in the guide.",
+            "built": date.today().isoformat(), "categories": dict(sorted(cats.items(), key=lambda kv: int(kv[0].split(".")[1]))), "subsections": subs}
+
+
 if __name__ == "__main__":
+    if len(sys.argv) >= 3 and sys.argv[1] == "--csa-art":
+        out = Path(sys.argv[3] if len(sys.argv) > 3 else "policies/frameworks")
+        out.mkdir(parents=True, exist_ok=True)
+        c = build_csa_art(sys.argv[2])
+        (out / "csa_art_red_teaming.json").write_text(json.dumps(c, indent=1) + "\n")
+        sys.exit(print(f"CSA ART: {len(c['categories'])} categories, {len(c['subsections'])} subsections") or 0)
     if len(sys.argv) < 3:
         sys.exit(__doc__)
     js = sys.argv[3] if len(sys.argv) > 3 and sys.argv[3].endswith(".js") else None
