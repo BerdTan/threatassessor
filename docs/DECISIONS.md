@@ -4,6 +4,13 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 288 — LG-1: deleted the dead duplicate moe_orchestrator (2026-11-29)
+
+**What:** removed `chatbot/modules/moe_orchestrator.py`. It failed at import (dataclass field order TypeError) and nothing imported it; the live one is `chatbot/modules/agents/orchestrators/moe_orchestrator.py`.
+**Why:** two files with one name invite editing or importing the wrong one. Deleting is cleaner than fixing a copy no caller uses.
+**Alternatives rejected:** fixing the field order (keeps a second copy that can drift).
+**Tests:** unit suite run after the delete.
+
 ### Entry 287 — PS-1: the other four critics fenced (2026-11-29)
 
 **What:** audited red_teamer, blackhat, tester and scrum_master prompts for diagram-derived text. All four interpolated node names, path strings, control names or critic-produced gap text. Wrapped in `as_data()`: red team (controls, attack paths, tester findings), blackhat (paths, controls, shared nodes, sequential and pivot chains), tester (attack paths, user stories, controls, validation report), scrum master (impediments, ranked recommendations, path and ADR context). A real tester prompt on 21_agentic_ai_system builds with 4 fences.
