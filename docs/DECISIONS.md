@@ -4,6 +4,12 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 285 — nemotron-3-ultra works for the tester once the token cap is lifted (2026-11-29)
+
+**What:** tested the user's two replacement candidates on 3 archs. `nemotron-3.5-lightning:free`: ERROR, loops in visible reasoning (uses all 16000 on all 3 calls). `nemotron-3-ultra-550b-a55b:free`: fails under the old 4000 cap, but with 16000 it finishes in one call (7.2-8.6k tokens): 66, 70, 68 (63 on a rerun). Super stays unusable (Entry 284).
+**Decision:** nemotron models get `max_tokens=16000` in `CriticAgent.critique` (the "thinking model" 4000 cap starved them). Ultra is the nemotron to use for the tester; lightning and super are not. Qwen remains the default.
+**Caveat:** the :free tiers are rate-limited; scores sit below gemini (77-88) and about level with Qwen (67-75); n=3 archs, one run each (one rerun varied by 3 points).
+
 ### Entry 284 — TC-1 closed as a model limit; failed critics marked ERROR (2026-11-29)
 
 **What:** ran TesterCritic directly (model passed in the constructor) on 21_agentic_ai_system, 99_simple_clientsvr, 07_gcp_serverless. Gemini 3.6 flash: 88, 85, 77 in one call each (the earlier saved gemini failure did not reproduce). Nemotron-3.5-super-vl:free: ERROR on all three, every retry uses the whole token budget (3 x 4000, and 3 x 8000 once the cap was lifted).

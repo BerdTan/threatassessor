@@ -203,6 +203,10 @@ class CriticAgent(BaseAgent):
                 if self.no_think and _is_qwen:
                     _extra["extra_body"] = {"chat_template_kwargs": {"enable_thinking": False}}
                 _max_tok = 4000 if (self.no_think and _is_thinking and not _extra) else 8000
+                # Nemotron writes its reasoning as visible text and needs ~7-9k tokens (ultra, measured)
+                # before the JSON; the 4k cap made it fail every time (Entry 285).
+                if "nemotron" in _model_lower:
+                    _max_tok = 16000
                 response = self.llm_client.generate(
                     prompt=_retry_prefix + prompt,
                     system_message=_sys,
