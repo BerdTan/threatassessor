@@ -34,7 +34,7 @@ First check whether managed-agent model-calling paths are spend-gated; apply Ent
 ## TA-firewall and verifier hardening
 - [FW-H] todo | TA-firewall hardening: steer-vs-block experiment, per-caller keys, run events for boxing/taco/perspective, verify_api_key on /analyze/artifact, MCP/CLI entry points, full_moe weight decision, new DETECT rules, TMeval Phase 3 throttle/replay cases | chatbot/harness/spend_gate.py + policies/soc_detection_rules.yaml | needs: H13 | adr: 264
 - [TP-1] todo | TAprover remaining: cvss_validity, control_existence, exporter M-IDs | .claude/skills/taprover/ | needs: — | adr: 249,262,263
-- [PS-1] partial | Diagram-derived text is now fenced as data in architect (attack paths, diagram head, report previews) and purple_teamer (4 summaries) prompts; 5 tests check the fence. NOT yet checked for quality: needs a before/after TATB on one arch (runs the critics, costs API spend; get a number first). Other critics (red, blackhat, tester, scrum master) not audited for diagram text. Paraphrased injection still undetected upstream | chatbot/modules/agents/critics | needs: — | adr: 276, 280
+- [PS-1] partial | Diagram-derived text is fenced as data in all six critics' prompts (architect, purple_teamer, red_teamer, blackhat, tester, scrum_master; tests check each). NOT measured: fence effect on review quality (needs a paid before/after TATB on one arch; user chose free-only 2026-11-29). Paraphrased injection still undetected upstream | chatbot/modules/agents/critics | needs: — | adr: 276, 280, 287
 
 ## Backlog (not priority)
 - [V-1] todo | Verifier source-existence check: a claim's cited Entry / commit / test / file must exist (enforcement side of PRINCIPLES #10) | scripts/validation/ + taprover | needs: TP-1

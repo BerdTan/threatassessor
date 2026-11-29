@@ -100,6 +100,7 @@ from typing import Dict, List, Optional, Tuple
 
 from chatbot.modules.agent_framework import CriticAgent, CritiqueScore
 from chatbot.modules.artifact_extractor import ArtifactSet
+from chatbot.modules.prompt_safety import as_data
 
 logger = logging.getLogger(__name__)
 
@@ -681,20 +682,20 @@ Your job: identify whether attack paths can be COMBINED via shared nodes into mo
 Do NOT re-assess individual path controls (Red Team + Purple Team already covered that).
 
 ## Attack Paths
-{paths_summary}
+{as_data(paths_summary, 'attack_paths')}
 ## Controls Present
-{controls_summary}
+{as_data(controls_summary, 'controls_present')}
 
 ## Pre-computed Deterministic Facts
 
 ### Shared Nodes (appear in 2+ paths):
-{shared_summary or '  None identified.'}
+{as_data(shared_summary, 'shared_nodes') if shared_summary else '  None identified.'}
 
 ### Sequential Chains (AP-i target is mid-node of AP-j — direct pivot):
-{seq_summary or '  None — targets are leaf nodes not reused as mid-nodes.'}
+{as_data(seq_summary, 'sequential_chains') if seq_summary else '  None — targets are leaf nodes not reused as mid-nodes.'}
 
 ### Pivot-Diverge Chains (shared mid-node fans out to multiple distinct targets):
-{pivot_summary or '  None — no shared mid-nodes lead to distinct targets.'}
+{as_data(pivot_summary, 'pivot_chains') if pivot_summary else '  None — no shared mid-nodes lead to distinct targets.'}
 (A pivot-diverge means: one compromise gives the attacker forked reach across multiple AP targets
 without needing separate entry points. Per-path mitigations cannot stop this.)
 

@@ -44,6 +44,7 @@ from pathlib import Path
 
 from chatbot.modules.agent_framework import CriticAgent, CritiqueScore
 from chatbot.modules.artifact_extractor import ArtifactSet
+from chatbot.modules.prompt_safety import as_data
 
 logger = logging.getLogger(__name__)
 
@@ -588,9 +589,9 @@ Adjust your difficulty score accordingly (increase score = easier to exploit).
 
         # Build final prompt
         prompt = self.prompt_template.format(
-            deployed_controls=controls_text,
-            attack_paths=paths_text,
-            tester_validation=ssp_text + tester_text
+            deployed_controls=as_data(controls_text, 'controls_present'),
+            attack_paths=as_data(paths_text, 'attack_paths'),
+            tester_validation=ssp_text + (as_data(tester_text, 'tester_findings') if tester_text else '')
         )
 
         return prompt

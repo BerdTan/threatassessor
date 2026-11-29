@@ -38,6 +38,7 @@ from typing import Dict, List, Optional
 
 from chatbot.modules.agent_framework import CriticAgent
 from chatbot.modules.artifact_extractor import ArtifactSet
+from chatbot.modules.prompt_safety import as_data
 from chatbot.modules.mitre import MitreHelper, get_mitre_helper
 from chatbot.modules.self_validation import _MITRE_DETECT_ONLY_TECHNIQUES
 
@@ -474,12 +475,12 @@ TIER 1: CRITICAL ARTIFACTS
 {'='*70}
 
 ATTACK PATHS ({attack_paths['count']} paths):
-{format_attack_paths_summary(attack_paths)}
+{as_data(format_attack_paths_summary(attack_paths), 'attack_paths')}
 
-{_format_tester_story_context(artifacts)}
+{as_data(_format_tester_story_context(artifacts), 'user_stories') if _format_tester_story_context(artifacts) else ''}
 
 CONTROLS ({len(controls)} controls):
-{format_controls_summary(controls)}
+{as_data(format_controls_summary(controls), 'controls')}
 
 {ssp_block}
 
@@ -489,7 +490,7 @@ RESIDUAL RISK (BEFORE → AFTER):
   Reduction: {residual_risk['reduction']['absolute']} points ({residual_risk['reduction']['percentage']:.1f}%)
 
 VALIDATION RESULTS:
-{format_validation_report(validation)}
+{as_data(format_validation_report(validation), 'validation_report')}
 
 RAPIDS ASSESSMENT (6 categories):
 """

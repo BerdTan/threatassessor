@@ -111,6 +111,7 @@ logger = logging.getLogger(__name__)
 
 # Regex to find T-IDs in impediment description strings (e.g. "T1083", "T1018")
 import re as _re
+from chatbot.modules.prompt_safety import as_data
 _TECH_ID_RE = _re.compile(r'\bT\d{4}(?:\.\d{3})?\b')
 
 
@@ -600,7 +601,7 @@ class ScrumMasterCritic:
             "control (EDR, SIEM alert, FIM) — do NOT cite a missing M-ID.\n"
             "4. If the impediment is truly unresolvable without a redesign, say exactly: "
             "'Requires architectural redesign — flag redesign_signal.'\n\n"
-            f"{items_text}\n\n"
+            f"{as_data(items_text, 'impediments')}\n\n"
             "Return a JSON array only:\n"
             '[{"index": 1, "proposed_resolution": "..."}, ...]'
         )
@@ -943,8 +944,8 @@ class ScrumMasterCritic:
             "specific engineering instruction an engineer can act on immediately.\n\n"
             f"Current validated confidence: {final_conf:.1f}%. Target: 90%.\n"
             f"Gap to close: {max(0, 90 - final_conf):.1f}%.\n\n"
-            f"{ap_context}"
-            f"{adr_context}"
+            f"{as_data(ap_context, 'attack_path_context') if ap_context else ''}"
+            f"{as_data(adr_context, 'adr_context') if adr_context else ''}"
             "Principles:\n"
             "1. Simplicity is king — fewer controls with genuine path-blocking effect beat a long list.\n"
             "2. Design with less control yet more defensible — each item must directly block or "
@@ -957,7 +958,7 @@ class ScrumMasterCritic:
             "ranks above one that improves a HIGH path in 3 weeks, regardless of confidence gain alone. "
             "State in rationale WHY this item reduces exposure sooner than the alternatives.\n\n"
             "Input (ranked by estimated confidence gain, with anti-pattern flag):\n"
-            f"{recs_text}\n\n"
+            f"{as_data(recs_text, 'ranked_recommendations')}\n\n"
             "Return the top 5 as a JSON array. TONE: every field must be short and direct — a practitioner reads this to act, not to understand. No citations, no critic names, no gap IDs in output fields.\n\n"
             "For each item:\n"
             "- 'action': ONE sentence — what to build/configure/deploy. Name the specific control and node. "

@@ -4,6 +4,12 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 287 — PS-1: the other four critics fenced (2026-11-29)
+
+**What:** audited red_teamer, blackhat, tester and scrum_master prompts for diagram-derived text. All four interpolated node names, path strings, control names or critic-produced gap text. Wrapped in `as_data()`: red team (controls, attack paths, tester findings), blackhat (paths, controls, shared nodes, sequential and pivot chains), tester (attack paths, user stories, controls, validation report), scrum master (impediments, ranked recommendations, path and ADR context). A real tester prompt on 21_agentic_ai_system builds with 4 fences.
+**Tests:** `tests/unit/test_critic_prompt_fences.py` (8) checks every critic imports and uses the fence and that red team and blackhat label their blocks. Unit suite 703 passed.
+**Not done, on purpose:** no paid before/after run. The fence is still a prompt-level mitigation with unmeasured quality effect. Second-order text (a critic's output fed to the next critic) is fenced where it enters a prompt, but the red-team and blackhat free-text rubric instructions were not reviewed line by line.
+
 ### Entry 286 — same-family fallback for critics; super does work at 16000 (2026-11-29)
 
 **Correction to Entries 284/285:** nemotron-3.5-super-vl:free is not unusable. With the 16000 cap it finished one call on 07_gcp_serverless (score 60, 14.9k tokens, 78 s). Entry 284 tested it only under 4000 and 8000. Super is slow and token-hungry (about twice ultra), lightning still loops.
