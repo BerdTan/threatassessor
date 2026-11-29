@@ -26,3 +26,10 @@ def test_engine_field_names_are_exported():
     assert a["risk_score_before"]["overall_residual"] == 50 and a["risk_score_after"]["overall_residual"] == 20
     assert a["confidence"] == 0.66 and a["val_pct"] == 75.0
     assert a["mitre_techniques"] == ["T1078", "T1190"]
+
+
+def test_otm_keeps_plain_string_mitre_mitigation_ids():
+    """The engine writes mitigations as plain 'M1015' strings; the exporter used to drop them, so mitigation_validity saw nothing."""
+    from chatbot.modules.ta_exporter import _build_otm
+    gt = {"control_recommendations": [{"control": "least privilege", "mitigations": ["M1015", {"id": "M1018"}, ""]}]}
+    assert _build_otm(gt, "x")["mitigations"][0]["mitre_mitigations"] == ["M1015", "M1018"]

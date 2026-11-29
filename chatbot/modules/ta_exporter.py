@@ -288,7 +288,8 @@ def _build_otm(gt: Dict, arch_name: str) -> Dict:
             "id":          f"MIT-{i+1:03d}",
             "name":        c.get("control", ""),
             "priority":    c.get("priority"),
-            "mitre_mitigations": [m.get("id") for m in (c.get("mitigations") or []) if isinstance(m, dict) and m.get("id")],
+            "mitre_mitigations": [(m.get("id") if isinstance(m, dict) else m) for m in (c.get("mitigations") or [])
+                                  if (m.get("id") if isinstance(m, dict) else m)],  # engine writes plain "M1015" strings
         }
         for i, c in enumerate(controls[:20])
     ]
