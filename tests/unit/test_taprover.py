@@ -359,8 +359,13 @@ def test_cvss_one_tier_apart_is_unverifiable_not_refuted():
     assert (r["verdict"], r["reason"]) == ("UNVERIFIABLE", "tier_adjusted")
 
 
-def test_cvss_two_tiers_apart_refuted():
-    r = _cvss("Medium", V98)
+def test_cvss_rated_far_below_vector_is_residual_risk_not_refuted():
+    r = _cvss("Medium", V98)  # mitigation can lower severity at any distance; the rationale says so
+    assert (r["verdict"], r["reason"]) == ("UNVERIFIABLE", "tier_adjusted")
+
+
+def test_cvss_rated_two_tiers_above_vector_refuted():
+    r = _cvss("Critical", "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N")  # 6.5 Medium
     assert (r["verdict"], r["reason"]) == ("REFUTED", "tier_mismatch")
 
 

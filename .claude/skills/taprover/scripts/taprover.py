@@ -361,17 +361,19 @@ def check_cvss(meta):
                 out.append(_v("cvss_validity", claim, "REFUTED", f"malformed CVSS 3.1 vector: {v[:80]}", "malformed_vector"))
                 continue
             tier = cvss_tier(score)
-            gap = abs(_TIERS.index(sev) - _TIERS.index(tier)) if sev in _TIERS else None
+            diff = _TIERS.index(sev) - _TIERS.index(tier) if sev in _TIERS else None  # negative: rated below the vector
             if sev == "Informational" and tier in ("None", "Low"):
-                gap = 0
-            if gap is None:
+                diff = 0
+            if diff is None:
                 out.append(_v("cvss_validity", claim, "UNVERIFIABLE", f"severity '{sev}' is not a recognised tier", "unknown_tier"))
-            elif gap == 0:
+            elif diff == 0:
                 out.append(_v("cvss_validity", claim, "VERIFIED", f"base score {score} = {tier}; finding states {sev}", "ok"))
-            elif gap == 1:  # the spec lets the rationale justify context; one step is not provably false
-                out.append(_v("cvss_validity", claim, "UNVERIFIABLE", f"base score {score} = {tier}; finding states {sev} (one tier apart, may be a stated adjustment)", "tier_adjusted"))
+            elif diff < 0 or diff == 1:
+                # Rated below the vector: the spec's rationale field is where residual risk after controls is stated, at any
+                # distance. One tier above can be a contextual raise. Neither is provably false.
+                out.append(_v("cvss_validity", claim, "UNVERIFIABLE", f"base score {score} = {tier}; finding states {sev} ({abs(diff)} tier(s) {'below' if diff < 0 else 'above'}; may be a stated adjustment)", "tier_adjusted"))
             else:
-                out.append(_v("cvss_validity", claim, "REFUTED", f"base score {score} = {tier}; finding states {sev} ({gap} tiers apart)", "tier_mismatch"))
+                out.append(_v("cvss_validity", claim, "REFUTED", f"base score {score} = {tier}; finding states {sev} ({diff} tiers above what the vector supports)", "tier_mismatch"))
     return out
 
 

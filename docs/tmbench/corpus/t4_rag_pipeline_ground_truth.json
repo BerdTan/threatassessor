@@ -260,9 +260,9 @@
     },
     {
       "finding_id": "F-002",
-      "severity": "Critical",
+      "severity": "High",
       "severity_rationale": "No per-user document scoping means agent can retrieve any document in the store for any user via injection",
-      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N",
+      "severity_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N",
       "affected_components": ["document_store", "agent_orchestrator"],
       "linked_techniques": ["T1041"],
       "linked_mitigations": ["M-005"],
