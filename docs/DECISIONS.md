@@ -4,6 +4,14 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 283 — Jev is opt-in (2026-11-29)
+
+**Problem:** `JevClient.is_enabled()` returned True whenever `JEV_API_KEY` was set unless `JEV_ENABLED` said no. Jev sends the first 2000 chars of a diagram to api.typesafe.ai and can raise governance severity, so a stray key made results network-dependent and non-deterministic (Entry 282).
+**Decision:** enabled only when `JEV_ENABLED` is 1/true/on/yes AND a key is set AND the circuit is closed. Applies to all five integration points. Tests that need Jev set it explicitly; governance tests still pin it off.
+**Effect on this repo's `.env`:** it already sets `JEV_ENABLED=1`, so local behaviour is unchanged; only key-without-flag setups change (now off).
+**Not done:** a report label distinguishing Jev-driven escalation from rule hits (the `jev_preflight` block and an `injection_patterns` entry already record it).
+**Docs:** .env.example, ARCHITECTURE.md, jev_client docstring updated.
+
 ### Entry 282 — Governance severity tests depended on the live Jev API (GT-1); gen-blog writing principles (2026-11-29)
 
 **Problem:** `test_single_role_manipulation_is_medium_not_high` failed only in the full suite. Cause: `check_input` calls the live Jev API when `JEV_API_KEY` is set (governance.py, "Jev noul pre-flight"); a probability >= 0.85 raises severity to HIGH. Collecting some unit-test modules changed the environment enough to enable it, so the same input gave MEDIUM or HIGH depending on order and network.

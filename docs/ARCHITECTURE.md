@@ -166,7 +166,7 @@ All three paths share the same Harness gate (Bouncer) and ta-export output. See 
 | ❼ | Technique applicability filter | `chatbot/modules/ground_truth_generator.py` | noul | 0.25 threshold, cap 15 q/call, fail-open |
 | ❽ | CISO posture signal at export | `chatbot/modules/ta_exporter.py` | noul | consistent = noul ≥ 0.50; `posture_signal` key in bundle |
 
-**Enable/disable:** `JEV_ENABLED=0` or absent `JEV_API_KEY` disables all five points; pipeline behaviour reverts to pre-Jev logic at each point. See `check-jev` skill for the 6-check benchmark.
+**Enable/disable:** Jev is opt-in (Entry 283): it runs only when `JEV_ENABLED=1` and `JEV_API_KEY` are both set; otherwise all five points are off; pipeline behaviour reverts to pre-Jev logic at each point. See `check-jev` skill for the 6-check benchmark.
 
 ---
 

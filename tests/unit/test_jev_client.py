@@ -39,9 +39,15 @@ def test_is_enabled_false_when_disabled_false(monkeypatch):
     assert JevClient.is_enabled() is False
 
 
-def test_is_enabled_true_when_key_set(monkeypatch):
+def test_is_enabled_false_when_key_set_but_not_opted_in(monkeypatch):
     monkeypatch.setenv("JEV_API_KEY", "some-key")
     monkeypatch.delenv("JEV_ENABLED", raising=False)
+    assert JevClient.is_enabled() is False
+
+
+def test_is_enabled_true_when_opted_in(monkeypatch):
+    monkeypatch.setenv("JEV_API_KEY", "some-key")
+    monkeypatch.setenv("JEV_ENABLED", "1")
     assert JevClient.is_enabled() is True
 
 
@@ -56,7 +62,7 @@ def test_ask_returns_empty_when_disabled(monkeypatch):
 
 def test_ask_returns_answers_on_success(monkeypatch):
     monkeypatch.setenv("JEV_API_KEY", "test-key")
-    monkeypatch.delenv("JEV_ENABLED", raising=False)
+    monkeypatch.setenv("JEV_ENABLED", "1")
     mock_resp = MagicMock()
     mock_resp.json.return_value = {"answers": {"is_ok": {"noul": 0.9}}}
     with patch("requests.post", return_value=mock_resp):
@@ -69,7 +75,7 @@ def test_ask_returns_answers_on_success(monkeypatch):
 
 def test_circuit_breaker_opens_after_3_failures(monkeypatch):
     monkeypatch.setenv("JEV_API_KEY", "test-key")
-    monkeypatch.delenv("JEV_ENABLED", raising=False)
+    monkeypatch.setenv("JEV_ENABLED", "1")
     client = JevClient(api_key="test-key")
     with patch("requests.post", side_effect=ConnectionError("timeout")):
         client.ask({}, {})
@@ -81,7 +87,7 @@ def test_circuit_breaker_opens_after_3_failures(monkeypatch):
 
 def test_circuit_breaker_blocks_subsequent_calls(monkeypatch):
     monkeypatch.setenv("JEV_API_KEY", "test-key")
-    monkeypatch.delenv("JEV_ENABLED", raising=False)
+    monkeypatch.setenv("JEV_ENABLED", "1")
     client = JevClient(api_key="test-key")
     with patch("requests.post", side_effect=ConnectionError("timeout")):
         for _ in range(3):
@@ -96,7 +102,7 @@ def test_circuit_breaker_blocks_subsequent_calls(monkeypatch):
 
 def test_reset_circuit_re_enables(monkeypatch):
     monkeypatch.setenv("JEV_API_KEY", "test-key")
-    monkeypatch.delenv("JEV_ENABLED", raising=False)
+    monkeypatch.setenv("JEV_ENABLED", "1")
     client = JevClient(api_key="test-key")
     with patch("requests.post", side_effect=ConnectionError("timeout")):
         for _ in range(3):

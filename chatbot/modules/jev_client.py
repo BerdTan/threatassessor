@@ -2,7 +2,7 @@
 JevClient — shared System 1 client for all Jev integration points.
 
 Features:
-- JEV_ENABLED env var: "0" or "false" → disabled globally
+- JEV_ENABLED env var: must be "1"/"true"/"on"/"yes" to enable (opt-in, Entry 283); anything else → disabled
   Defaults to enabled when JEV_API_KEY is set, disabled otherwise.
 - Session-level circuit breaker: 3 consecutive API failures → _circuit_open=True
   Logged once; all subsequent calls return {} instantly.
@@ -35,9 +35,14 @@ class JevClient:
 
     @classmethod
     def is_enabled(cls) -> bool:
-        """Return True if Jev is enabled and circuit is closed."""
-        env = os.environ.get("JEV_ENABLED", "").lower()
-        if env in ("0", "false", "off", "no"):
+        """Return True only when Jev is explicitly opted in, a key is set and the circuit is closed.
+
+        Opt-in (Entry 283): a key alone no longer enables it. Jev sends diagram text to a
+        third party and can raise governance severity, so results are not deterministic
+        or offline unless JEV_ENABLED is deliberately set to 1/true/on/yes.
+        """
+        env = os.environ.get("JEV_ENABLED", "").strip().lower()
+        if env not in ("1", "true", "on", "yes"):
             return False
         if cls._circuit_open:
             return False
