@@ -25,7 +25,7 @@ First check whether managed-agent model-calling paths are spend-gated; apply Ent
 - [CB-1] todo | CoreBouncer: extract hardening layers from ManagedAgent base | chatbot/agents/managed/bouncer.py | needs: H13 | adr: 222
 - [CB-2] todo | Cross-fleet gating rule: report-layer-only signal between fleets | chatbot/agents/managed/bouncer.py | needs: CB-1 | adr: 222
 - [CB-3] todo | Human-in-the-loop threshold (confidence < 0.7 queues for approval) | chatbot/agents/managed/bouncer.py | needs: CB-2; reviewer failure fails closed to a human; test reviewer on adversarial input (Entry 302 item 7) | adr: 222
-- [FL-1] todo | Second fleet agent (scope TBD) | chatbot/agents/managed/ | needs: CB-3
+- [FL-1] todo | Second fleet agent (scope TBD) (first: require allowed_tools on every agent and block in confirm_isolation; qualify tool names, Entry 303) | chatbot/agents/managed/ | needs: CB-3
 - [FL-2] todo | Fleet manifest report/fleet/<fleet_id>/manifest.json | chatbot/agents/managed/reporter.py | needs: FL-1
 - [FL-3] todo | EventBroker events fleet_started / agent_triggered / fleet_blocked | chatbot/harness/event_broker.py | needs: FL-2
 - [FL-4] todo | Fleet-level token budget across agent runs | chatbot/agents/managed/reporter.py | needs: FL-3

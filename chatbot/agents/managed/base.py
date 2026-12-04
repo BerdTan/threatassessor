@@ -417,7 +417,9 @@ class ManagedAgent(ABC):
         if self.allowed_tools and name not in self.allowed_tools:
             return self._supervisor_block(name, f"tool {name!r} not in allowed_tools")
 
-        # Layer 2: fleet tool registry — tool must be registered AND agent must be permitted
+        # Layer 2: fleet tool registry — fail closed (Entry 303). A registry error or a
+        # registered-agent denial blocks. A tool missing from the registry blocks when the
+        # agent declared allowed_tools; legacy agents with no declaration still pass.
         try:
             from chatbot.agents.managed.tool_registry import get_tool_registry
             registry = get_tool_registry()
@@ -425,10 +427,11 @@ class ManagedAgent(ABC):
                 permitted, reason = registry.is_permitted(name, self.agent_id)
                 if not permitted:
                     return self._supervisor_block(name, f"fleet registry denied: {reason}")
-            # Tool not in fleet registry is a warning, not a hard block —
-            # tools registered without policy= are allowed through (prover already warned).
+            elif self.allowed_tools:
+                return self._supervisor_block(name, f"tool {name!r} not in fleet registry")
         except Exception as exc:
-            logger.warning("ManagedAgent[%s] fleet registry check error for %r: %s", self.agent_id, name, exc)
+            logger.error("ManagedAgent[%s] fleet registry check error for %r: %s", self.agent_id, name, exc)
+            return self._supervisor_block(name, f"fleet registry check failed: {type(exc).__name__}")
         # ────────────────────────────────────────────────────────────────────────
 
         handler = self._tool_map.get(name)

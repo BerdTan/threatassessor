@@ -82,7 +82,7 @@ class ManagedToolRegistry:
     def register(self, reg: ToolRegistration) -> None:
         """
         Register a tool in the fleet catalog.
-        Idempotent if risk_tier matches; raises on conflicting re-registration.
+        Idempotent if risk_tier and permitted_agents match; raises on conflicting re-registration.
         """
         existing = self._tools.get(reg.name)
         if existing is not None:
@@ -93,7 +93,13 @@ class ManagedToolRegistry:
                     f"new registration is {reg.risk_tier!r}. "
                     f"Update the existing registration explicitly."
                 )
-            # Same tier — idempotent, log at DEBUG
+            if existing.permitted_agents != reg.permitted_agents:
+                raise ValueError(
+                    f"ToolRegistry: conflicting permitted_agents for {reg.name!r}: "
+                    f"already {existing.permitted_agents!r}, new registration is "
+                    f"{reg.permitted_agents!r}. Update the existing registration explicitly."
+                )
+            # Same tier and allowlist — idempotent, log at DEBUG
             logger.debug("ToolRegistry: %r already registered (idempotent)", reg.name)
             return
         self._tools[reg.name] = reg

@@ -580,6 +580,59 @@ class TestAgentHardening(unittest.TestCase):
         self.assertEqual(result, "ok")
         self.assertNotIn("[truncated]", result)
 
+    # ── Fleet registry fails closed (Entry 303) ──────────────────────────────
+
+    def _declared_agent(self, tool="declared_t"):
+        from chatbot.agents.managed.base import AgentTool, ManagedAgent
+
+        class DeclAgent(ManagedAgent):
+            agent_id = "decl_test"
+            description = ""
+            system_prompt = ""
+            allowed_tools = [tool]
+            def _register_tools(self):
+                self._add_tool(AgentTool(
+                    name=tool, description="", input_schema={"type": "object", "properties": {}},
+                    handler=lambda _: "ran"))
+            def build_task(self, ctx): return "go"
+
+        return DeclAgent()
+
+    def test_registry_error_blocks_tool(self):
+        agent = self._declared_agent()
+        with patch("chatbot.agents.managed.tool_registry.get_tool_registry", side_effect=RuntimeError("boom")):
+            result = agent._execute_tool("declared_t", {})
+        self.assertIn("supervisor blocked", result)
+        self.assertNotEqual(result, "ran")
+
+    def test_declared_agent_unregistered_tool_blocks(self):
+        agent = self._declared_agent("not_in_registry_t")
+        result = agent._execute_tool("not_in_registry_t", {})
+        self.assertIn("not in fleet registry", result)
+
+    def test_legacy_agent_without_declaration_still_runs(self):
+        from chatbot.agents.managed.base import AgentTool, ManagedAgent
+
+        class Legacy(ManagedAgent):
+            agent_id = "legacy_test"
+            description = ""
+            system_prompt = ""
+            def _register_tools(self):
+                self._add_tool(AgentTool(
+                    name="legacy_t", description="", input_schema={"type": "object", "properties": {}},
+                    handler=lambda _: "ran"))
+            def build_task(self, ctx): return "go"
+
+        self.assertEqual(Legacy()._execute_tool("legacy_t", {}), "ran")
+
+    def test_registry_conflicting_permitted_agents_raises(self):
+        from chatbot.agents.managed.tool_registry import ManagedToolRegistry, ToolRegistration
+        r = ManagedToolRegistry()
+        r.register(ToolRegistration(name="x", description="", risk_tier="read_only", permitted_agents=["a"]))
+        with self.assertRaises(ValueError):
+            r.register(ToolRegistration(name="x", description="", risk_tier="read_only", permitted_agents=None))
+        r.register(ToolRegistration(name="x", description="", risk_tier="read_only", permitted_agents=["a"]))
+
     # ── 3. Output injection scan ──────────────────────────────────────────────
 
     def test_scan_output_redacts_injection_in_string_field(self):

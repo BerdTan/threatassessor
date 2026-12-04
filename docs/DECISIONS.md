@@ -4,6 +4,16 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 303 — Managed-agent tool checks fail closed on error (2026-12-04)
+
+**Problem (found reading `base.py` and `tool_registry.py` against OpenWorker's rule "errors never become allows", Entry 302):** `_execute_tool` let a tool run when the fleet registry check raised (warning only); let a tool through when it was missing from the registry even for an agent that declared `allowed_tools`; and `ToolRegistry.register` silently kept the first registration when a second used the same name with a different `permitted_agents`.
+
+**Decision:** (1) a registry error blocks via `_supervisor_block`; (2) an agent that declared `allowed_tools` is blocked on a tool absent from the registry; (3) a repeat registration with different `permitted_agents` raises, like a differing `risk_tier`. Four tests added in `TestAgentHardening`; 51 pass.
+
+**Not changed (open):** an agent with no `allowed_tools` still skips the per-agent allowlist and `confirm_isolation` only warns (legacy agents, test agents). Closing it means declaring `allowed_tools` on every agent, then blocking in `confirm_isolation`; do before FL-1. Tool names are still flat across the fleet; qualify them (`agent.tool`) when a second agent lands.
+
+**Alternatives rejected:** blocking undeclared agents now (breaks legacy and test agents); a rewrite onto OpenWorker's registry (Entry 302).
+
 ### Entry 302 — OpenWorker harness guides: what TA borrows and what it rejects (2026-12-04)
 
 **Source:** andrewyng/openworker `docs/harness/guides` (guardrails, observability, compliance, alignment, subagents, tools, architecture read; the other ~20 are deployment, desktop, cloud and streaming, not read). Read by a fetch agent, second hand. No code run, no spend. OpenWorker is a general agent runtime; TA is a threat-modelling pipeline, so only the safety and audit design transfers.
