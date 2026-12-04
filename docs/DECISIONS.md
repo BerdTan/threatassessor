@@ -4,7 +4,7 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
-### Entry 304 — TA as system of record: one decision record per gate verdict (DR-1; decided, not yet built) (2026-12-04)
+### Entry 304 — TA as system of record: one decision record per gate verdict (DR-1; step 1 built) (2026-12-04)
 
 **Framing (author):** TA is the authoritative system of record that makes deterministic, auditable decisions; the AI supplies context and automation. Principles 3, 5 and 7 already say the first half. What is missing is the record: today a verdict (`spend_gate.check()`, `_supervisor_block`, BouncerStage) goes to a logger or Langfuse, so "what did TA decide, under which rule version, and why" cannot be answered after the fact. Entry 302 (OpenWorker compliance guide) gave the shape; Entry 294 (DW-1) is the same idea for reads.
 
@@ -20,6 +20,19 @@ Read this file at the start of every session. After any significant decision abo
 **Honest limits:** the repo sits on a Windows mount where every file shows mode 777, so the file is evidence for honest operation, not tamper-proof; a hash chain per line is a later step (not step 1, P1). A privileged user can edit it, as in OpenWorker's own disclaimer. Retention and size are undecided.
 
 **Answers (author, 2026-12-04):** (a) accepted: spend-gate and managed-agent gates fail closed when the record cannot be written; read paths fail open with a counter. (b) the file lives in `logs/` (audit trail); `report/` stays for analysis, so analysis reads copies and never edits the trail. (c) keep it small: record every non-allow verdict, and for `allow` keep only a running count per gate; a switch `decision_record.record_allow` (default off, in `policies/agent_governance.yaml`) turns on full allow records later without a code change.
+
+**Built (step 1, 2026-12-04):** `chatbot/harness/decision_record.py`; wired into the route dependency `spend_gate` (`chatbot/api/dependencies.py`), `_supervisor_block` and the BouncerStage spend check. Policy keys in `agent_governance.yaml`: `decision_record.record_allow` (default false), `decision_record.breakglass`. 141 targeted tests and the 771 in `tests/unit` pass; `tests/conftest.py` now redirects the record paths so tests never write the real trail (a first run did, six lines, deleted).
+
+**Not a single point of failure (breakglass design):**
+- A failed write can never relax a verdict: block, kill and throttle stay in force whatever the writer does (tested).
+- With `record_allow` off (the default) nothing a request does depends on the writer; allows are only counted, so the SPOF risk exists only after someone turns the switch on.
+- Two sinks before refusing: `logs/decisions.jsonl`, then a spill file in the OS temp dir. Only when both fail is an allow refused (503 `decision_record_unavailable`).
+- Breakglass: operator-owned in the policy file, so no request, header or model output can set it. It needs `enabled: true`, a non-empty reason and an expiry at most 24h ahead; a malformed, expired or too-long setting is ignored (fail closed). It waives the record requirement only, never a block/kill/throttle. Each use is logged at ERROR and written to the spill file.
+- Limit: breakglass is switched by editing a file on the same host; if the policy file itself is unreadable, the gates already fail closed (Entry 264) and breakglass cannot help. That is the existing kill-switch contract, not new.
+
+**Replay finding (the test doing its job):** a `throttle` verdict is not replayable because the ledger counts it read are not stored; `replay()` says so. Fix when needed: store the ledger totals in the record. Allow/block/kill replay from policy hash plus inputs.
+
+**Not done:** the live run of step 5 (records vs a real API run); allow counts live in memory with a flush line every 100, so a restart loses the remainder; supervisor allows are not counted; no hash chain.
 
 **Alternatives rejected:** Langfuse as the record (cloud, monthly cap, metadata mirror only per Entry 294); a database (no store needed, Entry 294); letting the model write its own audit trail (violates P5).
 

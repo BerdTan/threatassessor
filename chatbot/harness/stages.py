@@ -506,6 +506,11 @@ class BouncerStage(PipelineStage):
         )
         if not _v.allowed:
             reason = _v.reason
+            from chatbot.harness import decision_record as _dr
+            _dr.record_verdict("bouncer", _v.action, reason,
+                               {"entry_point": "pipeline",
+                                "architecture": ctx.get("architecture_name", ""),
+                                "caller_id": ctx.get("caller_id", ""), "enforce_limits": False})
             _emit(ctx, "stage_complete", "bouncer",
                   {"blocked": True, "reason": reason, "gate_action": _v.action})
             raise BlockedPipelineError(reason, ctx)

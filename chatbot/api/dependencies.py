@@ -94,6 +94,19 @@ def spend_gate(entry_point: str):
             architecture=request.path_params.get("architecture_name", ""),
             caller_id=caller["caller_id"],
         )
+        from chatbot.harness import decision_record as _dr
+
+        _arch = request.path_params.get("architecture_name", "")
+        _inputs = {"entry_point": entry_point, "architecture": _arch,
+                   "caller_id": caller["caller_id"], "enforce_limits": True}
+        # Record first (Entry 304). A non-allow stays in force whatever the write does; an
+        # allow that cannot be recorded fails closed unless breakglass is active.
+        _may_proceed = _dr.record_verdict("spend_gate", verdict.action, verdict.reason, _inputs)
+        if verdict.allowed and not _may_proceed:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail={"blocked": True, "action": "block", "reason": "decision_record_unavailable"},
+            )
         if not verdict.allowed:
             logging.getLogger(__name__).warning(
                 "spend_gate %s entry=%s caller=%s session=%s reason=%s",

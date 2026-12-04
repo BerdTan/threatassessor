@@ -401,6 +401,9 @@ class ManagedAgent(ABC):
                 "ManagedAgent[%s] circuit breaker OPEN — agent frozen after %d violations",
                 self.agent_id, self._supervisor_violations,
             )
+        from chatbot.harness import decision_record as _dr
+        _dr.record_verdict("managed_supervisor", "block", reason,
+                           {"agent_id": self.agent_id, "tool": tool_name})
         return json.dumps({
             "error": f"supervisor blocked: {reason}",
             "violations": self._supervisor_violations,

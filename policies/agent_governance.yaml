@@ -223,3 +223,16 @@ metadata:
     owasp_agentic: "OWASP Top 10 for LLM Applications (Agentic, 2025)"
     arc: "AI Risk Classification Framework (ARC)"
     atlas: "MITRE ATLAS (Adversarial Threat Landscape for AI Systems)"
+
+# Decision record (Entry 304, DR-1). Operator-owned; no request or model can set this.
+# record_allow: false = allow verdicts are only counted. true = every allow is written to
+# logs/decisions.jsonl, and an allow that cannot be recorded is refused (503) unless
+# breakglass is active. Breakglass only waives the record requirement, never a block/kill/
+# throttle. It needs a reason and an expiry at most 24h ahead (ISO 8601, UTC); otherwise it
+# is ignored. Every use is logged at ERROR and written to the spill file.
+decision_record:
+  record_allow: false
+  breakglass:
+    enabled: false
+    reason: ""
+    expires: ""

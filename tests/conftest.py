@@ -148,3 +148,14 @@ def pytest_collection_modifyitems(config, items):
         # Skip cache-requiring tests without cache
         if "requires_cache" in item.keywords and not has_cache:
             item.add_marker(skip_cache)
+
+
+@pytest.fixture(autouse=True)
+def _isolate_decision_record(tmp_path, monkeypatch):
+    """Tests must never write to the real audit trail (logs/decisions.jsonl, Entry 304)."""
+    try:
+        from chatbot.harness import decision_record as _dr
+    except Exception:
+        return
+    monkeypatch.setattr(_dr, "RECORD_PATH", tmp_path / "decisions.jsonl")
+    monkeypatch.setattr(_dr, "SPILL_PATH", tmp_path / "decisions_spill.jsonl")
