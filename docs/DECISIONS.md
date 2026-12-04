@@ -4,7 +4,7 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
-### Entry 304 — TA as system of record: one decision record per gate verdict (DR-1; draft, nothing built) (2026-12-04)
+### Entry 304 — TA as system of record: one decision record per gate verdict (DR-1; decided, not yet built) (2026-12-04)
 
 **Framing (author):** TA is the authoritative system of record that makes deterministic, auditable decisions; the AI supplies context and automation. Principles 3, 5 and 7 already say the first half. What is missing is the record: today a verdict (`spend_gate.check()`, `_supervisor_block`, BouncerStage) goes to a logger or Langfuse, so "what did TA decide, under which rule version, and why" cannot be answered after the fact. Entry 302 (OpenWorker compliance guide) gave the shape; Entry 294 (DW-1) is the same idea for reads.
 
@@ -19,7 +19,7 @@ Read this file at the start of every session. After any significant decision abo
 
 **Honest limits:** the repo sits on a Windows mount where every file shows mode 777, so the file is evidence for honest operation, not tamper-proof; a hash chain per line is a later step (not step 1, P1). A privileged user can edit it, as in OpenWorker's own disclaimer. Retention and size are undecided.
 
-**Open questions (need author):** (a) fail-closed on spend-gate write failure means a full disk returns 503 on 18 routes; accept? (b) where the file lives (`logs/` is not committed; `report/` is gitignored). (c) record `allow` verdicts too (volume) or only non-allow plus a count.
+**Answers (author, 2026-12-04):** (a) accepted: spend-gate and managed-agent gates fail closed when the record cannot be written; read paths fail open with a counter. (b) the file lives in `logs/` (audit trail); `report/` stays for analysis, so analysis reads copies and never edits the trail. (c) keep it small: record every non-allow verdict, and for `allow` keep only a running count per gate; a switch `decision_record.record_allow` (default off, in `policies/agent_governance.yaml`) turns on full allow records later without a code change.
 
 **Alternatives rejected:** Langfuse as the record (cloud, monthly cap, metadata mirror only per Entry 294); a database (no store needed, Entry 294); letting the model write its own audit trail (violates P5).
 
