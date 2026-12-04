@@ -10,9 +10,11 @@ Read this file at the start of every session. After any significant decision abo
 
 **Decision:** (1) a registry error blocks via `_supervisor_block`; (2) an agent that declared `allowed_tools` is blocked on a tool absent from the registry; (3) a repeat registration with different `permitted_agents` raises, like a differing `risk_tier`. Four tests added in `TestAgentHardening`; 51 pass.
 
-**Not changed (open):** an agent with no `allowed_tools` still skips the per-agent allowlist and `confirm_isolation` only warns (legacy agents, test agents). Closing it means declaring `allowed_tools` on every agent, then blocking in `confirm_isolation`; do before FL-1. Tool names are still flat across the fleet; qualify them (`agent.tool`) when a second agent lands.
+**Also closed (same day):** `confirm_isolation` now returns False when `allowed_tools` is empty, so an undeclared agent does not run. The only real agent (`TAclawInvestigationAgent`) already declares its tools; the test echo agent now declares `allowed_tools` and registers a policy. 51 tests pass.
 
-**Alternatives rejected:** blocking undeclared agents now (breaks legacy and test agents); a rewrite onto OpenWorker's registry (Entry 302).
+**Still open:** tool names are flat across the fleet; qualify them (`agent.tool`) when a second agent lands (FL-1). Decisions are only logged, not stored as a durable record (see DW-1).
+
+**Alternatives rejected:** a rewrite onto OpenWorker's registry (Entry 302).
 
 ### Entry 302 — OpenWorker harness guides: what TA borrows and what it rejects (2026-12-04)
 

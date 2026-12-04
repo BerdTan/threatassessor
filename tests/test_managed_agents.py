@@ -50,14 +50,16 @@ def _make_echo_agent():
         agent_id = "echo_test"
         description = "Test echo agent"
         system_prompt = "You are a test agent."
+        allowed_tools = ["echo"]
 
         def _register_tools(self):
+            from chatbot.agents.managed.tool_registry import ToolRegistration
             self._add_tool(AgentTool(
                 name="echo",
                 description="Echo input back",
                 input_schema={"type": "object", "properties": {"msg": {"type": "string"}}, "required": ["msg"]},
                 handler=lambda inp: json.dumps({"echoed": inp.get("msg", "")}),
-            ))
+            ), policy=ToolRegistration(name="echo", description="test echo", risk_tier="read_only"))
 
         def build_task(self, context):
             return f"Echo: {context.get('msg', '')}"
@@ -610,20 +612,22 @@ class TestAgentHardening(unittest.TestCase):
         result = agent._execute_tool("not_in_registry_t", {})
         self.assertIn("not in fleet registry", result)
 
-    def test_legacy_agent_without_declaration_still_runs(self):
+    def test_agent_without_allowed_tools_fails_isolation(self):
         from chatbot.agents.managed.base import AgentTool, ManagedAgent
 
-        class Legacy(ManagedAgent):
-            agent_id = "legacy_test"
+        class Undeclared(ManagedAgent):
+            agent_id = "undeclared_test"
             description = ""
             system_prompt = ""
             def _register_tools(self):
                 self._add_tool(AgentTool(
-                    name="legacy_t", description="", input_schema={"type": "object", "properties": {}},
+                    name="u_t", description="", input_schema={"type": "object", "properties": {}},
                     handler=lambda _: "ran"))
             def build_task(self, ctx): return "go"
 
-        self.assertEqual(Legacy()._execute_tool("legacy_t", {}), "ran")
+        ok, reason = Undeclared().confirm_isolation()
+        self.assertFalse(ok)
+        self.assertIn("allowed_tools", reason)
 
     def test_registry_conflicting_permitted_agents_raises(self):
         from chatbot.agents.managed.tool_registry import ManagedToolRegistry, ToolRegistration

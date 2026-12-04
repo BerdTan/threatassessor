@@ -226,15 +226,10 @@ class ManagedAgent(ABC):
         except Exception as exc:
             return False, f"governance policy unreadable: {exc}"
 
-        # Capability declarations must be non-empty (prover already warned; here we block).
+        # Capability declarations must be non-empty: an agent that declares no tools
+        # would skip the per-agent allowlist, so it does not run (Entry 303).
         if not self.allowed_tools:
-            logger.warning(
-                "ManagedAgent[%s] confirm_isolation: allowed_tools not declared — "
-                "supervisor enforcement disabled for this agent",
-                self.agent_id,
-            )
-            # Warn but do not block: allows agents that predate the contract to run.
-            # The prover in registry.register() flags this at startup.
+            return False, "allowed_tools not declared"
 
         return True, "ok"
 
