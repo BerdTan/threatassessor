@@ -4,6 +4,28 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 302 — OpenWorker harness guides: what TA borrows and what it rejects (2026-12-04)
+
+**Source:** andrewyng/openworker `docs/harness/guides` (guardrails, observability, compliance, alignment, subagents, tools, architecture read; the other ~20 are deployment, desktop, cloud and streaming, not read). Read by a fetch agent, second hand. No code run, no spend. OpenWorker is a general agent runtime; TA is a threat-modelling pipeline, so only the safety and audit design transfers.
+
+**Borrow (as design checks, not dependencies):**
+1. **Fail closed everywhere a check is required** (guardrails: unavailable check parks work; errors, timeouts and bad model replies never become allows). TA's spend gate does this. Audit BouncerStage, PolicyBroker, governance adapter and critic-verdict parsing for the same. -> FW-H.
+2. **A block means different things per boundary** (input: never seen; tool args: no dispatch; tool result: action already ran, never replay). TA has one `BlockedPipelineError` raised after spend. Name the boundary meaning in the managed-agent stages. -> H10, H11.
+3. **Compliance record apart from traces**, written in the same transaction as the action, metadata-only reader vs content-reading auditor. Matches DW-1's public/internal/sensitive classes. -> DW-1.
+4. **Rejected content is not kept; the record keeps check, version, phase, reason, outcome.** Fits injection and evasion handling (PS-1, `governance.py`).
+5. **Observers cannot allow, veto or replay.** Add a test that EventBroker sinks cannot change a verdict.
+6. **Usage accounting rules:** missing usage is unknown, not zero; cached and reasoning tokens are subsets, never re-added; traces are not a billing ledger. Check `spend_ledger.py` against these.
+7. **Reachable is not justified** (alignment): a tool the agent may call is not authorised for every use; tool output and other agents' messages are data, not consent. Matches PRINCIPLES 5. -> H9, CB-3. Auto-approve reviewer failure pauses for a human (fails closed to a person); same shape wanted for CB-3's confidence < 0.7 queue. The guide says to test the reviewer on adversarial input; we should too.
+8. **Sub-agent limits:** fresh context per child, no parent history copied; creation grant (max creations, tool subset of the parent's ceiling); `maxConcurrent` 4, `maxChildren` 32; per-child turn limits default to the parent's; creating a child does not pre-approve its later actions; a parent's visibility grants no child access. -> H9, CB-1/CB-2, Entry 226 (bounded context).
+9. **Model guard returns exact source fragments the harness validates** before acting. Candidate hardening for LLM-based checks; not urgent.
+10. **Separate stores:** execution state, observability recording and export are independent, content capture off by default. TA already leans this way; keep it.
+
+**Reject / not relevant:** sessions, desktop and server tracks, cloud deployment, attachments, streaming, OpenShell sandboxing, Prisma AIRS adapter. TA does not host long-lived user sessions.
+
+**Not verified:** approval request fields, timeouts and subagent depth limits are not in the guides read (they point to `streaming.md`, `sessions.md`). Audit against PRINCIPLES 3, 4, 5, 6, 7 done only by name match above; each folded item still needs its own check before coding.
+
+**Alternatives rejected:** adopting OpenWorker as a runtime (a rewrite, no gain for a threat-model pipeline); a new roadmap item per idea (they fit existing items).
+
 ### Entry 301 — SAYP (SA Yellow Pages): a lookup directory for TA, captured not built (SY-1) (2026-11-29)
 
 **Problem:** finding the source for an ID or datum keeps costing time and went wrong once. TP-1 showed three cases: `CSA LOG-04` was in our own CCM store (`chatbot/data/ccm/`) while I wrote "origin unknown"; the corpus's CSA ART numbers had no recorded origin; the SP 800-53 catalog had to be sourced externally. The CCM store is also untracked, so a clean checkout lacks it, and nothing says so.

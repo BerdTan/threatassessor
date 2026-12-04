@@ -7,9 +7,9 @@ Status: `todo`, `doing`. Order within a section is build order. Rules: audit aga
 
 ## Next build: ManagedAgentHarness (gates AgentBench and flywheel)
 First check whether managed-agent model-calling paths are spend-gated; apply Entry 226 constraints (bounded context, knowledge at rest) before the interface is set.
-- [H9] todo | AgentPrepStage: policy load + credential provisioning (confirm_isolation wired) | chatbot/agents/managed/harness.py | needs: — | adr: 221,226
-- [H10] todo | AgentExecuteStage: extract tool loop from ManagedAgent.run(); supervisor relay reused | chatbot/agents/managed/harness.py | needs: H9 | adr: 221
-- [H11] todo | AgentAuditStage: output scan + token budget + credential expiry | chatbot/agents/managed/harness.py | needs: H10 | adr: 221
+- [H9] todo | AgentPrepStage: policy load + credential provisioning (confirm_isolation wired) | chatbot/agents/managed/harness.py | needs: —; also: grant-style limits per Entry 302 (item 7, 8) | adr: 221,226
+- [H10] todo | AgentExecuteStage: extract tool loop from ManagedAgent.run(); supervisor relay reused | chatbot/agents/managed/harness.py | needs: H9; block means a per-boundary result, never replay a ran tool (Entry 302 item 2) | adr: 221
+- [H11] todo | AgentAuditStage: output scan + token budget + credential expiry | chatbot/agents/managed/harness.py | needs: H10; same per-boundary block rule (Entry 302 item 2) | adr: 221
 - [H12] todo | AgentSynthStage: write report + signal EventBroker | chatbot/agents/managed/harness.py | needs: H11 | adr: 221
 - [H13] todo | ManagedAgentHarness stage pipeline + BlockedAgentError | chatbot/agents/managed/harness.py | needs: H12 | adr: 221
 
@@ -24,7 +24,7 @@ First check whether managed-agent model-calling paths are spend-gated; apply Ent
 - [FW-D] todo | Flywheel D: GymProposer, Brier-triggered harness edit candidates | chatbot/api/routes/gym.py | needs: FW-C | adr: 227
 - [CB-1] todo | CoreBouncer: extract hardening layers from ManagedAgent base | chatbot/agents/managed/bouncer.py | needs: H13 | adr: 222
 - [CB-2] todo | Cross-fleet gating rule: report-layer-only signal between fleets | chatbot/agents/managed/bouncer.py | needs: CB-1 | adr: 222
-- [CB-3] todo | Human-in-the-loop threshold (confidence < 0.7 queues for approval) | chatbot/agents/managed/bouncer.py | needs: CB-2 | adr: 222
+- [CB-3] todo | Human-in-the-loop threshold (confidence < 0.7 queues for approval) | chatbot/agents/managed/bouncer.py | needs: CB-2; reviewer failure fails closed to a human; test reviewer on adversarial input (Entry 302 item 7) | adr: 222
 - [FL-1] todo | Second fleet agent (scope TBD) | chatbot/agents/managed/ | needs: CB-3
 - [FL-2] todo | Fleet manifest report/fleet/<fleet_id>/manifest.json | chatbot/agents/managed/reporter.py | needs: FL-1
 - [FL-3] todo | EventBroker events fleet_started / agent_triggered / fleet_blocked | chatbot/harness/event_broker.py | needs: FL-2
@@ -32,9 +32,9 @@ First check whether managed-agent model-calling paths are spend-gated; apply Ent
 - [FL-5] todo | FleetCoordinator: trigger type to fleet | chatbot/agents/managed/coordinator.py | needs: FL-4
 
 ## TA-firewall and verifier hardening
-- [FW-H] todo | TA-firewall hardening: steer-vs-block experiment, per-caller keys, run events for boxing/taco/perspective, verify_api_key on /analyze/artifact, MCP/CLI entry points, full_moe weight decision, new DETECT rules, TMeval Phase 3 throttle/replay cases | chatbot/harness/spend_gate.py + policies/soc_detection_rules.yaml | needs: H13 | adr: 264
+- [FW-H] todo | TA-firewall hardening: steer-vs-block experiment, per-caller keys, run events for boxing/taco/perspective, verify_api_key on /analyze/artifact, MCP/CLI entry points, full_moe weight decision, new DETECT rules, TMeval Phase 3 throttle/replay cases | chatbot/harness/spend_gate.py + policies/soc_detection_rules.yaml | needs: H13; fail-closed audit of Bouncer/PolicyBroker/governance/critic parsing, observer-cannot-veto test, usage accounting rules (Entry 302 items 1,5,6) | adr: 264
 - [PS-1] partial | Diagram-derived text is fenced as data in all six critics' prompts (architect, purple_teamer, red_teamer, blackhat, tester, scrum_master; tests check each). NOT measured: fence effect on review quality (needs a paid before/after TATB on one arch; user chose free-only 2026-11-29). Paraphrased injection still undetected upstream | chatbot/modules/agents/critics | needs: — | adr: 276, 280, 287
-- [DW-1] todo | TADatawatch: one data_access(caller, store, purpose) function for brain/report/tmbench reads, local jsonl access log (class public/internal/sensitive), report of who reads what; Langfuse metadata-only mirror later (cloud, monthly cap + kill switch). Start with the brain files, no Langfuse in step 1. Observe first, restrict only the sensitive class after approval | chatbot/modules/ + .claude/skills/ (TBD) | needs: — | adr: 294
+- [DW-1] todo | TADatawatch: one data_access(caller, store, purpose) function for brain/report/tmbench reads, local jsonl access log (class public/internal/sensitive), report of who reads what; Langfuse metadata-only mirror later (cloud, monthly cap + kill switch). Start with the brain files, no Langfuse in step 1. Observe first, restrict only the sensitive class after approval | chatbot/modules/ + .claude/skills/ (TBD) | needs: —; borrow the metadata-reader vs content-auditor split and same-transaction write (Entry 302 item 3) | adr: 294
 - [SY-1] todo | SAYP (SA Yellow Pages): one directory of every lookup source in TA (catalogs, stores, brain files, ID patterns), generated from the code and kept in step by a test; `where(id_or_term)` returns the source, its status (committed/local-only/licence), refresh command and next step; a miss says "no source", never a guess. Step 1 = schema + first pass over policies/frameworks and chatbot/data/*, plus a `ta where` CLI; fuzzy layer only if the directory proves not enough | policies/ + scripts/ | needs: author go-ahead | adr: 301
 
 ## Backlog (not priority)
