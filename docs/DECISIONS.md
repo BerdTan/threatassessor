@@ -4,6 +4,25 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 304 — TA as system of record: one decision record per gate verdict (DR-1; draft, nothing built) (2026-12-04)
+
+**Framing (author):** TA is the authoritative system of record that makes deterministic, auditable decisions; the AI supplies context and automation. Principles 3, 5 and 7 already say the first half. What is missing is the record: today a verdict (`spend_gate.check()`, `_supervisor_block`, BouncerStage) goes to a logger or Langfuse, so "what did TA decide, under which rule version, and why" cannot be answered after the fact. Entry 302 (OpenWorker compliance guide) gave the shape; Entry 294 (DW-1) is the same idea for reads.
+
+**Proposal:**
+1. One function `decision_record(gate, verdict, inputs)` appends one jsonl line per decision. Fields: time, run id, gate, rule or policy file hash and version, phase, action (`allow/steer/throttle/block/kill`), reason code, the inputs the gate read (policy values and, for the spend gate, the ledger counts it saw), caller as asserted (label, not an identity), entry point. No model content, no architecture content. The AI's explanation, if any, is a separate optional field marked "advisory".
+2. **Classify and record stay separate (P7):** `check()` still returns a verdict and never acts; the route dependency calls `decision_record()` then raises. The writer is not inside `check()`.
+3. **Fail-closed on write failure only for gates that spend money** (spend gate, managed-agent tool calls): no record, no action. Read paths (DW-1 access log) fail open with a counter, since losing a log line there costs less than stopping the API. State this split in the code, not in prose.
+4. **Replayable:** a test feeds a stored record's inputs and policy hash back into the gate and requires the same action. This is the test for "deterministic"; it will fail where a gate reads the clock or an unrecorded state, which is the finding we want.
+5. Step 1 scope: spend gate and managed-agent supervisor only. DW-1's read log reuses the same writer and file format in step 2; one entry, one writer, not two.
+
+**Principle audit:** P1 a function and a file, no new component (tension: avoid a "ledger service"). P3 the decision stays deterministic; the record makes that testable. P4 caller is self-asserted (`TM-CALLER`), so the record says "asserted" and never "verified". P5 holds: the record is written by code, the model cannot write or edit it. P6 needs a check against the real system: a test that removes the writer must fail, and one live run whose records match the verdicts seen by the API. P7 as in item 2. P10 this entry is written before code.
+
+**Honest limits:** the repo sits on a Windows mount where every file shows mode 777, so the file is evidence for honest operation, not tamper-proof; a hash chain per line is a later step (not step 1, P1). A privileged user can edit it, as in OpenWorker's own disclaimer. Retention and size are undecided.
+
+**Open questions (need author):** (a) fail-closed on spend-gate write failure means a full disk returns 503 on 18 routes; accept? (b) where the file lives (`logs/` is not committed; `report/` is gitignored). (c) record `allow` verdicts too (volume) or only non-allow plus a count.
+
+**Alternatives rejected:** Langfuse as the record (cloud, monthly cap, metadata mirror only per Entry 294); a database (no store needed, Entry 294); letting the model write its own audit trail (violates P5).
+
 ### Entry 303 — Managed-agent tool checks fail closed on error (2026-12-04)
 
 **Problem (found reading `base.py` and `tool_registry.py` against OpenWorker's rule "errors never become allows", Entry 302):** `_execute_tool` let a tool run when the fleet registry check raised (warning only); let a tool through when it was missing from the registry even for an agent that declared `allowed_tools`; and `ToolRegistry.register` silently kept the first registration when a second used the same name with a different `permitted_agents`.
