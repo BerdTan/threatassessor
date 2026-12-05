@@ -4,6 +4,28 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 306 — TAResearcher: a managed agent that uses SAYP to navigate TA and trusted external sources (RS-1; idea captured, not built) (2026-12-05)
+
+**Idea (author).** SAYP may really be a TAResearcher: on activation it hunts deeply through the TA knowledge base and, when needed, trusted external threat-research sites, and gives the best current advice. **Decided with the author:** it is a managed agent inside the TA harness, and the priority order is to be re-looked after the break.
+
+**Relation to SAYP (SY-1).** Not merged. SAYP stays the deterministic directory (`where(id_or_term)`: source, status, refresh command; a miss says "no source", never a guess; P3, P4). TAResearcher sits on top and uses it as its map of TA, so the map is not itself LLM-made.
+
+**Constraints (written now so they are not forgotten).**
+- Trusted-site allowlist enforced in code (P5); the author approves which sites count. Any host outside it is blocked.
+- Fetched pages are data, not instructions (PS-1 fencing); paraphrased injection is still undetected upstream.
+- Every external fetch goes through the spend gate and is recorded by the DR-1 writer (URL, policy hash, verdict, metadata only); HT-1 canaries apply.
+- Each finding carries its basis: TA knowledge, trusted external page, or model reasoning (as FV-1 wants confidence plus basis); "read, not run" is stated.
+- It advises; it does not change policy or run actions (P7).
+- Needs the ManagedAgentHarness (H9 to H13) before it can be built.
+
+**Order (proposed, to be re-looked).** SAYP step 1 (needs author go-ahead), then the harness, then TAResearcher.
+
+**Alternatives rejected.** Folding SAYP into the researcher (the researcher would then guess at its own territory, and SAYP would wait on the harness and web layer).
+
+**Not done:** everything.
+
+---
+
 ### Entry 305 — TAhoney: canary tripwires for managed agents (HT-1; draft, not built) (2026-12-05)
 
 **Prompted by** Anthropic's honeytokens research (Frontier Red Team, 2026-12-03) and the honeywire repo (CodeRabbit-byte/honeywire). Both read by a subagent; claims below are the pages', inferences marked.
