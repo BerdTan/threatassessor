@@ -57,6 +57,7 @@ tail -f logs/api.log            # logs
 - `chatbot/harness/smart_router.py` — `select_mode(arch_name)` → `RoutingDecision`; brain_fast / api_only / full_moe selection
 - `chatbot/harness/rule_evaluator.py` — `RuleEvaluator` (74 DETECT rules)
 - `chatbot/harness/spend_gate.py` — `check()` returns a verdict (`allow<steer<throttle<block<kill`, fail-closed); `SPEND_ROUTES` lists the 18 gated REST routes; `MODE_WEIGHT` (full_moe=5, a guess)
+- `chatbot/harness/decision_record.py` — decision record (Entry 304): one jsonl line per gate verdict in `logs/decisions.jsonl`; non-allow always recorded, allow counted (full record behind `decision_record.record_allow`); spill file + operator-only breakglass so the writer is not a single point of failure; `replay()` re-derives a verdict from policy hash + stored inputs
 - `chatbot/harness/spend_ledger.py` — per-caller sliding-window requests/tokens (soft limits: `TM-CALLER` is self-asserted); `chatbot/harness/caller_context.py` — caller/session labels
 
 **SOC detection:**
@@ -159,4 +160,4 @@ cat report/<arch>/ground_truth.json                        # raw output
 
 ---
 
-**Last Updated:** 2026-11-22
+**Last Updated:** 2026-12-05
