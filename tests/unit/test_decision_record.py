@@ -121,9 +121,26 @@ class TestReplay:
         ok, detail = dr.replay(json.loads(out.read_text()), pol)
         assert not ok and "policy changed" in detail
 
-    def test_throttle_reported_not_replayable(self):
-        ok, detail = dr.replay({"action": "throttle"}, "x")
+    def test_old_throttle_without_totals_not_replayable(self):
+        ok, detail = dr.replay({"action": "throttle", "inputs": {}}, "x")
         assert not ok and "not replayable" in detail
+
+    def test_throttle_replays_from_stored_totals(self, tmp_path):
+        from chatbot.harness import spend_gate as sg
+        from chatbot.harness.spend_ledger import SpendLedger
+        pol = _pol(tmp_path, "bouncer:\n  caller_limits: {window_s: 60, max_requests: 2}\n")
+        led = SpendLedger()
+        led.record("c1", requests=2)
+        tap = dr.TotalsTap(led)
+        v = sg.check("x", caller_id="c1", policy_path=pol, ledger=tap)
+        assert v.action == "throttle"
+        out = tmp_path / "d.jsonl"
+        inp = {"entry_point": "x", "caller_id": "c1", "ledger_totals": tap.last}
+        dr.record_verdict("spend_gate", v.action, v.reason, inp, policy_path=pol, path=out)
+        rec = json.loads(out.read_text())
+        assert dr.replay(rec, pol)[0] is True
+        rec["inputs"]["ledger_totals"]["requests"] = 0   # tampered totals must not replay as throttle
+        assert dr.replay(rec, pol)[0] is False
 
 
 class TestWiring:

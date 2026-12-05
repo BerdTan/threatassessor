@@ -45,6 +45,32 @@ def counts() -> dict[str, int]:
         return dict(_counts)
 
 
+class TotalsTap:
+    """Wraps a ledger and remembers what ``totals()`` returned, so the record can store it.
+
+    The spend gate's throttle and allow verdicts depend on the ledger. Without these
+    numbers a verdict cannot be re-derived (the Entry 304 replay finding).
+    """
+
+    def __init__(self, ledger: Any) -> None:
+        self._ledger = ledger
+        self.last: Optional[dict] = None
+
+    def totals(self, caller_id: str, window_s: float) -> dict:
+        t = self._ledger.totals(caller_id, window_s)
+        self.last = {"requests": int(t.get("requests", 0)), "tokens": int(t.get("tokens", 0)),
+                     "window_s": float(window_s)}
+        return t
+
+
+class _StoredLedger:
+    def __init__(self, totals: dict) -> None:
+        self._t = totals
+
+    def totals(self, caller_id: str, window_s: float) -> dict:
+        return {"requests": self._t.get("requests", 0), "tokens": self._t.get("tokens", 0)}
+
+
 def _policy(policy_path: Any) -> tuple[dict, str]:
     """(decision_record section, policy sha256). Unreadable policy gives defaults."""
     try:
@@ -164,22 +190,24 @@ def replay(rec: dict, policy_path: Any) -> tuple[bool, str]:
     """Re-run the spend gate on a stored record's inputs. (same_action, detail).
 
     Only replayable when the policy file is byte-identical (hash match) and the
-    verdict did not depend on the live ledger (throttle does: its counts are not
-    stored, which is a known gap, so it is reported not replayable).
+    ledger totals the gate read are stored on the record (``inputs.ledger_totals``).
+    Older records without them are reported not replayable when they are throttles.
     """
     from chatbot.harness import spend_gate as _sg
 
-    if rec.get("action") == "throttle":
-        return False, "not replayable: throttle depends on ledger counts that are not recorded"
+    i = rec.get("inputs", {})
+    stored = i.get("ledger_totals")
+    if rec.get("action") == "throttle" and not isinstance(stored, dict):
+        return False, "not replayable: no ledger totals stored on this record (written before DR-1 step 2)"
     _, sha = _policy(policy_path)
     if sha != rec.get("policy_sha256"):
         return False, "policy changed since the record was written"
-    i = rec.get("inputs", {})
     v = _sg.check(
         i.get("entry_point", ""),
         architecture=i.get("architecture", ""),
         caller_id=i.get("caller_id", ""),
         policy_path=policy_path,
-        enforce_limits=False,
+        ledger=_StoredLedger(stored) if isinstance(stored, dict) else None,
+        enforce_limits=isinstance(stored, dict),
     )
     return v.action == rec.get("action"), f"replayed {v.action}, recorded {rec.get('action')}"

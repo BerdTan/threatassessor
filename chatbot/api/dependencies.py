@@ -89,16 +89,22 @@ def spend_gate(entry_point: str):
         caller = build_caller_context(
             request.headers, request.client.host if request.client else None, "rest"
         )
+        from chatbot.harness import decision_record as _dr
+        from chatbot.harness.spend_ledger import LEDGER as _LEDGER
+
+        _tap = _dr.TotalsTap(_LEDGER)
         verdict = _gate.check(
             entry_point,
             architecture=request.path_params.get("architecture_name", ""),
             caller_id=caller["caller_id"],
+            ledger=_tap,
         )
-        from chatbot.harness import decision_record as _dr
 
         _arch = request.path_params.get("architecture_name", "")
         _inputs = {"entry_point": entry_point, "architecture": _arch,
                    "caller_id": caller["caller_id"], "enforce_limits": True}
+        if _tap.last is not None:
+            _inputs["ledger_totals"] = _tap.last
         # Record first (Entry 304). A non-allow stays in force whatever the write does; an
         # allow that cannot be recorded fails closed unless breakglass is active.
         _may_proceed = _dr.record_verdict("spend_gate", verdict.action, verdict.reason, _inputs)

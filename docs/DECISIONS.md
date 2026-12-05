@@ -4,7 +4,7 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
-### Entry 304 — TA as system of record: one decision record per gate verdict (DR-1; step 1 built) (2026-12-04)
+### Entry 304 — TA as system of record: one decision record per gate verdict (DR-1; steps 1-2 built) (2026-12-04)
 
 **Framing (author):** TA is the authoritative system of record that makes deterministic, auditable decisions; the AI supplies context and automation. Principles 3, 5 and 7 already say the first half. What is missing is the record: today a verdict (`spend_gate.check()`, `_supervisor_block`, BouncerStage) goes to a logger or Langfuse, so "what did TA decide, under which rule version, and why" cannot be answered after the fact. Entry 302 (OpenWorker compliance guide) gave the shape; Entry 294 (DW-1) is the same idea for reads.
 
@@ -32,7 +32,9 @@ Read this file at the start of every session. After any significant decision abo
 
 **Replay finding (the test doing its job):** a `throttle` verdict is not replayable because the ledger counts it read are not stored; `replay()` says so. Fix when needed: store the ledger totals in the record. Allow/block/kill replay from policy hash plus inputs.
 
-**Not done:** the live run of step 5 (records vs a real API run); allow counts live in memory with a flush line every 100, so a restart loses the remainder; supervisor allows are not counted; no hash chain.
+**Step 2 (2026-12-05).** Live run against the real app and routes: records matched the API verdicts for kill, allow, spill and both-sinks-fail. Throttle replay closed: the spend-gate route wraps the ledger in `TotalsTap` and stores `inputs.ledger_totals`; `replay()` feeds them back and the throttle re-derives. Tampered totals do not replay as a throttle. Records written before this carry no totals and are reported not replayable. Breakglass was not run live (unit tests only).
+
+**Not done:** allow counts live in memory with a flush line every 100, so a restart loses the remainder; supervisor allows are not counted; no hash chain.
 
 **Alternatives rejected:** Langfuse as the record (cloud, monthly cap, metadata mirror only per Entry 294); a database (no store needed, Entry 294); letting the model write its own audit trail (violates P5).
 
