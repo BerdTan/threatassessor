@@ -4,6 +4,32 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 305 — TAhoney: canary tripwires for managed agents (HT-1; draft, not built) (2026-12-05)
+
+**Prompted by** Anthropic's honeytokens research (Frontier Red Team, 2026-12-03) and the honeywire repo (CodeRabbit-byte/honeywire). Both read by a subagent; claims below are the pages', inferences marked.
+
+**What the Anthropic page says.** A honeytoken is a refusal string: when it appears in a prompt, an inference hook denies the request and aborts the response, so reading it is the trigger, not using it. Replay over 1,753 Siren sandbox-escape sessions: 1,294 escaped, 1,209 (93%) "would have been stopped"; 54 were limits (agent knew its path or probed without touching a token), 31 setup problems. Deployed through Anthropic inference hooks (described for Claude Enterprise); the page advises use with sandboxing, not alone. It contains the agent, not an outside attacker.
+
+**What honeywire is.** A Raspberry Pi LAN honeypot, Node.js, MIT, 1 star and 3 commits when read. Honey files watched with inotify (read trips, listing does not), canary logins, fake listeners, HMAC-signed one-way event line. No AI-agent claims. Useful as a design reference for placement (private location settings kept out of the public repo, alert on read) not as a dependency; too young to rely on.
+
+**Decision (draft).** Build the tripwire half in TA's own code, not the model-refusal half. TA reaches models through OpenRouter and Bedrock, so it cannot make a model refuse, and the claim must not say it can.
+- A canary list in `policies/agent_governance.yaml` (strings kept outside the repo, outside any path a legitimate agent or developer session reads).
+- A deterministic check (P3, P5) for canary strings in outgoing prompts, tool-call arguments and outputs. A hit is a `block` verdict, recorded by the DR-1 writer (policy hash, inputs) and signalled on the EventBroker.
+- Step 1: managed-agent supervisor only, since its allowed paths are declared. Then the H11 output scan and BouncerStage.
+- Test against the real tool loop, not only units (the DR-1 lesson).
+
+**Principles audit.** P3 and P5 met (string check in code). P4: say plainly it is a tripwire, not inference inhibition. P6: prove against live agent runs. P1: one list and one check, no new service. Tension: a canary visible to a legitimate reader gives false alarms, so placement is the design problem.
+
+**Limits stated up front.** The 93% is a replay on deliberately weak sandboxes; "no false positives" held there by construction. A model can encode or paraphrase around a string match. A canary only fires on paths the agent actually takes.
+
+**Second direction, separate.** TA recommending honeytokens as a control in the threat models it writes (mitigation mapping). No runtime needed. Not started.
+
+**Alternatives rejected.** Using Anthropic's inference hooks (not our model path). Adopting honeywire (different target, unreviewed). Random global refusal string (the page itself retired a shared one because attackers abused it).
+
+**Not done:** everything. Needs H10 and H11 for the clean plug-in points.
+
+---
+
 ### Entry 304 — TA as system of record: one decision record per gate verdict (DR-1; steps 1-2 built) (2026-12-04)
 
 **Framing (author):** TA is the authoritative system of record that makes deterministic, auditable decisions; the AI supplies context and automation. Principles 3, 5 and 7 already say the first half. What is missing is the record: today a verdict (`spend_gate.check()`, `_supervisor_block`, BouncerStage) goes to a logger or Langfuse, so "what did TA decide, under which rule version, and why" cannot be answered after the fact. Entry 302 (OpenWorker compliance guide) gave the shape; Entry 294 (DW-1) is the same idea for reads.
