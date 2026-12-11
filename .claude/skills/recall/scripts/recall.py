@@ -5,9 +5,11 @@ recall.py — print open work from docs/ROADMAP.md plus new/open items from DECI
 ROADMAP.md is the single source for "what is next". This script holds no priority
 table of its own. Line format in ROADMAP.md:
   - [ID] status | label | file hint | needs: ID,ID | adr: N,N
+Status `review` = a blog draft the author is reading; shown in its own section, never "Next up".
 """
 
 import re
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[4]
@@ -97,9 +99,25 @@ def main() -> None:
         lines.append("docs/ROADMAP.md missing or has no items.")
     else:
         open_ids = {i["id"] for i in items}
-        lines.append(f"**Open ({len(items)}):** source docs/ROADMAP.md")
+        reviews = [i for i in items if i["status"] == "review"]
+        if reviews:
+            lines.append(f"**Under your review, not published ({len(reviews)}):** in roadmap order; "
+                         "I do not edit these or send them out; you highlight changes in the draft")
+            for i in reviews:
+                dm = re.search(r"docs/blog/drafts/\S+?\.md", i["label"] + " " + i["hint"])
+                when = ""
+                if dm and (ROOT / dm.group(0)).exists():
+                    ts = (ROOT / dm.group(0)).stat().st_mtime
+                    when = "  (draft last edited " + time.strftime("%Y-%m-%d %H:%M", time.localtime(ts)) + ")"
+                lines.append(f"  {i['id']:<6} 📖 {i['label'][:90]}{when}")
+                if dm:
+                    lines.append(f"           → {dm.group(0)}")
+            lines.append("")
+        lines.append(f"**Open ({len(items) - len(reviews)}):** source docs/ROADMAP.md")
         current = None
         for i in items:
+            if i["status"] == "review":
+                continue
             if i["section"] != current:
                 current = i["section"]
                 lines.append(f"\n  [{current}]")
@@ -129,9 +147,10 @@ def main() -> None:
         lines.append("\n**From recent DECISIONS (not on roadmap):**")
         lines.extend(f"  • {x}" for x in new_items[:4])
 
-    ready = next((i for i in items
+    live = [i for i in items if i["status"] != "review"]   # review items wait on the author
+    ready = next((i for i in live
                   if i["status"] == "doing"), None) or next(
-        (i for i in items if not [n for n in i["needs"] if n in {j["id"] for j in items}]), None)
+        (i for i in live if not [n for n in i["needs"] if n in {j["id"] for j in items}]), None)
     if ready:
         lines.append(f"\n**Next up:** {ready['id']} — {ready['label']}")
         if ready["hint"] and ready["hint"] != "—":

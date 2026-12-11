@@ -4,6 +4,25 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 308 — Muse Sentinel compared with TA's supervisor model: requirements recorded for H9, FL-6 and RS-1, nothing built (2026-12-11)
+
+**Date:** 2026-12-11  
+**Status:** Design intent
+
+**Source note.** Read in The Batch (deeplearning.ai, 18 Sep 2026), a secondary summary of Meta's Muse agent; Meta's own documents not read, nothing run. Muse: agent runs in a sealed cell, never holds credentials (stand-in tokens), a separate Sentinel outside the cell approves each outbound request, swaps in real credentials as the request leaves, can allow, deny or ask the user, and asks through a system dialog so injected text cannot fake approval; a process that has read user data must ask before sending; classifiers run outside the cell. Meta published no classifier metrics.
+
+**Compared with Entry 228 (OpenShell model).** The shape matches: `RunCredentials` handles (stand-in tokens), the supervisor in `_execute_tool` (allowlist, fleet registry, circuit breaker after 3 violations), `confirm_isolation()`. Verified in code 2026-12-11: nothing outside `base.py` calls `RunCredentials.resolve()`, handles are empty by default, tools run in the API server process (can read environment keys), the supervisor only allows or denies (no "ask"), and `allowed_endpoints` is declared but not enforced (Entry 228 already says so). No component is named TAgateway; the nearest are Entry 228's gateway primitive (JWTs rejected) and CoreBouncer. Different threat model: Muse holds email and payments for consumers; TA's agents today are read-only analysis with no user credentials, so urgency rises only when RS-1 or FY-1 gives an agent external reach.
+
+**Decided with the author (requirements, not builds).**
+- H9: handles are resolved only at egress by the supervisor; add a test that no handler argument or agent context ever holds a raw secret.
+- New FL-6: enforce `allowed_endpoints` through a supervised HTTP client before any agent gets external reach (RS-1 needs it).
+- RS-1: it combines untrusted pages, private TA knowledge and a way to send data out (the "lethal trifecta" the article cites), so after it has read an external page, any further outbound call needs approval (taint rule); approval is out of band, never a message in the conversation.
+- Measure, do not assert: a "fooled" rate from TMeval or a gym would be our answer to Meta publishing no classifier metrics.
+
+**Alternatives rejected:** copying Muse's consumer approval flow (no consumer users; P1); a sealed container now (Entry 228 sets external reach as the trigger); a new TAgateway member (Supervisor and CoreBouncer already hold this role; a name without a second consumer is premature).
+
+---
+
 ### Entry 307 — TAfamily checker (FM-1/FM-2), AWS SRA Verify conventions (AR-1..3), no brain regrow (2026-12-11)
 
 **Decided with the author.**
