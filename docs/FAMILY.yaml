@@ -1,0 +1,68 @@
+# TA family registry (FM-1). One home for "what belongs to TA".
+# Checked by .claude/skills/tafamily/scripts/tafamily.py (deterministic, read-only).
+# Fields: name, kind (engine|gym|watch|guard|bench|agent|tool|content|housekeeping),
+#   status (built|building|planned|idea), roadmap (ids/globs), entries (DECISIONS numbers),
+#   skills (dir names/globs), modules (files in chatbot/agents/managed/).
+# Rule: planned/idea members must have a roadmap item. Every skill, roadmap item,
+# open ADR and managed-agent module must belong to a member.
+
+# BRANCHES = the growth narrative. Each member has exactly ONE home branch (a tree);
+# links between branches are shown as crossings by the checker, never as extra parents.
+# Each branch carries a one-sentence direction and the DECISIONS entry that records
+# why it exists. ADMISSION RULE for a NEW branch (the tradeoff: a narrative roadmap can
+# only deepen what it already has, so a new branch must be deliberate):
+#   1. Write the intent in a DECISIONS entry first (becomes the branch's `entry`).
+#   2. Say what the existing branches cannot hold, and why a new member there would
+#      mislead the story. "It is a bit different" is not enough.
+#   3. Give a direction sentence that could be proven wrong.
+#   4. The author approves. Until then the member sits on branch `candidate`
+#      (allowed, warned, counted) so a real idea is captured, not forced to fit.
+branches:
+  - {name: Assess, entry: 307, direction: "What TA says about an architecture: analysis, review, reference conformance."}
+  - {name: Guard, entry: 307, direction: "Keep TA and its agents inside limits: detection, spend gate, tripwires, data access."}
+  - {name: Prove, entry: 307, direction: "Measure ourselves openly: gyms, benchmarks, claim checks, currency checks."}
+  - {name: Act, entry: 307, direction: "Agents that do work inside the harness, under the guards."}
+  - {name: Know, entry: 307, direction: "Know what we hold and where it is going: directory, family, docs, story."}
+  - {name: Grow, entry: 307, direction: "Reach beyond this repo: generate new TA-shaped members and package pieces for others."}
+
+members:
+  - {name: TAengine, branch: Assess, kind: engine, status: built, roadmap: [MX-*],
+     skills: [rerun-corpus, regen-reports, qualify-corpus, quick-test, build-embeddings-cache, update-data, trim-data, arch-to-graph, mmd, threat-model, ta-assist, cost-estimate, codemap, add-provider]}
+  - {name: TAmoe, branch: Assess, kind: engine, status: built, roadmap: [PS-1], entries: [],
+     skills: [run-er, rerun-moe, summarise-er, review-unsure, adr-patch, critic-gym, critic-improve-loop, promptsmith, prompt-audit, model-audit, check-routing, check-model-routing]}
+  - {name: TAbrain, branch: Assess, kind: engine, status: built,
+     skills: [brain-*, check-brain, taco-*]}
+  - {name: TAdetect, branch: Guard, kind: guard, status: built,
+     skills: [check-detect, detect-loop, detect-trend, backfill-detect-history, incident-simulator, audit-to-detect, check-governance, check-eventbroker, aivss-*, backfill-aivss, langfuse-to-ocsf, ciso-brief]}
+  - {name: TAfirewall, branch: Guard, kind: guard, status: building, roadmap: [FW-H, DR-1], entries: [264, 304],
+     skills: [aisurface-audit, tmeval, harden-audit, mcp-audit, skill-audit, check-skills, health-audit, check-deprecation]}
+  - {name: TAhoney, branch: Guard, kind: guard, status: planned, roadmap: [HT-1], entries: [305]}
+  - {name: TAfleet, branch: Act, kind: agent, status: building, roadmap: ["H[0-9]*", "CB-*", "FL-*"], entries: [226],
+     skills: [check-managed-agents],
+     modules: [base.py, registry.py, tool_registry.py]}
+  - {name: TAclaw, branch: Act, kind: agent, status: built,
+     skills: [taclaw, taclaw-swarm, check-sip, taci, check-connector, check-mcp, check-jev],
+     modules: [taclaw_investigator.py]}
+  - {name: TAgym, branch: Prove, kind: gym, status: built, roadmap: [FW-A, FW-B, FW-C, FW-D],
+     skills: [tagym, bench-loop, ta-boxing, tatb-corpus, tatb-score, tatb-loop, skill-stress-test], entries: [227]}
+  - {name: TAagentbench, branch: Prove, kind: bench, status: planned, roadmap: [AB-*], entries: [233]}
+  - {name: TMbench, branch: Prove, kind: bench, status: building, roadmap: [TM-*, SQ-1, EV-1], entries: [231, 234, 243, 244, 257],
+     skills: [tmbench-check, tmleaderboard]}
+  - {name: TAprover, branch: Prove, kind: watch, status: built, roadmap: [V-*],
+     skills: [taprover, factcheck]}
+  - {name: TAwatch, branch: Prove, kind: watch, status: building, roadmap: [EW-1],
+     skills: [check-crosswalk, check-ssp]}
+  - {name: TAskillgym, branch: Prove, kind: watch, status: built, skills: [taskillgym]}
+  - {name: TAskillmaster, branch: Know, kind: tool, status: planned, roadmap: [EX-*], entries: [224, 225]}
+  - {name: TAfutureview, branch: Prove, kind: watch, status: idea, roadmap: [FV-1]}
+  - {name: TAdatawatch, branch: Guard, kind: watch, status: planned, roadmap: [DW-1]}
+  - {name: SAYP, branch: Know, kind: tool, status: planned, roadmap: [SY-1]}
+  - {name: TAResearcher, branch: Act, kind: agent, status: planned, roadmap: [RS-1], entries: [306]}
+  - {name: TAfamily, branch: Know, kind: housekeeping, status: building, roadmap: [FM-*], skills: [tafamily]}
+  - {name: TAfactory, branch: Grow, kind: agent, status: idea, roadmap: [FY-1], entries: [224]}
+  - {name: TAreference, branch: Assess, kind: tool, status: planned, roadmap: [AR-*]}
+  - {name: TApackaging, branch: Grow, kind: tool, status: idea, roadmap: [PK-1, LS-1]}
+  - {name: TAdocs, branch: Know, kind: housekeeping, status: built, roadmap: [],
+     skills: [docs-health, session-cleanup, repo-organise, report-prune, decisions-archive, priorities, recall, bughunt]}
+  - {name: TAblog, branch: Know, kind: content, status: built, roadmap: [P4*, BL-*],
+     skills: [gen-blog, readme-forge, anti-slop-web]}

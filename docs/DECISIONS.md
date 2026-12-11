@@ -4,6 +4,24 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 307 — TAfamily checker (FM-1/FM-2), AWS SRA Verify conventions (AR-1..3), no brain regrow (2026-12-11)
+
+**Decided with the author.**
+- **No `/brain-grow` now.** The corpus plus the hold-out archs are rich enough; BR-1 deleted from the roadmap. Revisit only if `/check-brain` shows a gap, not on age alone.
+- **Every open ADR must map to a roadmap item.** Entries 257, 234, 231 were unsequenced; now EV-1, TM-2, TM-1. recall.py already flags any ADR with no item; FM-1 makes that a failing check.
+- **TAfamily (FM-1, FM-2).** Deterministic checker first (no LLM, P3): a registry of family members (kind, status, roadmap id, Entry, skill, blog) and a check that every ADR, skill, managed agent and idea belongs to the roadmap or a named member, with a stated coverage limit (P4). It is the second consumer of the watch pattern from Entry 256, so the shared base is extracted then, not before (P1). The managed-agent form (FM-2) advises on sequencing only, after H13.
+- **AWS SRA Verify and Security Architect Agent (AR-1..3).** Borrow the design checks, not the runtime. Source note: read from search summaries and the GitHub listing only; the two blog article bodies could not be fetched, so details are unverified until read.
+  - Borrow: stable check IDs, `--list-checks`, remediation pointer per check, a stated "may not cover every consideration" coverage line, a verify tool (deterministic pass/fail) kept separate from a design agent (LLM), a guardrail on every knowledge retrieval, read-only role chain, outputs written only after confirmation, a data-egress note for MCP clients.
+  - Reject: org-wide cross-account CodeBuild deployment (no TA analogue), becoming an AWS-specific tool.
+
+**FM-1 built (2026-12-11):** `.claude/skills/tafamily/` + registry `docs/FAMILY.yaml` (24 members) + `tests/test_tafamily.py`. First run on the real repo: 0 errors, 0 warnings after two glob fixes (`H*` also matched HT-1; V-3 was claimed twice). Negative test (temp orphan skill, unlinked ADR, stale pattern, planned member with no item) gave 5 errors and 1 warning, exit 1. The 'before' for P48 is the 3 orphan ADRs (231, 234, 257) found today. Limit: some skill-to-member assignments are my reading of the skill descriptions; the author should correct them.
+
+**Branches (2026-12-11, FM-3 built).** The family is a growth narrative, not a code tree: six branches (Assess, Guard, Prove, Act, Know, Grow), each member on exactly one; cross-branch `needs:` are reported as crossings and never re-parent. Each branch carries a direction sentence and a recording entry. First crossings run: Act is the hub (H13 gates Prove, Know, Grow and Assess items). **Tradeoff named by the author:** a narrative roadmap is clear and mission-driven but can only deepen existing branches. So a new branch needs a DECISIONS entry stating intent, why no existing branch can hold it, and a direction that could be proven wrong; until approved the member sits on `candidate` (allowed, warned). Admission rule lives in `docs/FAMILY.yaml`. Stalled branch (no open item) is a warning, not an error. Material for P48. Alternatives rejected: a dependency graph derived only from `needs:` (answers code impact, not narrative alignment); multi-level nesting stored in the registry (goes stale, no question needs it).
+
+**Alternatives rejected:** brain regrow for freshness alone (API spend, no measured gap); a separate TAfamily agent before FM-1 (an LLM sequencing the roadmap without a deterministic orphan check would hide drift); building AR-2 before AR-1 (check IDs first so conformance results are citable).
+
+---
+
 ### Entry 306 — TAResearcher: a managed agent that uses SAYP to navigate TA and trusted external sources (RS-1; idea captured, not built) (2026-12-05)
 
 **Idea (author).** SAYP may really be a TAResearcher: on activation it hunts deeply through the TA knowledge base and, when needed, trusted external threat-research sites, and gives the best current advice. **Decided with the author:** it is a managed agent inside the TA harness, and the priority order is to be re-looked after the break.
