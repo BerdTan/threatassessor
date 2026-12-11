@@ -160,4 +160,4 @@ cat report/<arch>/ground_truth.json                        # raw output
 
 ---
 
-**Last Updated:** 2026-12-05
+**Last Updated:** 2026-12-11

@@ -1,7 +1,7 @@
 # ThreatAssessor Documentation
 
 **Version:** 3.0 — Harness v2 + 74 SOC DETECT rules + MCP server (18 tools) + TA-SIP + TA Brain (181 instances) + smart routing + TAgym + TMbench (open TM benchmark, 7 tools) + TAeval + managed agent fleet  
-**Last Updated:** 2026-11-08
+**Last Updated:** 2026-12-11
 
 ---
 
@@ -10,6 +10,8 @@
 | If you want to… | Go to |
 |---|---|
 | Start a dev session | [CLAUDE.md](../CLAUDE.md) (root) |
+| See what is open and what is next | [ROADMAP.md](ROADMAP.md) (single source; `/recall` reads it) |
+| See how the TA parts fit together | [FAMILY.yaml](FAMILY.yaml) (`/tafamily` checks it) |
 | Understand the system structure | [ARCHITECTURE.md](ARCHITECTURE.md) |
 | Understand architecture decisions | [DECISIONS.md](DECISIONS.md) |
 | Harness v2 implementation | [HARNESS.md](HARNESS.md) |
@@ -33,6 +35,17 @@
 | [TACLAW.md](TACLAW.md) | TAclaw hardening + test suite MVP — export completeness, smart routing, agent passport, eval scorecard |
 | [CHECKS.md](CHECKS.md) | Full list of check and regression commands (moved out of CLAUDE.md) |
 | [PRINCIPLES.md](PRINCIPLES.md) | Ten governing design principles — read before any ⬜ priority item; guides changes, does not restrict |
+| [ROADMAP.md](ROADMAP.md) | Open work only, one line per item with its needs and decision entries; finished items are deleted, not ticked |
+| [FAMILY.yaml](FAMILY.yaml) | Registry of the named TA parts, each on one of six branches; `/tafamily` fails when a decision, skill or idea has no home (Entry 307) |
+| [BLOG_INDEX.md](BLOG_INDEX.md) | Published blog posts with their URLs |
+
+### Folders not listed below
+
+| Folder | What it holds |
+|---|---|
+| `blog/` | Blog drafts, images and LinkedIn hooks. Gitignored, local only; published posts are listed in BLOG_INDEX.md |
+| `assets/` | Shared diagrams and images used by the docs |
+| `archive/` | Superseded docs, see Archive below |
 
 ### Operations
 
