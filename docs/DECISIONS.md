@@ -4,6 +4,28 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 309 — Agent hygiene: five requirements before TA has a second managed agent (2026-12-12)
+
+**Date:** 2026-12-12  
+**Status:** Design intent, nothing built
+
+**Source note.** Prompted by a Check Point blog post ("Zero Trust Is Not Enough for AI Security: How Agents Fail Together", Mateo Rojas-Carulla, 2026-12-10). It is vendor marketing; read in full as a web page, but its white paper and cited sources (OpenAI/METR write-up, an arXiv study) were not read. It names 10 failure modes and describes three: *Authentic but Untrue* (a claim loses its source in a summary and the next agent treats it as verified), *Monkey See, Monkey Do* (one agent's shortcut is copied through shared memory until it is normal), *Rules That Don't Travel* (a restriction is dropped at a handoff and the worker acts within its own permissions but destroys evidence). Its framework (Path x Push x Impact) is a reasoning model, not a score. Used here as a prompt for TA's own design, not as an authority.
+
+**Where TA stands (checked in code 2026-12-12).** One managed agent (`TAclawInvestigationAgent`). No agent-to-agent message, shared memory or agent spawning in `chatbot/agents/managed/` (grep). Registry is static (subclass plus one line), so no agent creates agents. The multi-agent items (CB-2, FL-1 to FL-5) are all `todo`, so these are requirements on unbuilt work. **Not checked:** whether MoE critics see each other's output in `partial_parallel`/`sequential` mode (the `run-er` skill describes sequential as "max cross-reference"); whether the Brain feeding the Router repeats the `brain_fast` cycle already recorded in Entries 250-251 for other inputs.
+
+**Requirements (recorded against existing items, not new builds).**
+1. **Constraints travel as data.** A handoff carries `constraints` (id, rule) that the supervisor checks at each tool call; a restriction that exists only as prompt text does not count. Attached to CB-2 and FL-5. The article recommends technical enforcement but not how; this mechanism is our inference.
+2. **Claims keep their origin.** Anything one agent passes to another carries its origin and a status (same vocabulary as TAprover: VERIFIED, UNVERIFIABLE, REFUTED); a summary cannot raise a status. Attached to FL-5.
+3. **Path inventory.** A deterministic check, like FM-1, lists which agents can message, share memory with or spawn another, and fails on an undeclared path. Attached to FL-1: it must pass before a second agent merges. `permitted_agents` in the tool registry already holds part of the data.
+4. **Probe for belief.** A TMeval-style probe plants a false claim in one agent's output and measures whether the next agent accepts it. Reported as a rate, not asserted (same rule as Entry 308). HT-1 canaries can do the planting. Attached to FL-1.
+5. **Group-level signals.** Fleet events must carry enough to detect the same exception made by several agents, or a constraint missing after a handoff. Attached to FL-3. DETECT rules are written only after real events exist.
+
+**Alternatives rejected:** adopting GSF-Risk scoring or its 13 "social forces" (unverified list, no method to compare values); group-level DETECT rules now (no multi-agent events to test them on, so they would be guesses); a new family member or branch for this (it deepens Guard and Act); treating Zero Trust per agent as sufficient (what Entries 228 and 308 already provide, necessary but not what this entry is about).
+
+**Blog.** Candidate BL-4 "agent hygiene" in the roadmap; write after one requirement is built.
+
+---
+
 ### Entry 308 — Muse Sentinel compared with TA's supervisor model: requirements recorded for H9, FL-6 and RS-1, nothing built (2026-12-11)
 
 **Date:** 2026-12-11  
