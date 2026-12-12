@@ -20,7 +20,7 @@ The system is designed around one invariant: **every analysis path converges on 
 |---|---|---|
 | **Input** | `.mmd` files, git URLs, uploaded TF/CF/OAI/Prose | Raw material |
 | **Adapters** | `chatbot/adapters/` | Format → `ArchitectureGraph` (nodes, edges, fidelity_detail) |
-| **TA Brain** | `chatbot/modules/ta_brain_*.py` | 181-instance KG; TACO query; routing signals |
+| **TA Brain** | `chatbot/modules/ta_brain_*.py` | 197-instance KG; TACO query; routing signals |
 | **Smart Router** | `chatbot/harness/smart_router.py` | `select_mode()` → brain_fast / api_only / full_moe |
 | **Analysis Pipeline** | `chatbot/modules/ground_truth_generator.py` + `moe_orchestrator` | Deterministic threat mapping + LLM expert review → 16 report files |
 | **Harness v2** | `chatbot/harness/` | Stage sequencing, governance gate, 74 DETECT rules, EventBroker |
@@ -28,7 +28,7 @@ The system is designed around one invariant: **every analysis path converges on 
 | **Decision record** | `chatbot/harness/decision_record.py` | One jsonl line per Spend Gate verdict in `logs/decisions.jsonl` (Entry 304): non-allow always recorded, allow counted; spill file and operator-only breakglass; `replay()` re-derives a verdict from policy hash and stored inputs |
 | **TAprover** | `.claude/skills/taprover/` | Independent deterministic verifier of threat-model claims: VERIFIED / UNVERIFIABLE / REFUTED per claim (technique IDs, CVSS 3.1 and 4.0 vectors, control IDs, coverage) |
 | **Export** | `chatbot/modules/ta_exporter.py`, `chatbot/schemas/ta_export_v1.json` | `ta-export/1.0` bundle (gate + OTM + OCSF + TATB + provenance) |
-| **REST API** | `chatbot/api/routes/` | FastAPI surface: SSE streams, async job layer, admin (72 paths) |
+| **REST API** | `chatbot/api/routes/` | FastAPI surface: SSE streams, async job layer, admin (112 route paths) |
 | **MCP Server** | `mcp_server/` | 18 tools via stdio — for Claude Desktop and coding agents |
 | **TAclaw** | `taclaw/`, `chatbot/api/routes/taclaw.py` | Autonomous repo assessment: crawl → adapt → merge → harness → export |
 | **TAgym** | `chatbot/api/routes/gym.py`, `taclaw/cli.py` | Instrument gym flywheel: continuous TAclaw loop → Brier snapshot per iteration → calibration signal; `ta gym start/status/stop` CLI |
@@ -60,7 +60,7 @@ flowchart TD
     end
 
     subgraph BRAIN["TA Brain  chatbot/modules/ta_brain_*.py"]
-        B1["181-instance KG\n6 patterns"]
+        B1["197-instance KG\n6 patterns"]
         B2["TACO query surface\ninfer · gaps · patterns"]
         SR["smart_router.py\nbrain_fast · api_only · full_moe"]
         B1 --> B2 --> SR
