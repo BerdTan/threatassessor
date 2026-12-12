@@ -11,7 +11,20 @@ Read this file at the start of every session. After any significant decision abo
 
 **Prompt (author).** The harness should let other development teams under the CISO use TA with less effort: they get a setup pre-configured for memory, model, safety, security, pipeline, tools, dashboard and knowledge base, and they can change it to what they like.
 
-**Where TA stands (checked in code 2026-12-12).** Policy is already the control plane for model routing, governance, DETECT rules and spend limits (`policies/*.yaml`, invariant 6). The new managed-agent stages import the gate, the record and the model client directly, and paths such as `policies/agent_governance.yaml` and `logs/decisions.jsonl` are fixed. Memory, dashboard and knowledge base are not policy-driven: not checked beyond that, so treat their coverage as unknown. See also the PK-1 feasibility pass.
+**Where TA stands (checked in code 2026-12-12).** Policy is already the control plane for the first four areas (invariant 6), and the new managed-agent stages import the gate, the record and the model client directly with fixed paths (`policies/agent_governance.yaml`, `logs/decisions.jsonl`).
+
+| Area | Config-driven today? |
+|---|---|
+| Model | Yes: `policies/model_routing.yaml` (tiers, overrides, tested models) |
+| Safety | Yes: `policies/agent_governance.yaml` (kill switch, blocked architectures, caller limits, decision record) |
+| Security | Mostly: governance rules and agent policy in YAML; each agent's `allowed_tools` is declared in its code |
+| Pipeline | Partly: routing-mode default in YAML; stage order fixed in code |
+| Tools | No: the fleet tool registry is built from Python registrations |
+| Knowledge base | Partly: only the folder (`report_dir` in settings); the content is TA's own brain |
+| Dashboard | No: navigation and tabs are written into `index.html` |
+| Memory | Nothing to configure: TA has no memory layer (mem0 and hindsight rejected; DW-1 plans a data-access log only) |
+
+So the first version of profiles covers model, safety, security and the routing default. The other areas need new work before a team can change them, and memory is not offered at all; a profile must not promise it.
 
 **Decision (intent).**
 1. **A profile is a named, versioned bundle of settings** for the eight areas above. A default profile ships. A team's file is layered over it and only holds what that team changes.
@@ -20,7 +33,7 @@ Read this file at the start of every session. After any significant decision abo
 4. **Dependencies are passed in, not imported.** Stages take the gate, the record, the model client and the policy path as arguments. This is applied from H11 on, so a profile can swap them.
 5. **Order.** After H13 and the PK-1 feasibility pass. One profile (the default) plus one test profile that changes a limit are enough to prove the layering. No second real team profile until a team asks (Principle 1).
 
-**Risks named.** More configuration means more ways to set a bad value: the layering code must reject unknown keys and fail closed on a malformed profile, as the spend gate already does. Caller identity is still self-asserted (`TM-CALLER`), so a profile does not by itself stop one team spending another's budget; per-caller keys (FW-H) are needed first. A dashboard or knowledge-base choice per team is not scoped here.
+**Risks named.** More configuration means more ways to set a bad value: the layering code must reject unknown keys and fail closed on a malformed profile, as the spend gate already does. Caller identity is still self-asserted (`TM-CALLER`), so a profile does not by itself stop one team spending another's budget; per-caller keys (FW-H) are needed first. Tools, dashboard, knowledge-base content and memory are not covered by the first version (table above).
 
 **Rejected.** Forking the repo per team; a configuration UI before the file layering works; letting a team profile switch off the decision record.
 
