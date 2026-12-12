@@ -129,3 +129,51 @@ class TestNoRawSecret:
             r = Bad().run({"arch_name": "a"})
         assert r.skip_reason.startswith("credential_provisioning_failed")
         assert client.calls["n"] == 0
+
+
+class TestExecuteStage:
+    """H10: the loop lives in AgentExecuteStage; behaviour is unchanged."""
+
+    def test_stage_statuses(self):
+        from chatbot.agents.managed import harness as h
+        a = _Agent()
+        with patch("agentic.llm_client.LLMClient", return_value=_client()):
+            r = a.run({"arch_name": "a"})
+        assert r.success
+
+        def err(**kw):
+            return ChatResponse(content="", tool_calls=[], stop_reason="error", tokens_used=5, model="m")
+        c = MagicMock(); c.chat.side_effect = err
+        out = h.AgentExecuteStage().run(_Agent(), c, [], [])
+        assert out.status == h.LLM_ERROR and out.tokens_used == 5
+
+    def test_tokens_charged_when_the_loop_raises(self):
+        c = MagicMock()
+        c.chat.side_effect = [
+            ChatResponse(content="", tool_calls=[{"id": "t", "name": "seen", "input": {}}],
+                         stop_reason="tool_use", tokens_used=30, model="m"),
+            RuntimeError("model down"),
+        ]
+        with patch("agentic.llm_client.LLMClient", return_value=c):
+            with pytest.raises(RuntimeError):
+                _Agent().run({"arch_name": "a", "caller_id": "caller-z"})
+        assert LEDGER.totals("caller-z", 60)["tokens"] == 30
+
+    def test_frozen_agent_halts_and_never_replays_a_ran_tool(self):
+        a = _Agent()
+        calls = {"n": 0}
+
+        def chat(**kw):
+            calls["n"] += 1
+            # first call: one allowed tool and two disallowed ones -> circuit breaker opens
+            return ChatResponse(content="", tool_calls=[
+                {"id": "1", "name": "seen", "input": {}},
+                {"id": "2", "name": "nope", "input": {}},
+                {"id": "3", "name": "nope", "input": {}},
+                {"id": "4", "name": "nope", "input": {}},
+            ], stop_reason="tool_use", tokens_used=10, model="m")
+        c = MagicMock(); c.chat.side_effect = chat
+        with patch("agentic.llm_client.LLMClient", return_value=c):
+            r = a.run({"arch_name": "a"})
+        assert r.frozen and calls["n"] == 1          # no second model call after the freeze
+        assert len(_Agent.seen_args) == 1             # the tool that ran, ran once and was not replayed

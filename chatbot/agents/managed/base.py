@@ -310,112 +310,45 @@ class ManagedAgent(ABC):
             {"role": "user",   "content": self.build_task(context)},
         ]
 
-        total_tokens = 0
-        tool_calls_made = 0
-
+        from chatbot.agents.managed import harness as _h
+        stage = _h.AgentExecuteStage()
         try:
-            for iteration in range(self.max_iterations):
-                # Circuit breaker: freeze if supervisor violation threshold reached.
-                if self._frozen:
-                    logger.error(
-                        "ManagedAgent[%s] FROZEN after %d supervisor violations — halting run",
-                        self.agent_id, self._supervisor_violations,
-                    )
-                    return ManagedAgentResult(
-                        agent_id=self.agent_id,
-                        success=False,
-                        output={"error": "agent frozen: supervisor violation threshold exceeded"},
-                        tool_calls_made=tool_calls_made,
-                        tokens_used=total_tokens,
-                        jev_gate_passed=jev_passed,
-                        supervisor_violations=self._supervisor_violations,
-                        frozen=True,
-                    )
-
-                if total_tokens >= self.max_total_tokens:
-                    logger.warning(
-                        "ManagedAgent[%s] token budget exhausted (%d >= %d) at iteration %d",
-                        self.agent_id, total_tokens, self.max_total_tokens, iteration,
-                    )
-                    break
-                resp = client.chat(messages=messages, tools=tools_schema)
-                total_tokens += resp.tokens_used
-
-                if resp.stop_reason == "error":
-                    logger.error("ManagedAgent[%s] LLM error at iteration %d", self.agent_id, iteration)
-                    return ManagedAgentResult(
-                        agent_id=self.agent_id,
-                        success=False,
-                        output={"error": "LLM call failed"},
-                        tool_calls_made=tool_calls_made,
-                        tokens_used=total_tokens,
-                        jev_gate_passed=jev_passed,
-                        supervisor_violations=self._supervisor_violations,
-                    )
-
-                if resp.stop_reason == "end_turn":
-                    # Final answer — parse structured output, then scan for injection in output fields.
-                    output = self._scan_output(self._parse_output(resp.content or ""))
-                    return ManagedAgentResult(
-                        agent_id=self.agent_id,
-                        success=True,
-                        output=output,
-                        tool_calls_made=tool_calls_made,
-                        tokens_used=total_tokens,
-                        jev_gate_passed=jev_passed,
-                        supervisor_violations=self._supervisor_violations,
-                    )
-
-                if resp.stop_reason == "tool_use" and resp.tool_calls:
-                    # Build assistant message with tool_calls block
-                    assistant_msg: Dict[str, Any] = {
-                        "role": "assistant",
-                        "content": resp.content or "",
-                        "tool_calls": [
-                            {
-                                "id": tc["id"],
-                                "type": "function",
-                                "function": {"name": tc["name"], "arguments": json.dumps(tc["input"])},
-                            }
-                            for tc in resp.tool_calls
-                        ],
-                    }
-                    messages.append(assistant_msg)
-
-                    # Execute each tool through the supervisor relay.
-                    for tc in resp.tool_calls:
-                        tool_calls_made += 1
-                        result_str = self._execute_tool(tc["name"], tc["input"])
-                        messages.append({
-                            "role": "tool",
-                            "tool_call_id": tc["id"],
-                            "content": result_str,
-                        })
-
-                    continue  # next iteration
-
-                # Unexpected stop reason
-                logger.warning("ManagedAgent[%s] unexpected stop_reason=%s", self.agent_id, resp.stop_reason)
-                break
-
+            outcome = stage.run(self, client, messages, tools_schema)
         finally:
-            # Charge what the loop spent to the caller's ledger, whatever the outcome (Entry 311).
-            self._charge_ledger(caller_id, total_tokens)
+            # Charge what the loop spent to the caller's ledger, whatever the outcome, even
+            # when the loop raised (Entry 311).
+            self._charge_ledger(caller_id, stage.tokens_so_far)
             # Always expire credentials when the run ends, regardless of outcome.
             if self._run_credentials is not None:
                 self._run_credentials.expire()
                 self._run_credentials = None
 
-        logger.warning("ManagedAgent[%s] exhausted max_iterations=%d", self.agent_id, self.max_iterations)
-        return ManagedAgentResult(
+        common = dict(
             agent_id=self.agent_id,
-            success=False,
-            output={"error": f"max_iterations ({self.max_iterations}) reached"},
-            tool_calls_made=tool_calls_made,
-            tokens_used=total_tokens,
+            tool_calls_made=outcome.tool_calls_made,
+            tokens_used=outcome.tokens_used,
             jev_gate_passed=jev_passed,
             supervisor_violations=self._supervisor_violations,
         )
+        if outcome.status == _h.FINAL:
+            # Final answer — parse structured output, then scan for injection in output fields.
+            output = self._scan_output(self._parse_output(outcome.content))
+            return ManagedAgentResult(success=True, output=output, **common)
+        if outcome.status == _h.FROZEN:
+            return ManagedAgentResult(
+                success=False,
+                output={"error": "agent frozen: supervisor violation threshold exceeded"},
+                frozen=True, **common)
+        if outcome.status == _h.LLM_ERROR:
+            return ManagedAgentResult(success=False, output={"error": "LLM call failed"}, **common)
+        if outcome.status == _h.MAX_ITERATIONS:
+            logger.warning("ManagedAgent[%s] exhausted max_iterations=%d (%s)",
+                           self.agent_id, self.max_iterations, outcome.stop_detail)
+        # max_iterations, token budget and an unexpected stop all end without an answer.
+        return ManagedAgentResult(
+            success=False,
+            output={"error": f"max_iterations ({self.max_iterations}) reached"},
+            **common)
 
     def provision_credentials(self, creds: "RunCredentials", context: Dict[str, Any]) -> None:
         """Override to bind credential handles for this run (default: none)."""
