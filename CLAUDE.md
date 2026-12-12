@@ -1,7 +1,7 @@
 # ThreatAssessor — Developer Quick Reference
 
 **Version:** 3.0  
-**Core:** `.mmd` / repo / IaC → threat model + MITRE ATT&CK + MoE review + 74 SOC DETECT rules + AIVSS + MCP (18 tools) + ta-export/1.0 + TA Brain (181 instances, brain_fast/api_only/full_moe) + TA-SIP (TF/CF/OAI/Prose/MMD → ArchitectureGraph) + TAgym (instrument gym flywheel)
+**Core:** `.mmd` / repo / IaC → threat model + MITRE ATT&CK + MoE review + 74 SOC DETECT rules + AIVSS + MCP (18 tools) + ta-export/1.0 + TA Brain (197 instances, brain_fast/api_only/full_moe) + TA-SIP (TF/CF/OAI/Prose/MMD → ArchitectureGraph) + TAgym (instrument gym flywheel)
 
 ---
 
