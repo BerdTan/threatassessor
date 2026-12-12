@@ -177,3 +177,41 @@ class TestExecuteStage:
             r = a.run({"arch_name": "a"})
         assert r.frozen and calls["n"] == 1          # no second model call after the freeze
         assert len(_Agent.seen_args) == 1             # the tool that ran, ran once and was not replayed
+
+
+class TestAuditStage:
+    def _stage(self, expired, **kw):
+        from chatbot.agents.managed import harness as h
+        return h.AgentAuditStage(parse=lambda c: {"text": c}, scan=lambda o: o,
+                                 expire=lambda: expired.append(1),
+                                 max_iterations=kw.get("it", 5), max_total_tokens=kw.get("tok", 100))
+
+    def test_each_status_and_credentials_always_expire(self):
+        from chatbot.agents.managed import harness as h
+        for out, ok, frozen in [
+            (h.ExecuteOutcome(h.FINAL, content="hi"), True, False),
+            (h.ExecuteOutcome(h.FROZEN), False, True),
+            (h.ExecuteOutcome(h.LLM_ERROR), False, False),
+            (h.ExecuteOutcome(h.MAX_ITERATIONS, stop_detail="max_iterations"), False, False),
+            (h.ExecuteOutcome(h.UNEXPECTED_STOP, stop_detail="weird"), False, False),
+        ]:
+            expired = []
+            r = self._stage(expired).run(out)
+            assert (r.success, r.frozen) == (ok, frozen)
+            assert expired == [1]
+
+    def test_token_budget_has_its_own_message(self):
+        from chatbot.agents.managed import harness as h
+        r = self._stage([]).run(h.ExecuteOutcome(h.MAX_ITERATIONS, stop_detail="token_budget"))
+        assert "token budget (100)" in r.output["error"]
+
+    def test_credentials_expire_even_if_scan_raises(self):
+        from chatbot.agents.managed import harness as h
+        expired = []
+        st = h.AgentAuditStage(parse=lambda c: {}, scan=lambda o: 1 / 0,
+                               expire=lambda: expired.append(1), max_iterations=1, max_total_tokens=1)
+        try:
+            st.run(h.ExecuteOutcome(h.FINAL, content="x"))
+        except ZeroDivisionError:
+            pass
+        assert expired == [1]

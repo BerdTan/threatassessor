@@ -1,4 +1,5 @@
-"""ManagedAgentHarness stages (Entry 221, H9-H13). This file holds AgentExecuteStage (H10).
+"""ManagedAgentHarness stages (Entry 221, H9-H13). This file holds AgentExecuteStage (H10)
+and AgentAuditStage (H11).
 
 AgentExecuteStage is the model-and-tools loop that used to live inside
 ``ManagedAgent.run()``. It is moved, not changed: same checks in the same order, same
@@ -106,3 +107,41 @@ class AgentExecuteStage:
 
         return ExecuteOutcome(MAX_ITERATIONS, tool_calls_made=tool_calls_made,
                               tokens_used=total_tokens, stop_detail=detail)
+
+
+@dataclass
+class AuditResult:
+    success: bool
+    output: Dict[str, Any]
+    frozen: bool = False
+
+
+class AgentAuditStage:
+    """Turn an ``ExecuteOutcome`` into the run's verdict and close the run (H11).
+
+    Dependencies are passed in, not imported (Entry 312): ``parse`` turns the final text
+    into a dict, ``scan`` redacts injection in it, ``expire`` ends the run credentials.
+    Expiry happens on every outcome and is safe to call twice. A stage failure never
+    leaves credentials live.
+    """
+
+    def __init__(self, parse, scan, expire, max_iterations: int, max_total_tokens: int) -> None:
+        self._parse, self._scan, self._expire = parse, scan, expire
+        self._max_iterations, self._max_tokens = max_iterations, max_total_tokens
+
+    def run(self, outcome: ExecuteOutcome) -> AuditResult:
+        try:
+            if outcome.status == FINAL:
+                return AuditResult(True, self._scan(self._parse(outcome.content)))
+            if outcome.status == FROZEN:
+                return AuditResult(False, {"error": "agent frozen: supervisor violation threshold exceeded"},
+                                   frozen=True)
+            if outcome.status == LLM_ERROR:
+                return AuditResult(False, {"error": "LLM call failed"})
+            if outcome.stop_detail == "token_budget":
+                return AuditResult(False, {"error": f"token budget ({self._max_tokens}) reached"})
+            if outcome.status == UNEXPECTED_STOP:
+                return AuditResult(False, {"error": f"unexpected stop ({outcome.stop_detail})"})
+            return AuditResult(False, {"error": f"max_iterations ({self._max_iterations}) reached"})
+        finally:
+            self._expire()

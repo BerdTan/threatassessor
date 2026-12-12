@@ -319,36 +319,26 @@ class ManagedAgent(ABC):
             # when the loop raised (Entry 311).
             self._charge_ledger(caller_id, stage.tokens_so_far)
             # Always expire credentials when the run ends, regardless of outcome.
-            if self._run_credentials is not None:
-                self._run_credentials.expire()
-                self._run_credentials = None
+            self._expire_credentials()
 
-        common = dict(
-            agent_id=self.agent_id,
-            tool_calls_made=outcome.tool_calls_made,
-            tokens_used=outcome.tokens_used,
-            jev_gate_passed=jev_passed,
+        audit = _h.AgentAuditStage(
+            parse=self._parse_output, scan=self._scan_output, expire=self._expire_credentials,
+            max_iterations=self.max_iterations, max_total_tokens=self.max_total_tokens,
+        ).run(outcome)
+        if outcome.stop_detail == "token_budget" or outcome.status == _h.MAX_ITERATIONS:
+            logger.warning("ManagedAgent[%s] run ended without an answer (%s)",
+                           self.agent_id, outcome.stop_detail)
+        return ManagedAgentResult(
+            agent_id=self.agent_id, success=audit.success, output=audit.output,
+            frozen=audit.frozen, tool_calls_made=outcome.tool_calls_made,
+            tokens_used=outcome.tokens_used, jev_gate_passed=jev_passed,
             supervisor_violations=self._supervisor_violations,
         )
-        if outcome.status == _h.FINAL:
-            # Final answer — parse structured output, then scan for injection in output fields.
-            output = self._scan_output(self._parse_output(outcome.content))
-            return ManagedAgentResult(success=True, output=output, **common)
-        if outcome.status == _h.FROZEN:
-            return ManagedAgentResult(
-                success=False,
-                output={"error": "agent frozen: supervisor violation threshold exceeded"},
-                frozen=True, **common)
-        if outcome.status == _h.LLM_ERROR:
-            return ManagedAgentResult(success=False, output={"error": "LLM call failed"}, **common)
-        if outcome.status == _h.MAX_ITERATIONS:
-            logger.warning("ManagedAgent[%s] exhausted max_iterations=%d (%s)",
-                           self.agent_id, self.max_iterations, outcome.stop_detail)
-        # max_iterations, token budget and an unexpected stop all end without an answer.
-        return ManagedAgentResult(
-            success=False,
-            output={"error": f"max_iterations ({self.max_iterations}) reached"},
-            **common)
+
+    def _expire_credentials(self) -> None:
+        if self._run_credentials is not None:
+            self._run_credentials.expire()
+            self._run_credentials = None
 
     def provision_credentials(self, creds: "RunCredentials", context: Dict[str, Any]) -> None:
         """Override to bind credential handles for this run (default: none)."""
