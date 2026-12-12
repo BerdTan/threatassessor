@@ -7,7 +7,7 @@ Status: `todo`, `doing`, `review` (blog draft under the author's read: recall li
 
 ## Next build: ManagedAgentHarness (gates AgentBench and flywheel)
 First check whether managed-agent model-calling paths are spend-gated; apply Entry 226 constraints (bounded context, knowledge at rest) before the interface is set.
-- [H9] todo | AgentPrepStage: policy load + credential provisioning (confirm_isolation wired) ; handles resolved only at egress by the supervisor, test that no handler arg or context holds a raw secret (Entry 308) | chatbot/agents/managed/harness.py | needs: —; also: grant-style limits per Entry 302 (item 7, 8) | adr: 221,226,308
+- [H9] doing | AgentPrepStage: part 1 built 2026-12-12 (Entry 311): run asks the spend gate and charges tokens, provision_credentials hook, no-raw-secret probe test. Left: wrap prep as a stage in the H13 pipeline; handles resolved only at egress by the supervisor (needs FL-6), then extend the no-raw-secret test (Entry 308) | chatbot/agents/managed/harness.py | needs: —; also: grant-style limits per Entry 302 (item 7, 8) | adr: 221,226,308
 - [H10] todo | AgentExecuteStage: extract tool loop from ManagedAgent.run(); supervisor relay reused | chatbot/agents/managed/harness.py | needs: H9; block means a per-boundary result, never replay a ran tool (Entry 302 item 2) | adr: 221
 - [H11] todo | AgentAuditStage: output scan + token budget + credential expiry | chatbot/agents/managed/harness.py | needs: H10; same per-boundary block rule (Entry 302 item 2) | adr: 221
 - [H12] todo | AgentSynthStage: write report + signal EventBroker | chatbot/agents/managed/harness.py | needs: H11 | adr: 221

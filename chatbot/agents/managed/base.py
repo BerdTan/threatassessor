@@ -272,7 +272,34 @@ class ManagedAgent(ABC):
         # Provision run-scoped credentials (empty by default; AgentPrepStage can populate).
         run_id = str(uuid.uuid4())
         self._run_credentials = RunCredentials(run_id=run_id)
+        # Prep hook (H9): a subclass binds handles to values here. Values stay in the
+        # supervisor-side store; the context and tool arguments carry handles only.
+        try:
+            self.provision_credentials(self._run_credentials, context)
+        except Exception as exc:
+            logger.error("ManagedAgent[%s] credential provisioning failed: %s", self.agent_id, type(exc).__name__)
+            self._run_credentials.expire()
+            self._run_credentials = None
+            return ManagedAgentResult(
+                agent_id=self.agent_id, success=False, output={},
+                skip_reason=f"credential_provisioning_failed:{type(exc).__name__}",
+                jev_gate_passed=jev_passed,
+            )
         logger.debug("ManagedAgent[%s] run_id=%s credentials provisioned", self.agent_id, run_id)
+
+        # Spend gate (Entry 311): the route's gate runs once per request; the model calls
+        # in this loop are the agent's own spend, so the run asks the gate itself.
+        caller_id = str(context.get("caller_id") or f"agent:{self.agent_id}")
+        gate_action, gate_reason = self._spend_gate(caller_id)
+        if gate_action != "allow":
+            logger.error("ManagedAgent[%s] spend gate %s: %s", self.agent_id, gate_action, gate_reason)
+            return ManagedAgentResult(
+                agent_id=self.agent_id,
+                success=False,
+                output={},
+                skip_reason=f"spend_gate:{gate_action}:{gate_reason}",
+                jev_gate_passed=jev_passed,
+            )
 
         from agentic.llm_client import LLMClient
         client = LLMClient()
@@ -372,6 +399,8 @@ class ManagedAgent(ABC):
                 break
 
         finally:
+            # Charge what the loop spent to the caller's ledger, whatever the outcome (Entry 311).
+            self._charge_ledger(caller_id, total_tokens)
             # Always expire credentials when the run ends, regardless of outcome.
             if self._run_credentials is not None:
                 self._run_credentials.expire()
@@ -387,6 +416,44 @@ class ManagedAgent(ABC):
             jev_gate_passed=jev_passed,
             supervisor_violations=self._supervisor_violations,
         )
+
+    def provision_credentials(self, creds: "RunCredentials", context: Dict[str, Any]) -> None:
+        """Override to bind credential handles for this run (default: none)."""
+        return None
+
+    def _spend_gate(self, caller_id: str) -> tuple:
+        """(action, reason) from the spend gate for one agent run. Fails closed; never raises.
+
+        The verdict is recorded (decision record, gate ``managed_agent``). An allow that
+        cannot be recorded counts as a block, as at the route.
+        """
+        try:
+            from chatbot.harness import decision_record as _dr
+            from chatbot.harness import spend_gate as _gate
+            from chatbot.harness.spend_ledger import LEDGER as _LEDGER
+
+            tap = _dr.TotalsTap(_LEDGER)
+            entry = f"managed_agent:{self.agent_id}"
+            v = _gate.check(entry, caller_id=caller_id, ledger=tap)
+            inputs = {"entry_point": entry, "caller_id": caller_id, "enforce_limits": True}
+            if tap.last is not None:
+                inputs["ledger_totals"] = tap.last
+            may_proceed = _dr.record_verdict("managed_agent", v.action, v.reason, inputs)
+            if v.allowed and not may_proceed:
+                return "block", "decision_record_unavailable"
+            return v.action, v.reason
+        except Exception as exc:
+            return "block", f"gate_error:{type(exc).__name__}"
+
+    @staticmethod
+    def _charge_ledger(caller_id: str, tokens: int) -> None:
+        """Add the run's tokens to the caller's window. Tokens only: the request itself was
+        already counted at the front door. Never raises."""
+        try:
+            from chatbot.harness.spend_ledger import LEDGER as _LEDGER
+            _LEDGER.record(caller_id, tokens=int(tokens))
+        except Exception:
+            logger.error("ManagedAgent: could not charge ledger for %s", caller_id)
 
     def _supervisor_block(self, tool_name: str, reason: str) -> str:
         """Record a supervisor violation, trip circuit breaker if threshold reached."""

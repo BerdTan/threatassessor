@@ -4,6 +4,25 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 311 — Managed-agent model spend is gated and charged per run; credential prep hook (H9 part 1) (2026-12-12)
+
+**Date:** 2026-12-12  
+**Status:** Built (part 1 of H9); egress resolution not built
+
+**Found (checked in code, 2026-12-12).** The only live way to run a managed agent is `POST /taclaw/run`, which is one of the 18 spend routes, so the request is gated at the front door. But the agent's loop calls `LLMClient.chat()` directly: the gate was read once at the route, and the tokens the loop spent were not added to the caller's ledger, so per-caller token limits did not see agent spend. A new caller of `ManagedAgent.run()` would also have bypassed the gate.
+
+**Decided and built.**
+- `ManagedAgent.run()` asks the spend gate itself before the first model call (entry point `managed_agent:<agent_id>`), records the verdict in the decision record (gate `managed_agent`), and returns a skipped result with `skip_reason=spend_gate:<action>:<reason>` on any non-allow. An allow that cannot be recorded counts as a block. Gate errors block.
+- The run adds its token total to the caller's ledger when it ends, whatever the outcome. Tokens only; the request was counted at the front door. The caller is `context["caller_id"]` (the taclaw route now passes it) or `agent:<agent_id>`.
+- New hook `provision_credentials(creds, context)` (default: none). A failure stops the run before any model call.
+- Tests (`tests/unit/test_agent_prep.py`): kill, throttle, unreadable policy, token charge, provisioning failure, and a probe that a provisioned secret never appears in a model message, a tool argument, the result or the context.
+
+**Not built, said plainly.** Resolving handles to values at egress is not built: nothing in TA resolves a handle yet, because there is no supervised HTTP client (FL-6). The no-raw-secret test therefore checks that the present code does not leak, and must be extended when FL-6 lands. The MCP and CLI entry points to managed agents were not checked.
+
+**Rejected.** Gating inside `LLMClient` (it has no caller context and serves many non-agent paths); charging requests again per agent run (double count).
+
+---
+
 ### Entry 310 — Threatwatch / incidentwatch: ideas to borrow from an outside "track a cyberattack" skill (2026-12-12)
 
 **Date:** 2026-12-12  

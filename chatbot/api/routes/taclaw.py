@@ -421,6 +421,7 @@ async def _run_taclaw_job(
 
                 inv_context = {
                     "job_id":             job.job_id,
+                    "caller_id":          (caller or {}).get("caller_id", ""),
                     "arch_name":          arch_name,
                     "arch_type":          merged.adapter_metadata.get("primary_arch_type", ""),
                     "gate":               "BLOCK",
