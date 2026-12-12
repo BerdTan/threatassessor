@@ -4,6 +4,24 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 310 — Threatwatch / incidentwatch: ideas to borrow from an outside "track a cyberattack" skill (2026-12-12)
+
+**Date:** 2026-12-12  
+**Status:** Design intent, nothing built
+
+**Source note.** Prompted by the Feedly "Track a Cyberattack" skill article. I read the article only, not the skill file or its repository. It is a vendor article; the skill itself needs a paid Feedly connector, so I take ideas, not code.
+
+**Decision.** When threatwatch or incidentwatch is built (the "watch family", Entry 253 area), design it with these five properties, which come from the article and fit TA's own rules:
+1. **Claims ledger.** Every claim keeps its source, the exact line it came from, and a source grade.
+2. **Claim status that a summary cannot upgrade.** Confirmed / Verified / Reported / Actor-asserted / Superseded. This is the same rule as Entry 309 requirement 2.
+3. **Collector then auditor.** One pass gathers; a second, separate pass checks each claim against its source. TAprover's shape.
+4. **Gaps section.** The output says what is not known, in fixed wording for confidence.
+5. **Update mode.** Re-running on an existing tracker changes only what moved and marks superseded claims.
+
+**Rejected.** Copying the skill; depending on the Feedly connector; building a shared watch base before a second watch exists (Principle 1).
+
+**Cost note from the article:** roughly $4.50 to $8 per run; a TA version should be spend-gated and recorded by DR-1.
+
 ### Entry 309 — Agent hygiene: five requirements before TA has a second managed agent (2026-12-12)
 
 **Date:** 2026-12-12  

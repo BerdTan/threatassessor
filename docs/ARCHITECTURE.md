@@ -8,7 +8,7 @@
 
 ## Purpose
 
-ThreatAssessor turns an architecture diagram (or a whole repository) into an actionable threat model. It parses structure, maps MITRE ATT&CK techniques, applies five expert-review critics, scores the output against four quality rubrics, fires 65 SOC detection rules, and exports a signed assessment bundle — all through a single REST call, an MCP tool, or a CLI command.
+ThreatAssessor turns an architecture diagram (or a whole repository) into an actionable threat model. It parses structure, maps MITRE ATT&CK techniques, applies five expert-review critics, scores the output against four quality rubrics, fires 74 SOC detection rules, and exports a signed assessment bundle — all through a single REST call, an MCP tool, or a CLI command.
 
 The system is designed around one invariant: **every analysis path converges on the same Harness gate before any result leaves the system**. The path may be fast (brain pattern match) or full (multi-model MoE critics), but the governance check, AIVSS scoring, and ta-export bundle are non-negotiable steps on all paths.
 
@@ -23,8 +23,10 @@ The system is designed around one invariant: **every analysis path converges on 
 | **TA Brain** | `chatbot/modules/ta_brain_*.py` | 181-instance KG; TACO query; routing signals |
 | **Smart Router** | `chatbot/harness/smart_router.py` | `select_mode()` → brain_fast / api_only / full_moe |
 | **Analysis Pipeline** | `chatbot/modules/ground_truth_generator.py` + `moe_orchestrator` | Deterministic threat mapping + LLM expert review → 16 report files |
-| **Harness v2** | `chatbot/harness/` | Stage sequencing, governance gate, 65 DETECT rules, EventBroker |
+| **Harness v2** | `chatbot/harness/` | Stage sequencing, governance gate, 74 DETECT rules, EventBroker |
 | **Spend Gate** | `chatbot/harness/spend_gate.py`, `spend_ledger.py`, `chatbot/api/dependencies.py` | One fail-closed gate on the 18 REST spend routes (`SPEND_ROUTES`). Verdict on a ladder `allow < steer < throttle < block < kill` (`steer` not yet produced). Reads the kill switch, `blocked_architectures` and per-caller soft limits from `policies/agent_governance.yaml`; an unreadable policy blocks. HTTP 503 kill, 403 block, 429 throttle |
+| **Decision record** | `chatbot/harness/decision_record.py` | One jsonl line per Spend Gate verdict in `logs/decisions.jsonl` (Entry 304): non-allow always recorded, allow counted; spill file and operator-only breakglass; `replay()` re-derives a verdict from policy hash and stored inputs |
+| **TAprover** | `.claude/skills/taprover/` | Independent deterministic verifier of threat-model claims: VERIFIED / UNVERIFIABLE / REFUTED per claim (technique IDs, CVSS 3.1 and 4.0 vectors, control IDs, coverage) |
 | **Export** | `chatbot/modules/ta_exporter.py`, `chatbot/schemas/ta_export_v1.json` | `ta-export/1.0` bundle (gate + OTM + OCSF + TATB + provenance) |
 | **REST API** | `chatbot/api/routes/` | FastAPI surface: SSE streams, async job layer, admin (72 paths) |
 | **MCP Server** | `mcp_server/` | 18 tools via stdio — for Claude Desktop and coding agents |
@@ -178,7 +180,7 @@ All three paths share the same Harness gate (Bouncer) and ta-export output. See 
 | ❼ | Technique applicability filter | `chatbot/modules/ground_truth_generator.py` | noul | 0.25 threshold, cap 15 q/call, fail-open |
 | ❽ | CISO posture signal at export | `chatbot/modules/ta_exporter.py` | noul | consistent = noul ≥ 0.50; `posture_signal` key in bundle |
 
-**Enable/disable:** Jev is opt-in (Entry 283): it runs only when `JEV_ENABLED=1` and `JEV_API_KEY` are both set; otherwise all five points are off; pipeline behaviour reverts to pre-Jev logic at each point. See `check-jev` skill for the 6-check benchmark.
+**Enable/disable:** Jev is opt-in (Entry 283): it runs only when `JEV_ENABLED=1` and `JEV_API_KEY` are both set; otherwise all eight points are off; pipeline behaviour reverts to pre-Jev logic at each point. See `check-jev` skill for the 6-check benchmark.
 
 ---
 
