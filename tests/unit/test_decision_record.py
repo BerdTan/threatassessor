@@ -24,6 +24,7 @@ def _exp(hours):
 def _spill(tmp_path, monkeypatch):
     monkeypatch.setattr(dr, "SPILL_PATH", tmp_path / "spill.jsonl")
     dr._counts.clear()
+    dr._flushed.clear()
 
 
 def _unwritable(tmp_path):
@@ -186,3 +187,61 @@ class TestWiring:
             asyncio.run(spend_gate("analyze-stream")(req))
         assert e.value.status_code == 503
         assert e.value.detail["reason"] == "decision_record_unavailable"
+
+
+class TestPersistedCounts:
+    def test_flush_writes_only_what_moved(self, tmp_path):
+        pol = _pol(tmp_path, "bouncer:\n  kill_switch: false\n")
+        out = tmp_path / "d.jsonl"
+        for _ in range(3):
+            assert dr.record_verdict("spend_gate", "allow", policy_path=pol, path=out)
+        assert not out.exists()  # below the flush threshold, nothing written yet
+        assert dr.flush_counts(path=out, policy_path=pol) == 1
+        rec = json.loads(out.read_text().splitlines()[-1])
+        assert rec["action"] == "allow_count" and rec["inputs"]["count"] == 3
+        assert dr.flush_counts(path=out, policy_path=pol) == 0  # nothing new
+
+    def test_flush_after_threshold_write_does_not_repeat(self, tmp_path):
+        pol = _pol(tmp_path, "bouncer:\n  kill_switch: false\n")
+        out = tmp_path / "d.jsonl"
+        for _ in range(dr.COUNT_FLUSH_EVERY):
+            dr.record_verdict("spend_gate", "allow", policy_path=pol, path=out)
+        assert dr.flush_counts(path=out, policy_path=pol) == 0
+
+
+class TestSupervisorAllowCounted:
+    def _agent(self):
+        from chatbot.agents.managed.base import AgentTool, ManagedAgent
+
+        class A(ManagedAgent):
+            agent_id = "dr_probe"
+            system_prompt = ""
+            allowed_tools = ["probe_t"]
+
+            def _register_tools(self):
+                self._add_tool(AgentTool(name="probe_t", description="d",
+                                         input_schema={"type": "object", "properties": {}},
+                                         handler=lambda _: "ok"))
+
+            def build_task(self, ctx):
+                return "go"
+
+        return A()
+
+    def test_allowed_tool_call_is_counted(self, monkeypatch):
+        from chatbot.agents.managed.tool_registry import get_tool_registry
+        reg = get_tool_registry()
+        monkeypatch.setattr(reg, "is_registered", lambda n: False)
+        a = self._agent()
+        monkeypatch.setattr(a, "allowed_tools", [])  # legacy path: no declaration, passes
+        assert a._execute_tool("probe_t", {}) == "ok"
+        assert dr.counts().get("managed_supervisor") == 1
+
+    def test_unrecordable_allow_fails_closed_when_record_allow_on(self, monkeypatch):
+        from chatbot.agents.managed.tool_registry import get_tool_registry
+        monkeypatch.setattr(get_tool_registry(), "is_registered", lambda n: False)
+        a = self._agent()
+        monkeypatch.setattr(a, "allowed_tools", [])
+        monkeypatch.setattr(dr, "record_verdict", lambda *x, **k: False)
+        out = a._execute_tool("probe_t", {})
+        assert "supervisor blocked" in out

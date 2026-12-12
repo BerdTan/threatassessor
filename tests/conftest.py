@@ -159,3 +159,7 @@ def _isolate_decision_record(tmp_path, monkeypatch):
         return
     monkeypatch.setattr(_dr, "RECORD_PATH", tmp_path / "decisions.jsonl")
     monkeypatch.setattr(_dr, "SPILL_PATH", tmp_path / "decisions_spill.jsonl")
+    yield
+    # counts left over would be flushed to the real log by the atexit hook
+    _dr._counts.clear()
+    _dr._flushed.clear()

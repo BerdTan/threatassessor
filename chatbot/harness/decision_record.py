@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import datetime as _dt
 import hashlib
+import atexit
 import json
 import logging
 import tempfile
@@ -37,12 +38,37 @@ COUNT_FLUSH_EVERY = 100
 
 _lock = threading.Lock()
 _counts: dict[str, int] = {}
+_flushed: dict[str, int] = {}  # count already written to the record, per gate
 
 
 def counts() -> dict[str, int]:
     """Allow verdicts seen per gate since process start."""
     with _lock:
         return dict(_counts)
+
+
+def flush_counts(path: Optional[Path] = None, policy_path: Any = None) -> int:
+    """Write an ``allow_count`` line for every gate whose count moved since the last write.
+
+    Without this, up to ``COUNT_FLUSH_EVERY - 1`` allows per gate vanish at process exit.
+    Returns the number of lines written. Never raises.
+    """
+    try:
+        _, sha = _policy(policy_path)
+        with _lock:
+            todo = {g: n for g, n in _counts.items() if n != _flushed.get(g, 0)}
+        written = 0
+        for gate, n in todo.items():
+            if _write(_line(gate, "allow_count", "final", {"count": n}, sha), path):
+                with _lock:
+                    _flushed[gate] = n
+                written += 1
+        return written
+    except Exception:
+        return 0
+
+
+atexit.register(flush_counts)
 
 
 class TotalsTap:
@@ -170,7 +196,9 @@ def record_verdict(
             n = _counts[gate] = _counts.get(gate, 0) + 1
         if section.get("record_allow") is not True:
             if n % COUNT_FLUSH_EVERY == 0:
-                _write(_line(gate, "allow_count", "", {"count": n}, sha), path)
+                if _write(_line(gate, "allow_count", "", {"count": n}, sha), path):
+                    with _lock:
+                        _flushed[gate] = n
             return True
         if _write(_line(gate, action, reason, inputs, sha), path):
             return True

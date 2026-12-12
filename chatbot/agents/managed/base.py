@@ -432,6 +432,13 @@ class ManagedAgent(ABC):
             return self._supervisor_block(name, f"fleet registry check failed: {type(exc).__name__}")
         # ────────────────────────────────────────────────────────────────────────
 
+        # Count the supervisor allow (DR-1). Counted only unless record_allow is on; when
+        # it is on and the allow cannot be recorded, the call fails closed.
+        from chatbot.harness import decision_record as _dr
+        if not _dr.record_verdict("managed_supervisor", "allow", "",
+                                  {"agent_id": self.agent_id, "tool": name}):
+            return self._supervisor_block(name, "decision record unavailable")
+
         handler = self._tool_map.get(name)
         if handler is None:
             logger.warning("ManagedAgent[%s] unknown tool: %s", self.agent_id, name)
