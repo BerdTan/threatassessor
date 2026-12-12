@@ -8,15 +8,16 @@ Status: `todo`, `doing`, `review` (blog draft under the author's read: recall li
 ## Next build: ManagedAgentHarness (gates AgentBench and flywheel)
 First check whether managed-agent model-calling paths are spend-gated; apply Entry 226 constraints (bounded context, knowledge at rest) before the interface is set.
 - [H9] doing | AgentPrepStage: part 1 built 2026-12-12 (Entry 311): run asks the spend gate and charges tokens, provision_credentials hook, no-raw-secret probe test. Left: wrap prep as a stage in the H13 pipeline; handles resolved only at egress by the supervisor (needs FL-6), then extend the no-raw-secret test (Entry 308) | chatbot/agents/managed/harness.py | needs: —; also: grant-style limits per Entry 302 (item 7, 8) | adr: 221,226,308
-- [H11] todo | AgentAuditStage: output scan + token budget + credential expiry | chatbot/agents/managed/harness.py | needs: —(H10 done 2026-12-12, chatbot/agents/managed/harness.py AgentExecuteStage); known quirk to fix here: a token-budget stop reports the 'max_iterations reached' message; same per-boundary block rule (Entry 302 item 2) | adr: 221
-- [H12] todo | AgentSynthStage: write report + signal EventBroker | chatbot/agents/managed/harness.py | needs: H11 | adr: 221
-- [H13] todo | ManagedAgentHarness stage pipeline + BlockedAgentError | chatbot/agents/managed/harness.py | needs: H12 | adr: 221
+- [H11] todo | AgentAuditStage: output scan + token budget + credential expiry | chatbot/agents/managed/harness.py | deps passed in, not imported (Entry 312) | needs: —(H10 done 2026-12-12, chatbot/agents/managed/harness.py AgentExecuteStage); known quirk to fix here: a token-budget stop reports the 'max_iterations reached' message; same per-boundary block rule (Entry 302 item 2) | adr: 221,312
+- [H12] todo | AgentSynthStage: write report + signal EventBroker | chatbot/agents/managed/harness.py | deps passed in, not imported (Entry 312) | needs: H11 | adr: 221,312
+- [H13] todo | ManagedAgentHarness stage pipeline + BlockedAgentError | chatbot/agents/managed/harness.py | deps passed in, not imported (Entry 312) | needs: H12 | adr: 221,312
 
 ## After the harness
 - [AB-A] todo | AgentBench A: 4-primitive corpus (P39 seed + 4 other frameworks) | docs/agentbench/corpus/ | needs: H13 | adr: 233
 - [AB-B] todo | AgentBench B: primitive scorer (binary coverage + gap classification) | .claude/skills/agentbench/scripts/agentbench-run.py | needs: AB-A | adr: 233
 - [AB-C] todo | AgentBench C: run 5 frameworks; leaderboard entry for TA fleet | docs/agentbench/results/ | needs: AB-B | adr: 233
 - [AB-D] todo | AgentBench D: publish leaderboard + TA entry; blog draft | docs/blog/drafts/ | needs: AB-C | adr: 233
+- [HP-1] todo | Harness profiles: default profile + team layer over it for model, memory, safety, security, pipeline, tools, dashboard, KB; safety floor a profile cannot loosen; profile name stored on each record; reject unknown keys, fail closed; prove with the default plus one test profile (Entry 312) | policies/ + chatbot/harness/ | needs: H13, PK-1, FW-H (per-caller keys) | adr: 312
 - [FW-A] todo | Flywheel A: BouncerStage context-hash parity check | chatbot/harness/stages.py | needs: H13 | adr: 227
 - [FW-B] todo | Flywheel B: SUCCEEDED auto-staging to synthetic MMD queue | chatbot/modules/perspective_runner.py | needs: FW-A | adr: 227
 - [FW-C] todo | Flywheel C: continuous red-team harness | .claude/skills/check-detect/scripts/check-detect.py | needs: FW-A | adr: 227

@@ -4,6 +4,28 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 312 — Harness profiles: a pre-configured, changeable TA setup for other teams under the CISO (HP-1) (2026-12-12)
+
+**Date:** 2026-12-12  
+**Status:** Design intent, nothing built
+
+**Prompt (author).** The harness should let other development teams under the CISO use TA with less effort: they get a setup pre-configured for memory, model, safety, security, pipeline, tools, dashboard and knowledge base, and they can change it to what they like.
+
+**Where TA stands (checked in code 2026-12-12).** Policy is already the control plane for model routing, governance, DETECT rules and spend limits (`policies/*.yaml`, invariant 6). The new managed-agent stages import the gate, the record and the model client directly, and paths such as `policies/agent_governance.yaml` and `logs/decisions.jsonl` are fixed. Memory, dashboard and knowledge base are not policy-driven: not checked beyond that, so treat their coverage as unknown. See also the PK-1 feasibility pass.
+
+**Decision (intent).**
+1. **A profile is a named, versioned bundle of settings** for the eight areas above. A default profile ships. A team's file is layered over it and only holds what that team changes.
+2. **A safety floor a profile cannot loosen.** The fail-closed spend gate, the decision record, a declared `allowed_tools` for every agent, credentials held as handles, and the kill switch stay on for every profile. A team may tighten any limit. Loosening one below the floor needs a recorded sign-off from the policy owner (the CISO's team), not a team-local edit.
+3. **Every override is recorded.** The decision record already stores the policy hash with each verdict, so "which team's profile decided this" becomes answerable once the profile name is stored with it.
+4. **Dependencies are passed in, not imported.** Stages take the gate, the record, the model client and the policy path as arguments. This is applied from H11 on, so a profile can swap them.
+5. **Order.** After H13 and the PK-1 feasibility pass. One profile (the default) plus one test profile that changes a limit are enough to prove the layering. No second real team profile until a team asks (Principle 1).
+
+**Risks named.** More configuration means more ways to set a bad value: the layering code must reject unknown keys and fail closed on a malformed profile, as the spend gate already does. Caller identity is still self-asserted (`TM-CALLER`), so a profile does not by itself stop one team spending another's budget; per-caller keys (FW-H) are needed first. A dashboard or knowledge-base choice per team is not scoped here.
+
+**Rejected.** Forking the repo per team; a configuration UI before the file layering works; letting a team profile switch off the decision record.
+
+---
+
 ### Entry 311 — Managed-agent model spend is gated and charged per run; credential prep hook (H9 part 1) (2026-12-12)
 
 **Date:** 2026-12-12  
