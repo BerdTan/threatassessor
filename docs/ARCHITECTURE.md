@@ -1,7 +1,7 @@
 # ARCHITECTURE
 
-**Version:** 1.3  
-**Date:** 2026-10-26  
+**Version:** 1.4  
+**Date:** 2026-12-12  
 **Status:** Active — reflects Harness v2 + TA-SIP + TA Brain + TAgym + Engine Items 1–17 + Jev 8-point integration + Managed Agent Fleet + TA Perspective + OpenShell supervisor model + fleet tool registry (Entries 228–230)
 
 ---
@@ -70,8 +70,10 @@ flowchart TD
         SG["spend_gate.py\nfail-closed verdict\nallow · throttle · block · kill"]
         HG["governance.py\n9 injection + 3 evasion checks"]
         HE["EventBroker\nSIEM · Langfuse · Webhook"]
-        HD["rule_evaluator.py\n65 SOC DETECT rules"]
+        HD["rule_evaluator.py\n74 SOC DETECT rules"]
+        DR["decision_record.py\none line per gate verdict\nlogs/decisions.jsonl · replay"]
         HC --> HS --> HG
+        SG -.->|every verdict| DR
         HS -.->|side-effects| HE & HD
     end
 
@@ -99,9 +101,19 @@ flowchart TD
         MA1 --> MA2 --> MA3
     end
 
+    subgraph CHECKS["Verification and Benchmark"]
+        TP["TAprover  .claude/skills/taprover/\nVERIFIED · UNVERIFIABLE · REFUTED\nATT&CK · CVSS 3.1/4.0 · CSF · 800-53 · CIS · CCM · ART\nimports nothing from chatbot/"]
+        TB["TMbench  docs/tmbench/\nspec 0.2.0 · 10 architectures · TATB max 13"]
+        TE["TMeval\noutside-in · inside-out · spend-gate\nCI exit 0/1"]
+        TP -->|checks claims in| TB
+    end
+    TE -.->|tests| SG
+    TE -.->|tests| HS
+    P3 -.->|claims| TP
+
     PERSP["TA Perspective  routes/perspective.py\nGroupCampaignMatcher · DirectorCaster · PerspectiveRunner\nSTIX → red/blue kill-chain  D3 canvas"]
 
-    JEV["Jev  typesafe.ai\nSystem 1 gate\nnoul · choice · circuit breaker"]
+    JEV["Jev  typesafe.ai  (opt-in: JEV_ENABLED)\nSystem 1 gate\nnoul · choice · circuit breaker"]
 
     E1 -->|every spend route| SG
     SG -.->|policy + caller ledger| HC

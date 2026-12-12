@@ -10,132 +10,52 @@ Submit a Mermaid (`.mmd`) diagram, a Git repo, or IaC files and receive a MITRE 
 - **TA Brain** — self-growing knowledge graph that predicts findings for known topology patterns and drives smart routing
 - **TAclaw** — autonomous repo assessment: point at a Git URL or directory; adapters (TF / CF / OAI / Prose / MMD) convert it to a graph and run the full pipeline; usable via REST, MCP tool, or `ta analyze` CLI
 - **TMbench** — open benchmark for structured threat model output; 10 reference architectures across four tiers (T1–T4); TATB rubric (max 13 with ATLAS bonus); scores any tool; leaderboard at `docs/tmbench/`
+- **TAprover** — independent, deterministic verifier of threat-model claims against their sources. Every claim gets VERIFIED, UNVERIFIABLE or REFUTED; a claim a source cannot settle is never called false. Checks technique IDs and tactics against ATT&CK, CVSS 3.1 and 4.0 scores (the 4.0 scorer agrees with 106,670 reference vectors), and control IDs against NIST CSF 2.0, NIST 800-53, CIS, CSA CCM and CSA ART catalogs; an advice loop turns findings into ranked actions
+- **Decision record** — one line per spend-gate verdict, replayable from the stored inputs
 - **TMeval** — adversarial red-team probe; outside-in (8 adversarial MMDs against the governance gate) + inside-out (21 injection cases, 3 threat-actor entry points into RuleEvaluator and BouncerStage) + spend-gate probe (kill switch, fail-closed policy, per-route gate coverage, with a mutation check that the old fail-open gate is caught); exits 0/1 for CI
 
 ## Architecture
 
 ```mermaid
 flowchart TD
-    subgraph Inputs
-        mmd_in["Mermaid .mmd"]
-        sip_in["TF / CF / OAI / Prose"]
-        pr_in["GitHub PR"]
-        ai_in["AI agent / MCP client"]
-    end
+    user["You / CI / AI agent<br/>.mmd · repo · IaC · PR"]
+    bench["TMbench + TMeval<br/>score it and attack it"]
 
-    subgraph Service["FastAPI  ·  port 8000"]
-        rest_api["REST API"]
-        dash_ui["Dashboard"]
-    end
+    gate["Gates<br/>Spend Gate · Bouncer<br/>refuse or halt"]
+    brain["TA Brain<br/>learns from past runs"]
 
-    mcp_srv["MCP Server\n18 tools"]
-    adpt["Adapter Registry\n(TF · CF · OAI · Prose · MMD)"]
-    sg["Spend Gate\nallow · throttle · block · kill\nfail-closed · 18 spend routes"]
-    gov["Governance\n+ injection check"]
-    jev["Jev  (typesafe.ai)\nSystem 1 gate"]
+    engine["Pipeline<br/>Router → Analysis → Report<br/>→ Critics → AIVSS + DETECT"]
+    fleet["Fleet agent<br/>investigates a BLOCK"]
+    prover["TAprover<br/>checks claims against sources"]
 
-    subgraph Router["Smart Router"]
-        sr["select_mode()\nbrain_fast · api_only · full_moe"]
-    end
+    out["Outputs<br/>threat model · OCSF events · decision record"]
 
-    subgraph Harness["Harness v2"]
-        an_s["Analysis"]
-        rp_s["Report"]
-        ql_s["Quality + PolicyBroker"]
-        bo_s["Bouncer  (required=True)"]
-        cr_s["MoE Critics × 5\n+ ScrumMaster"]
-        av_s["AIVSS Scorer\n+ RuleEvaluator"]
-    end
+    user -->|submits| gate
+    bench -.->|tests| gate
+    gate -->|allows| engine
+    gate -->|BLOCK| fleet
+    brain -->|picks mode| engine
+    engine -.->|teaches| brain
+    engine -->|produces| out
+    fleet -->|remediation report| out
+    prover -->|verifies| out
+    gate -.->|every verdict| out
 
-    eb["EventBroker\n→ SIEM · Langfuse · Webhook"]
-
-    subgraph Outputs
-        rep_o["report/ directory"]
-        ocsf_o["OCSF DetectionFindings\n73 DETECT rules"]
-        brn_o["TA Brain\n(instance · pattern · meta)"]
-    end
-
-    subgraph Fleet["Fleet Layer  (OpenShell-inspired supervisor)"]
-        supervisor["ManagedAgent supervisor\nallowed_tools/allowed_endpoints contract\ncircuit breaker ≥3→frozen · RunCredentials per-run\nconfirm_isolation() fail-closed"]
-        tool_reg["ManagedToolRegistry\nfleet catalog · risk tiers · permitted_agents\nget_fleet_posture() → CLEAN/WARN/…"]
-        registry["ManagedAgentRegistry"]
-        inv_agent["TAclawInvestigationAgent\n5 read_only tools · Jev pre-flight"]
-        supervisor --> tool_reg
-        supervisor --> registry
-    end
-
-    fleet_rep["report/taclaw_investigator/\narch_name.json"]
-
-    persp["TA Perspective\nGroupCampaignMatcher · DirectorCaster\nPerspectiveRunner · D3 canvas"]
-
-    mmd_in --> rest_api
-    sip_in --> adpt
-    adpt --> rest_api
-    pr_in --> rest_api
-    ai_in --> mcp_srv
-    mcp_srv --> rest_api
-    dash_ui --> rest_api
-
-    rest_api --> sg
-    sg --> gov
-    gov --> sr
-    brn_o -.->|routing signals| sr
-
-    sr -->|brain_fast| brn_o
-    sr -->|api_only / full_moe| an_s
-
-    an_s --> rp_s
-    rp_s --> ql_s
-    ql_s --> bo_s
-    bo_s -->|api_only PASS| av_s
-    bo_s -->|full_moe PASS| cr_s
-    bo_s -->|BLOCK| supervisor
-    cr_s --> av_s
-
-    registry --> inv_agent
-    inv_agent --> fleet_rep
-
-    av_s --> rep_o
-    av_s --> ocsf_o
-    av_s --> brn_o
-    av_s --> eb
-    ocsf_o --> eb
-
-    jev -.->|noul pre-flight| gov
-    jev -.->|choice cold-start| sr
-    jev -.->|noul critic screen| ql_s
-    jev -.->|choice adapter fallback| adpt
-    jev -.->|noul TATB label| brn_o
-    jev -.->|noul investigation gate| inv_agent
-    jev -.->|noul technique filter| an_s
-    jev -.->|noul posture signal| rep_o
-
-    dash_ui --> persp
-
-    subgraph Bench["Benchmarking Layer"]
-        tmbench["TMbench\n10 arches · TATB rubric · max 13\nleaderboard: docs/tmbench/"]
-        tmeval["TMeval\nadversarial probe\noutside-in + inside-out + spend-gate · CI exit 0/1"]
-    end
-
-    rest_api -.->|benchmark run| tmbench
-    rest_api -.->|adversarial MMDs| tmeval
-
-    style Bench fill:#fef9c3,stroke:#ca8a04
-    style tmbench fill:#fefce8,stroke:#ca8a04
-    style tmeval fill:#fefce8,stroke:#ca8a04
-    style sg fill:#fee2e2,stroke:#dc2626
-    style Fleet fill:#f3e8ff,stroke:#7c3aed
-    style supervisor fill:#ede9fe,stroke:#7c3aed
-    style tool_reg fill:#ede9fe,stroke:#7c3aed
-    style registry fill:#ede9fe,stroke:#7c3aed
-    style inv_agent fill:#ede9fe,stroke:#7c3aed
-    style fleet_rep fill:#ede9fe,stroke:#7c3aed
-    style persp fill:#ecfdf5,stroke:#059669
+    style user fill:#f1f5f9,stroke:#475569,color:#0f172a
+    style engine fill:#dbeafe,stroke:#2563eb,color:#0f172a
+    style brain fill:#dbeafe,stroke:#2563eb,color:#0f172a
+    style out fill:#f1f5f9,stroke:#475569,color:#0f172a
+    style gate fill:#fee2e2,stroke:#dc2626,color:#0f172a
+    style prover fill:#dcfce7,stroke:#16a34a,color:#0f172a
+    style bench fill:#fef9c3,stroke:#ca8a04,color:#0f172a
+    style fleet fill:#ede9fe,stroke:#7c3aed,color:#0f172a
 ```
 
-Three pipeline modes: **brain_fast** serves predictions from the TA Brain for known topology patterns (~50ms); **api_only** runs the deterministic analysis pipeline; **full_moe** adds the 5-critic expert panel. The Smart Router selects the mode automatically based on Brain confidence and AIVSS history. **Jev** (typesafe.ai) augments eight decision points as a fast System 1 gate: governance injection detection, smart router cold-start, PolicyBroker critic pre-screening, adapter format fallback, TATB quality labelling, investigation pre-flight, technique applicability filtering, and CISO posture signal at export — all non-fatal; every point falls back silently if Jev is unavailable.
+Each box is one actor; the arrows say what it does to the next. Components inside each actor, and the full system diagram, are in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
-Every route that can spend LLM tokens passes a single **Spend Gate** first. It returns a verdict on a ladder (`allow < steer < throttle < block < kill`), not a boolean: `kill` (kill switch, HTTP 503), `block` (blocked architecture, or a policy file that is missing or unreadable, HTTP 403), `throttle` (per-caller soft limit, HTTP 429). It fails closed, and tests assert that each of the 18 spend routes carries it. Per-caller limits key on a self-asserted `TM-CALLER` label, so they stop accidental loops, not a determined abuser; per-caller keys are planned. `steer` is reserved and not yet produced.
+Three pipeline modes: **brain_fast** serves predictions from the TA Brain for known topology patterns (~50ms); **api_only** runs the deterministic analysis pipeline; **full_moe** adds the 5-critic expert panel. The Smart Router selects the mode automatically based on Brain confidence and AIVSS history. **Jev** (typesafe.ai), when enabled (opt-in: `JEV_ENABLED` must be set), augments eight decision points as a fast System 1 gate: governance injection detection, smart router cold-start, PolicyBroker critic pre-screening, adapter format fallback, TATB quality labelling, investigation pre-flight, technique applicability filtering, and CISO posture signal at export — all non-fatal; every point falls back silently if Jev is off or unavailable.
+
+Every route that can spend LLM tokens passes a single **Spend Gate** first. It returns a verdict on a ladder (`allow < steer < throttle < block < kill`), not a boolean: `kill` (kill switch, HTTP 503), `block` (blocked architecture, or a policy file that is missing or unreadable, HTTP 403), `throttle` (per-caller soft limit, HTTP 429). It fails closed, and tests assert that each of the 18 spend routes carries it. Per-caller limits key on a self-asserted `TM-CALLER` label, so they stop accidental loops, not a determined abuser; per-caller keys are planned. `steer` is reserved and not yet produced. Each verdict is written to a **decision record** (`logs/decisions.jsonl`): non-allow verdicts always, allow verdicts counted, with a spill file and an operator-only breakglass so the writer is not a single point of failure. `replay()` re-derives a verdict from the policy hash and the stored inputs.
 
 On **BLOCK**, the pipeline hands off to the **Fleet Layer**: a managed agent loop where an LLM decides which tool to call next based on what the previous tool returned. `TAclawInvestigationAgent` queries five tools (block signals, brain patterns, rule detail, pipeline context, synthesis) and writes a remediation report to `report/taclaw_investigator/`. Fleet output is kept separate from pipeline output by design.
 
@@ -230,7 +150,7 @@ python3 .claude/skills/check-model-routing/scripts/check-model-routing.py
 
 **Spend gate** — one fail-closed gate on every spend route; the kill switch and per-caller limits live in `policies/agent_governance.yaml` under `bouncer:`. Limits are soft until per-caller keys exist.
 
-**Governance gate** — `BouncerStage` (`required=True`) halts the pipeline on `CRITICAL` signals before the critic, ScrumMaster and AIVSS stages run. It sits after analysis, so it does not stop all spend; the spend gate above is the control that refuses a request before any work starts (REST routes only so far). 70 DETECT rules emit OCSF events for SOC consumption.
+**Governance gate** — `BouncerStage` (`required=True`) halts the pipeline on `CRITICAL` signals before the critic, ScrumMaster and AIVSS stages run. It sits after analysis, so it does not stop all spend; the spend gate above is the control that refuses a request before any work starts (REST routes only so far). 74 DETECT rules emit OCSF events for SOC consumption.
 
 ## Go deeper
 
@@ -245,11 +165,11 @@ python3 .claude/skills/check-model-routing/scripts/check-model-routing.py
 
 ## Build story
 
-44 parts on Medium, from diagram to detection layer, with every design decision exposed. The full table is in [`docs/BLOG_INDEX.md`](docs/BLOG_INDEX.md).
+46 parts on Medium, from diagram to detection layer, with every design decision exposed. The full table is in [`docs/BLOG_INDEX.md`](docs/BLOG_INDEX.md).
 
 Latest:
 
-- Part 41: [I Built the Benchmark. Then Lost to It.](https://medium.com/@breadtan/i-built-the-benchmark-then-lost-to-it-c611de098146)
-- Part 42: [My Incident Heatmap Was Lying to Me: Fixing It Produced New Detection Rules](https://medium.com/@breadtan/my-incident-heatmap-was-lying-to-me-fixing-it-produced-new-detection-rules-8ab099e6a439)
 - Part 43: [Built a Gym for My Skills. It Found Problems I Had Shipped.](https://medium.com/@breadtan/built-a-gym-for-my-skills-it-found-problems-i-had-shipped-4a004880719e)
 - Part 44: [My Dashboard Said Green for Weeks. A Verifier Said Otherwise.](https://medium.com/@breadtan/my-dashboard-said-green-for-weeks-a-verifier-said-otherwise-2f9d31af46ad)
+- Part 45: [A Crosswalk Is a Judgement, Not a Fact](https://medium.com/@breadtan/a-crosswalk-is-a-judgement-not-a-fact-f288d69ca16d)
+- Part 46: [Watching my verifier grow up: what each version could see](https://medium.com/@breadtan/watching-my-verifier-grow-up-what-each-version-could-see-ecbcce849069)
