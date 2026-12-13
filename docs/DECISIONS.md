@@ -4,6 +4,35 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 313 — AI-attacker defence: dynamic canaries (HT-2), TAattacksim (AS-1), AI-attacker behavioural DETECT (DT-AI) (2026-12-13)
+
+**Date:** 2026-12-13  
+**Status:** Design intent, nothing built
+
+**Prompted by** a Substack post describing two defence layers against AI attack agents (inline deception, proactive adaptive defence) and two write-ups of the ARTEX framework (its GitHub repo listing; Prophet Security, 2026-11-30). Pages read by subagents; the Substack figures are the author's own (DVWA and Juice Shop only), the GitHub pages were directory listings plus a partial README, and Prophet mostly relays other vendors. Inferences are marked.
+
+**Decided (author, 2026-12-13).**
+- **HT-2, dynamic canaries.** Static canary strings can become public and get avoided. Per-run unique canary (HMAC of session, secret, epoch), rotated by epoch; the check recomputes the expected token (no list stored in the repo). An offline job varies placement and form from past hit data; no model decides a verdict at runtime. Ships after HT-1; evolution only if hit data shows it earns its place (P6).
+- **AS-1, TAattacksim.** A mini red-team simulator against our own live surface (MCP tools, REST routes, managed-agent loop), in the style of TAgym but testing defences, not assessments. Tiers: T0 scripted enumerator (free, CI-safe), T1 LLM attacker (spend-gated, budget-capped), T2 trap-aware attacker (told canaries exist, avoids published strings). Runs benign `client_sim` personas alongside for false positives. Ground-truth labels on every session. Held-out attacker configs so canaries and thresholds are not tuned only to our own sim.
+- **DT-AI, AI-attacker behavioural DETECT.** Rules on TA's own surface from `MCPAccessLogger` and the spend ledger. Behaviour, not tool names. Thresholds calibrated on labelled AS-1 sessions and scored on a held-out set, plus a detect-only shadow-replay gate before a rule goes live (borrowed from the article's Layer 2). No auto-promotion to blocking; human approval stays.
+- **Mitigation direction (separate, low priority).** TA recommends deception controls and AI-attacker detection in the threat models it writes (Entry 305 second direction).
+
+**Behavioural signals worth testing** (all reported by other vendors, not verified by us): bursts of 1 to 14 requests about a second apart then a 25 to 31 s pause; failed calls retried with a changed method or API version 28 to 80 s later; write-then-check probes; enumeration sweeps across many resource types in seconds; Microsoft's 20+ secret reads across 3+ stores in 15 min as the shape for an "N distinct tools or stores in a window" rule; exact replay of stored requests. Unit 42's caution applies: a single trait also comes from scripts or manual testing, so a rule needs several. User-agent strings are trivial to change and are weak evidence. Most Prophet indicators (Entra, Azure, AWS tables) concern identity and cloud logs and do not apply to TA's surface.
+
+**Principles audit.** P3, P5: checks are deterministic code; any model work is offline and writes policy. P6: AS-1 is the proof harness; every claim reads "caught this simulated attacker", never "stops ARTEX". P1: reuse DR-1, EventBroker, spend gate, `client_sim`, tmeval probes; no new service. Tension: tuning to our own attacker (held-out set is the mitigation); a unique canary shows a run's content was read, not that an AI attacker is involved; named-tool signatures are optional and labelled weak.
+
+**Limits stated up front.** TA can only see callers that reach its own API and MCP surface. A T0 pass proves little about a real tool. A hit on a decoy catches agents that enumerate; one that goes straight at a real hole is not caught. T1 and T2 cost tokens (cap per run, report spend). Calling the calibration "training" means setting thresholds, not training a model.
+
+**Source licensing and scope.** The ARTEX repo is AGPL-3.0 with stated use restrictions (not verified against the verbatim text). Do not vendor its skills or data into TA: the data files look like public taxonomies (ATT&CK, CWE, WSTG) that TA can source itself, and copyleft would attach to derived work. Use it as a behavioural reference only. Any skill from outside goes through `/check-skills` first. AS-1 targets only a local allowlisted instance, runs with `LANGFUSE_SKIP=1`, outputs stay local.
+
+**Ground truth without running the real tool.** The author does not want the full agentic offensive framework setup. Substitute: published third-party observations (the figures above) set the T0/T1 cadence, retry and enumeration profiles, with the three ARTEX-style noise profiles (quiet, balanced, aggressive) as parameters. Lab capture of a real tool against local TA stays optional, needs separate approval, and would only validate the sim, not replace it. Consequence: until a capture exists, DT-AI rules are calibrated against reported behaviour, and the entry that ships them must say so.
+
+**Alternatives rejected.** Vendoring ARTEX skills or data (licence, little value). An LLM verdict at runtime (P3, latency fingerprint). Auto-promoting generated rules to blocking (human gate). Folding AS-1 into TAgym (different metrics: defence detection vs assessment Brier). A fixed cadence threshold (defeated by the quiet profile).
+
+**Follow-ups.** Blog candidate for this thread (author's call, not drafted). Before AS-1: read `/tmeval` and `mcp_server/client_sim.py` to decide extend vs new module.
+
+---
+
 ### Entry 312 — Harness profiles: a pre-configured, changeable TA setup for other teams under the CISO (HP-1) (2026-12-12)
 
 **Date:** 2026-12-12  

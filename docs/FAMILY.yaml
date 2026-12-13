@@ -36,10 +36,11 @@ members:
      skills: [check-detect, detect-loop, detect-trend, backfill-detect-history, incident-simulator, audit-to-detect, check-governance, check-eventbroker, aivss-*, backfill-aivss, langfuse-to-ocsf, ciso-brief]}
   - {name: TAfirewall, branch: Guard, kind: guard, status: building, roadmap: [FW-H, DR-1], entries: [264, 304],
      skills: [aisurface-audit, tmeval, harden-audit, mcp-audit, skill-audit, check-skills, health-audit, check-deprecation]}
-  - {name: TAhoney, branch: Guard, kind: guard, status: planned, roadmap: [HT-1], entries: [305]}
-  - {name: TAfleet, branch: Act, kind: agent, status: building, roadmap: ["H[0-9]*", "CB-*", "FL-*"], entries: [226],
+  - {name: TAhoney, branch: Guard, kind: guard, status: planned, roadmap: [HT-1, HT-2], entries: [305, 313]}
+  - {name: TAattacksim, branch: Guard, kind: guard, status: planned, roadmap: [AS-1, DT-AI], entries: [313]}
+  - {name: TAfleet, branch: Act, kind: agent, status: building, roadmap: ["H[0-9]*", "CB-*", "FL-*", HP-1], entries: [226, 312],
      skills: [check-managed-agents],
-     modules: [base.py, registry.py, tool_registry.py]}
+     modules: [base.py, registry.py, tool_registry.py, harness.py]}
   - {name: TAclaw, branch: Act, kind: agent, status: built,
      skills: [taclaw, taclaw-swarm, check-sip, taci, check-connector, check-mcp, check-jev],
      modules: [taclaw_investigator.py]}
@@ -50,7 +51,7 @@ members:
      skills: [tmbench-check, tmleaderboard]}
   - {name: TAprover, branch: Prove, kind: watch, status: built, roadmap: [V-*],
      skills: [taprover, factcheck]}
-  - {name: TAwatch, branch: Prove, kind: watch, status: building, roadmap: [EW-1],
+  - {name: TAwatch, branch: Prove, kind: watch, status: building, roadmap: [EW-1, TW-1],
      skills: [check-crosswalk, check-ssp]}
   - {name: TAskillgym, branch: Prove, kind: watch, status: built, skills: [taskillgym]}
   - {name: TAskillmaster, branch: Know, kind: tool, status: planned, roadmap: [EX-*], entries: [224, 225]}
