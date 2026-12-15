@@ -4,6 +4,75 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 316 — TAdrift (guard the hand-written code map) and hard vs soft `needs` (2026-12-15)
+
+**Date:** 2026-12-15  
+**Status:** Built: `tafamily.py --drift`, `docs/FAMILY.drift.json`, `soft:` field and soft-aware `--isolate`. DF-2 (drift beyond code) open.
+**Later same day:** CH-1 core built (`chatbot/adapters/channel.py`, `policies/channels.yaml`, observe mode, wired into the artifact route only). Stamp cost 1.3 ms per call with the policy cached (4.2 ms uncached); the artifact route analysis takes seconds. Fail-closed, spill and breakglass are tested (`tests/test_channel.py`); the route wiring has no test yet. CH-1b then stamped RepoCrawler (one lineage id per crawl), the MCP content check and brain ingest_guard, and added route, MCP and brain tests (402 related tests pass). CH-3 tag built: a first-match rule table in `policies/channels.yaml` (no model) sets `priority` on the envelope; it means how soon to act, not how bad. The starter rules are the author's guess and nothing routes on it yet (CH-3b). CH-2 grades 2 to 4 built (`GRADE_NAMES` in channel.py): 2 = TA fetched it over https from an allowlisted host (`fetch_hosts`), 3 = the caller sent a sha256 separately (`TM-ARTIFACT-SHA256`) and it matched, 4 = self-asserted; a mismatch is refused in enforce mode, not downgraded. Grade 2 covers the clone, not the commit: it says nothing about who wrote the code. Grade 1 waits for a real signed source (CH-2b). CH-4 first part built: outbound channels (`direction: out`, `siem-webhook`, `event-webhook`, `ta-export`) with a destination host allowlist; `gate_post()` runs before the three webhook POSTs (SiemSink, WebhookSink, SiemEmitter) and `build_export` records a stamp without changing the ta-export/1.0 bundle. Observe mode never blocks. In enforce mode an empty `allowed_hosts` refuses every network destination, on purpose. Remaining: CH-4b, CH-1c (read the observe log, then enforce; the CLI door).
+
+**Prompted by** the author: the code map is handwritten, so it will go stale, but there is solid grounding already (the registry and the file tree), so guard it rather than wait for it to rot.
+
+**Decided**
+- **TAdrift** is a member (Prove, kind watch, needs TAfamily). It is the currency check for the map. `--drift` compares the current placement with a committed baseline (`docs/FAMILY.drift.json`, 168 files, 130 placed). Errors: a file that had an owner is now unplaced, changed owner, or has gone. New files are info only, placed or not: an unplaced new file is allowed, never forced in. `--drift --update` accepts a new baseline, so a person decides, the checker does not rewrite itself.
+- **Hard vs soft needs (FM-3, closed).** `soft:` lists the subset of `needs` whose loss degrades a member but does not stop it. `--isolate` follows hard edges only and prints a "keeps running, degraded" line. The graph draws soft edges dotted. A `soft` name not in `needs` is an error.
+- **Tagged by author judgement, four edges:** TAengine→TAllm (deterministic runs need no model), TAbrain→TAengine (brain-only inference reads the stored brain), TAdetect→TAengine (rules also run on incident-simulator payloads), TAfirewall→TAdetect (the spend gate is fail-closed alone). Result: isolating TAengine stops 18 members, not 27, and TAdetect, TAbroker, TAfirewall and TAfleet keep running.
+
+**Limits**
+- The soft tags are my reading of the code and CLAUDE.md, not a test. Nothing yet takes the engine down and watches the guards. That is the real proof and it is not done.
+- The baseline is a snapshot: it catches change, not whether the original placement was right.
+- Drift covers code placement only. Skill, roadmap-id and module ownership are DF-2.
+
+**Rejected:** auto-updating the baseline on every run (hides the drift it exists to show); making an unplaced new file an error (force-feeds files into members, against Entry 315); tagging every data edge soft (would make `--isolate` say nothing stops).
+
+### Entry 315 — TAchannel (one chokepoint in and out), an extension tier, TAllm as a root, and an isolate view (2026-12-15)
+
+**Date:** 2026-12-15  
+**Status:** Registry, extension tier, code map and `--isolate` built; TAchannel itself is design intent (CH-1 to CH-5), nothing of it built
+
+**Prompted by** the author: before TA can assess, guard, prove, know, act or grow, an artefact has to arrive through a known channel, and the same channel should carry outputs out. Also: parts that cannot be a full member should extend a main actor (DETECT is guard plus act; `brain_fast` is assess with a good-enough shortcut), placed best-effort and never forced. Also: the tree's practical use is to isolate a bad part and keep the rest running.
+
+**Decided (author, 2026-12-15).**
+- **TAchannel (member, in-face).** Every artefact gets an envelope: id, sha256, format, channel, authorised-by, received_at, provenance grade, priority, lineage id. Per branch: Assess reads the format; Guard checks the channel against an allowlist (`policies/channels.yaml`) and fences the text as data; Prove records the hash and the grade; Know carries the channel name into the brain instance and the SAYP map; Act routes on a priority tag from a deterministic rule table (no model); Grow scores each channel by how often its artefacts led to findings that held up (CH-5, after FW-D). It stamps and gates; it does **not** orchestrate (the harness routes). It needs only TAsip, so TAclaw, TAmcp, TAgate, TAbrain and TAresearcher can need it without a cycle.
+- **Provenance is graded, not claimed.** Four grades: signed or attested; fetched from an allowlisted source with the hash recorded; hash only; self-asserted. Claims read "grade N", never "verified origin" (TA cannot prove where an uploaded `.mmd` came from; `TM-CALLER` is already self-asserted).
+- **TAchannel:out (extension).** The same chokepoint for exports and outputs: ta-export, SIEM/webhook sinks, OutboundGate. It extends TAchannel, needs TAexport and TAbroker, and nothing needs it. This is why it is an extension and not a second node: one node would give engine -> channel -> export -> engine, a cycle. It absorbs `harness_siem` and `sinks`, it does not duplicate them (CH-4). Fail-closed: if the channel cannot write its record, policy says block or allow-and-count; copy DR-1's spill file and breakglass so the chokepoint is not a single point of failure.
+- **Extension tier.** `extensions:` in `docs/FAMILY.yaml`: `extends` (a real member), `fit` (dual | shortcut | best-effort), optional `needs`. No branch of its own; `also:` names a second branch for a dual fit (the tree rule keeps one home). The checker errors on a missing parent or bad fit, and warns if anything starts depending on an extension (promote it then). Ten extensions placed (modes, learning, jev, identity, fence, promptintel, dash routes, boxing, casting, channel:out).
+- **TAllm (member, root).** The model gateway (`agentic/llm_client.py`, `providers.py`, rate limiter). Everything that calls a model needs it; it needs nothing, because the spend gate wraps at the routes (making TAllm need TAfirewall would give llm -> firewall -> detect -> engine -> llm). Chose its own root over an extension of TAfirewall because it is a chokepoint like TAchannel, not a guard.
+- **Code map.** Top-level `code:` maps members and extensions to code globs. `tafamily.py` reports how many of the 168 code files are claimed (130 on first run) and where the rest sit. Never an error: unclaimed files are reported, not forced in.
+- **`tafamily.py --isolate NAME`** prints what stops if that member is taken out (transitive dependants, plus its extensions) and what keeps running. This is the dependency walk-through: isolate a bad part or relationship, see the blast radius, keep the rest up. It is not a threat model.
+
+**Principles audit.** P1: TAchannel absorbs the five existing entry points and the outbound sinks instead of adding a sixth door. P3: stamping, grading and priority are deterministic code. P5, P7: it gates and advises; it routes nothing. P6: provenance claims are grades with stated limits.
+
+**Limits stated up front.** First `--isolate TAengine` stops 27 of 33 members, which is too coarse: a data dependency (TAdetect reads engine output) counts the same as a runtime one (the spend gate works without the engine). FM-3 adds hard vs soft `needs` so the blast radius is true. The code map is hand-written and partial (38 files unclaimed). A chokepoint adds a failure mode and a latency step; CH-1 must measure both before CH-4 moves outputs through it. Extension placement is judgement, marked `best-effort` where unsure.
+
+**Alternatives rejected.** TAchannel as orchestrator (a second H13-sized hub). One node for in and out (cycle). TAllm as an extension of TAfirewall (it is shared plumbing, not a guard). Per-file ownership as a hard rule (force-feeding; 168 files, many glue). A `family:` field in each skill (second source of truth).
+
+**Follow-ups.** CH-1 to CH-5, FM-3, BL-5 (blog, gated on a measured result; overlaps BL-4), PK-2 (family-map skill for other projects; stdlib only; depends on PK-1). RS-1 fetches should go through TAchannel (CH-4).
+
+---
+
+### Entry 314 — TAfamily is the fit check: members carry `needs` links, the registry becomes a graph (2026-12-15)
+
+**Date:** 2026-12-15  
+**Status:** Built (registry, checker, graph); skill rename deliberately not done
+
+**Prompted by** the author: the family should grow as one tree with deep roots, every new piece checked against it so duplicates and loose or dangling links (silos) are caught, each root scaling on its own, and the links safe to re-run.
+
+**Decided (author, 2026-12-15).**
+- **Fit rule.** Nothing joins TA (member, skill, roadmap item, managed module) without `tafamily.py` passing. A member declares `needs: [members]` in `docs/FAMILY.yaml`. The checker fails on: a `needs` target that is not a member (dangling), a member with no link in or out (silo), a cycle, a name that differs only by case. It warns on two members of the same kind and branch with two or more needs and 80% overlap (possible duplicate).
+- **Graph.** `tafamily.py --graph` prints Mermaid generated from the registry (same registry, same text; written to `docs/FAMILY.mmd`). An arrow points at what a member builds on. Planned and idea members are dashed. Roots (no `needs`) are the parts that scale alone; changing a root's inside does not change the shape.
+- **Seven built parts named** that sat inside broader members: TAsip, TAexport, TAperspective, TAbroker, TAmcp, TAgate, TAdash. Skills moved with them (check-sip, check-eventbroker, check-mcp, check-connector, taci). No code moved.
+- **Rename.** `TAResearcher` became `TAresearcher` in the registry. `SAYP` and `TMbench` keep their names: SAYP is an established acronym, TMbench is an outside-facing benchmark brand. Skills are not renamed (hooks, `skills.sha256` and docs point at them).
+
+**Principles audit.** P1: one registry, one parser, no second list. P3: the checks are code, no model. P5, P7: the graph only reports; adding a member still needs a DECISIONS entry and the author (Entry 307 admission rule).
+
+**Limits.** The checker proves a link is declared and points at something real. It does not prove the link is true (that TAbrain really reads TAengine output) or that the dependency direction is right; that is the author's review. `needs` is hand-written, so it can go stale; a later step could derive part of it from imports. One accepted loop is not in the graph: the engine uses the brain in `brain_fast` mode while the brain ingests engine reports; the graph records only the build direction (brain needs engine).
+
+**Alternatives rejected.** Renaming all 55 unprefixed skills (breaks hooks and hashes, little gain). A `family:` field in each skill's frontmatter (second source of truth for the same mapping, P1). A runtime graph database (no need at this size).
+
+**Follow-ups.** Weak links found, none built: brain gaps feeding DETECT candidates, Guard hits becoming TAgym cases (first bridge is AS-1), SAYP feeding brain lookups. Guard and Grow have no built member beyond TAdetect and TAbroker.
+
+---
+
 ### Entry 313 — AI-attacker defence: dynamic canaries (HT-2), TAattacksim (AS-1), AI-attacker behavioural DETECT (DT-AI) (2026-12-13)
 
 **Date:** 2026-12-13  

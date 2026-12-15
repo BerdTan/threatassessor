@@ -2,9 +2,18 @@
 # Checked by .claude/skills/tafamily/scripts/tafamily.py (deterministic, read-only).
 # Fields: name, kind (engine|gym|watch|guard|bench|agent|tool|content|housekeeping),
 #   status (built|building|planned|idea), roadmap (ids/globs), entries (DECISIONS numbers),
-#   skills (dir names/globs), modules (files in chatbot/agents/managed/).
+#   skills (dir names/globs), modules (files in chatbot/agents/managed/),
+#   needs (member names this one depends on; the graph edge, Entry 314),
+#   soft (subset of needs that only degrades the member when gone, FM-3; --isolate keeps it running).
 # Rule: planned/idea members must have a roadmap item. Every skill, roadmap item,
 # open ADR and managed-agent module must belong to a member.
+
+# FIT RULE (Entry 314): nothing joins TA without passing `tafamily.py`. A new member must
+# declare `needs:` (what it builds on) and be needed by something, or be a declared root.
+# The checker fails on: a member with no links in or out (silo), a `needs` target that does
+# not exist (dangling), a cycle, and warns when two members share kind+branch and nearly
+# the same `needs` (possible duplicate). `tafamily.py --graph` prints the graph (Mermaid).
+# Roots (no `needs`) are the parts that scale alone; the rest only point down at them.
 
 # BRANCHES = the growth narrative. Each member has exactly ONE home branch (a tree);
 # links between branches are shown as crossings by the checker, never as extra parents.
@@ -26,44 +35,104 @@ branches:
   - {name: Grow, entry: 307, direction: "Reach beyond this repo: generate new TA-shaped members and package pieces for others."}
 
 members:
-  - {name: TAengine, branch: Assess, kind: engine, status: built, roadmap: [MX-*],
+  - {name: TAengine, branch: Assess, kind: engine, status: built, roadmap: [MX-*], needs: [TAsip, TAllm], soft: [TAllm],  # deterministic-only runs need no model
      skills: [rerun-corpus, regen-reports, qualify-corpus, quick-test, build-embeddings-cache, update-data, trim-data, arch-to-graph, mmd, threat-model, ta-assist, cost-estimate, codemap, add-provider]}
-  - {name: TAmoe, branch: Assess, kind: engine, status: built, roadmap: [PS-1], entries: [],
+  - {name: TAmoe, branch: Assess, kind: engine, status: built, roadmap: [PS-1], entries: [], needs: [TAengine, TAllm],
      skills: [run-er, rerun-moe, summarise-er, review-unsure, adr-patch, critic-gym, critic-improve-loop, promptsmith, prompt-audit, model-audit, check-routing, check-model-routing]}
-  - {name: TAbrain, branch: Assess, kind: engine, status: built,
+  - {name: TAbrain, branch: Assess, kind: engine, status: built, needs: [TAengine, TAchannel], soft: [TAengine],  # brain-only inference reads the stored brain, not the engine
+    
      skills: [brain-*, check-brain, taco-*]}
-  - {name: TAdetect, branch: Guard, kind: guard, status: built,
-     skills: [check-detect, detect-loop, detect-trend, backfill-detect-history, incident-simulator, audit-to-detect, check-governance, check-eventbroker, aivss-*, backfill-aivss, langfuse-to-ocsf, ciso-brief]}
-  - {name: TAfirewall, branch: Guard, kind: guard, status: building, roadmap: [FW-H, DR-1], entries: [264, 304],
+  - {name: TAdetect, branch: Guard, kind: guard, status: built, needs: [TAengine], soft: [TAengine],  # rules also run on incident-simulator payloads, no engine run needed
+     skills: [check-detect, detect-loop, detect-trend, backfill-detect-history, incident-simulator, audit-to-detect, check-governance, aivss-*, backfill-aivss, langfuse-to-ocsf, ciso-brief]}
+  - {name: TAfirewall, branch: Guard, kind: guard, status: building, roadmap: [FW-H, DR-1], entries: [264, 304], needs: [TAbroker, TAdetect], soft: [TAdetect],  # the spend gate is fail-closed on its own
+    
      skills: [aisurface-audit, tmeval, harden-audit, mcp-audit, skill-audit, check-skills, health-audit, check-deprecation]}
-  - {name: TAhoney, branch: Guard, kind: guard, status: planned, roadmap: [HT-1, HT-2], entries: [305, 313]}
-  - {name: TAattacksim, branch: Guard, kind: guard, status: planned, roadmap: [AS-1, DT-AI], entries: [313]}
-  - {name: TAfleet, branch: Act, kind: agent, status: building, roadmap: ["H[0-9]*", "CB-*", "FL-*", HP-1], entries: [226, 312],
+  - {name: TAhoney, branch: Guard, kind: guard, status: planned, roadmap: [HT-1, HT-2], entries: [305, 313], needs: [TAfirewall, TAfleet]}
+  - {name: TAattacksim, branch: Guard, kind: guard, status: planned, roadmap: [AS-1, DT-AI], entries: [313], needs: [TAhoney, TAmcp, TAdetect]}
+  - {name: TAfleet, branch: Act, kind: agent, status: building, roadmap: ["H[0-9]*", "CB-*", "FL-*", HP-1], entries: [226, 312], needs: [TAfirewall, TAbroker, TAllm],
      skills: [check-managed-agents],
      modules: [base.py, registry.py, tool_registry.py, harness.py]}
-  - {name: TAclaw, branch: Act, kind: agent, status: built,
-     skills: [taclaw, taclaw-swarm, check-sip, taci, check-connector, check-mcp, check-jev],
+  - {name: TAclaw, branch: Act, kind: agent, status: built, needs: [TAsip, TAengine, TAfirewall, TAchannel],
+     skills: [taclaw, taclaw-swarm, check-jev],
      modules: [taclaw_investigator.py]}
-  - {name: TAgym, branch: Prove, kind: gym, status: built, roadmap: [FW-A, FW-B, FW-C, FW-D],
+  - {name: TAgym, branch: Prove, kind: gym, status: built, roadmap: [FW-A, FW-B, FW-C, FW-D], needs: [TAclaw, TAbrain, TAfleet],
      skills: [tagym, bench-loop, ta-boxing, tatb-corpus, tatb-score, tatb-loop, skill-stress-test], entries: [227]}
-  - {name: TAagentbench, branch: Prove, kind: bench, status: planned, roadmap: [AB-*], entries: [233]}
-  - {name: TMbench, branch: Prove, kind: bench, status: building, roadmap: [TM-*, SQ-1, EV-1], entries: [231, 234, 243, 244, 257],
+  - {name: TAagentbench, branch: Prove, kind: bench, status: planned, roadmap: [AB-*], entries: [233], needs: [TAfleet]}
+  - {name: TMbench, branch: Prove, kind: bench, status: building, roadmap: [TM-*, SQ-1, EV-1], entries: [231, 234, 243, 244, 257], needs: [TAexport, TAgym],
      skills: [tmbench-check, tmleaderboard]}
-  - {name: TAprover, branch: Prove, kind: watch, status: built, roadmap: [V-*],
+  - {name: TAprover, branch: Prove, kind: watch, status: built, roadmap: [V-*], needs: [TAexport],
      skills: [taprover, factcheck]}
-  - {name: TAwatch, branch: Prove, kind: watch, status: building, roadmap: [EW-1, TW-1],
+  - {name: TAwatch, branch: Prove, kind: watch, status: building, roadmap: [EW-1, TW-1], needs: [TAdetect, TAbrain],
      skills: [check-crosswalk, check-ssp]}
-  - {name: TAskillgym, branch: Prove, kind: watch, status: built, skills: [taskillgym]}
-  - {name: TAskillmaster, branch: Know, kind: tool, status: planned, roadmap: [EX-*], entries: [224, 225]}
-  - {name: TAfutureview, branch: Prove, kind: watch, status: idea, roadmap: [FV-1]}
-  - {name: TAdatawatch, branch: Guard, kind: watch, status: planned, roadmap: [DW-1]}
-  - {name: SAYP, branch: Know, kind: tool, status: planned, roadmap: [SY-1]}
-  - {name: TAResearcher, branch: Act, kind: agent, status: planned, roadmap: [RS-1], entries: [306]}
-  - {name: TAfamily, branch: Know, kind: housekeeping, status: building, roadmap: [FM-*], skills: [tafamily]}
-  - {name: TAfactory, branch: Grow, kind: agent, status: idea, roadmap: [FY-1], entries: [224]}
-  - {name: TAreference, branch: Assess, kind: tool, status: planned, roadmap: [AR-*]}
-  - {name: TApackaging, branch: Grow, kind: tool, status: idea, roadmap: [PK-1, LS-1]}
+  - {name: TAskillgym, branch: Prove, kind: watch, status: built, needs: [TAdocs], skills: [taskillgym]}
+  - {name: TAskillmaster, branch: Know, kind: tool, status: planned, roadmap: [EX-*], entries: [224, 225], needs: [TAexport, TAfamily]}
+  - {name: TAfutureview, branch: Prove, kind: watch, status: idea, roadmap: [FV-1], needs: [TAwatch, TAgym, TAbrain]}
+  - {name: TAdatawatch, branch: Guard, kind: watch, status: planned, roadmap: [DW-1], needs: [TAfirewall, TAbrain]}
+  - {name: SAYP, branch: Know, kind: tool, status: planned, roadmap: [SY-1]}  # root: the map everything else can look up in
+  - {name: TAresearcher, branch: Act, kind: agent, status: planned, roadmap: [RS-1], entries: [306], needs: [TAfleet, SAYP, TAfirewall, TAchannel]}
+  - {name: TAfamily, branch: Know, kind: housekeeping, status: building, roadmap: [FM-*], skills: [tafamily], needs: [SAYP]}
+  - {name: TAfactory, branch: Grow, kind: agent, status: idea, roadmap: [FY-1], entries: [224], needs: [TAfleet, TAfamily]}
+  - {name: TAreference, branch: Assess, kind: tool, status: planned, roadmap: [AR-*], needs: [TAdetect, TAexport]}
+  - {name: TApackaging, branch: Grow, kind: tool, status: idea, roadmap: [PK-1, PK-2, LS-1], needs: [TAgate, TAclaw]}
+  # Added by Entry 316: guards the hand-written code map.
+  - {name: TAdrift, branch: Prove, kind: watch, status: built, roadmap: [DF-*], entries: [316], needs: [TAfamily]}  # tafamily.py --drift vs docs/FAMILY.drift.json
+  # Added by Entry 315:
+  - {name: TAchannel, branch: Assess, kind: tool, status: planned, roadmap: [CH-*], entries: [315], needs: [TAsip]}  # in-face: envelope, allowlist, provenance grade, priority tag; out-face is an extension
+  - {name: TAllm, branch: Assess, kind: tool, status: built, entries: [315]}  # root: model gateway (providers, client, rate limit); every model call goes through it
+  # Added by Entry 314: built parts that were hidden inside broader members.
+  - {name: TAsip, branch: Assess, kind: engine, status: built, skills: [check-sip]}  # root: ArchitectureGraph + adapters + /enrich
+  - {name: TAexport, branch: Assess, kind: tool, status: built, needs: [TAengine, TAmoe]}  # ta-export/1.0 contract
+  - {name: TAperspective, branch: Assess, kind: engine, status: built, needs: [TAengine, TAbrain]}
+  - {name: TAbroker, branch: Guard, kind: guard, status: built, needs: [TAdetect], skills: [check-eventbroker]}  # PolicyBroker, EventBroker, spend ledger
+  - {name: TAmcp, branch: Act, kind: tool, status: built, needs: [TAexport, TAsip, TAfirewall, TAchannel], skills: [check-mcp, check-connector]}
+  - {name: TAgate, branch: Act, kind: tool, status: built, needs: [TAexport, TAchannel], skills: [taci]}  # ta gate + GitHub Actions
+  - {name: TAdash, branch: Know, kind: tool, status: built, needs: [TAexport, TAbroker]}
   - {name: TAdocs, branch: Know, kind: housekeeping, status: built, roadmap: [],
      skills: [docs-health, session-cleanup, repo-organise, report-prune, decisions-archive, priorities, recall, bughunt]}
-  - {name: TAblog, branch: Know, kind: content, status: built, roadmap: [P4*, BL-*],
+  - {name: TAblog, branch: Know, kind: content, status: built, roadmap: [P4*, BL-*], needs: [TAdocs, TAgym],
      skills: [gen-blog, readme-forge, anti-slop-web]}
+
+# EXTENSIONS (Entry 315): a part that is not its own member but extends one main actor.
+# fit: dual (also acts in a second branch) | shortcut (a faster, good-enough path) | best-effort
+# (placed on judgement, may be wrong). No `needs` of its own except where it truly has them;
+# the checker warns if something starts depending on an extension (promote it then).
+extensions:
+  - {name: "TAchannel:out", extends: TAchannel, fit: dual, also: Guard, needs: [TAexport, TAbroker], note: "export/outputs chokepoint: ta-export, SIEM/webhook sinks, OutboundGate share the envelope"}
+  - {name: "TAengine:modes", extends: TAengine, fit: shortcut, note: "brain_fast / api_only / full_moe routing: good-enough paths"}
+  - {name: "TAmoe:learning", extends: TAmoe, fit: dual, note: "critic learning and ER telemetry"}
+  - {name: "TAbrain:jev", extends: TAbrain, fit: best-effort, note: "Jev labeller and client"}
+  - {name: "TAfleet:identity", extends: TAfleet, fit: dual, also: Guard, note: "agent passport and validation"}
+  - {name: "TAfirewall:fence", extends: TAfirewall, fit: shortcut, note: "prompt_safety: diagram text fenced as data"}
+  - {name: "TAwatch:promptintel", extends: TAwatch, fit: best-effort}
+  - {name: "TAdash:routes", extends: TAdash, fit: best-effort, note: "config, platform, workspaces, graph_search, ta_wiz routes"}
+  - {name: "TAgym:boxing", extends: TAgym, fit: shortcut}
+  - {name: "TAperspective:casting", extends: TAperspective, fit: best-effort}
+
+# CODE MAP: which code files each member or extension claims (fnmatch, repo-relative).
+# Best effort: unclaimed files are reported, never an error. Do not force-feed a file in.
+code:
+  TAengine: [chatbot/modules/ground_truth_generator.py, chatbot/modules/threat_report.py, chatbot/modules/exhaustive_mitigation_mapper.py, chatbot/modules/self_validation.py, chatbot/modules/mitre*.py, chatbot/modules/atlas_helper.py, chatbot/modules/kev_helper.py, chatbot/modules/ccm_helper.py, chatbot/modules/per_node_ttp_mapper.py, chatbot/modules/rapids_driven_controls.py, chatbot/modules/threat_driven_controls.py, chatbot/modules/control_detection.py, chatbot/modules/scoring.py, chatbot/modules/residual_risk.py, chatbot/modules/completeness_validator.py, chatbot/modules/confidence_scoring.py, chatbot/modules/llm_mitre_analyzer.py, chatbot/modules/embeddings.py, chatbot/modules/mmd_cleaner.py, chatbot/modules/node_label_canonicaliser.py, chatbot/modules/report_formatter.py, chatbot/modules/threat_model_builder.py, chatbot/modules/narrative_enricher.py, chatbot/modules/adr_generator.py, chatbot/modules/improvement_summary_generator.py, chatbot/modules/executive_dashboard_generator.py, chatbot/modules/bh_diagram_generator.py, chatbot/modules/mmd_improvement_generator.py, chatbot/modules/threat_scene_deepener.py, chatbot/modules/layered_defense.py, chatbot/modules/ssp_control_mapper.py, chatbot/modules/caveat_helper.py, chatbot/modules/control_cost_benchmark.py, chatbot/modules/orchestrator.py, chatbot/modules/pickle_cache.py, chatbot/harness/controller.py, chatbot/harness/stages.py, chatbot/api/routes/reports.py, chatbot/api/routes/streaming.py]
+  TAmoe: [chatbot/modules/agents/*]
+  TAbrain: [chatbot/modules/ta_brain_*.py, chatbot/modules/taco_*.py, chatbot/api/routes/brain.py, chatbot/api/routes/taco.py]
+  TAdetect: [chatbot/harness/rule_evaluator.py, chatbot/harness/rule_trend_evaluator.py, chatbot/harness/governance.py, chatbot/modules/harness_governance.py, chatbot/modules/harness_aivss.py]
+  TAbroker: [chatbot/harness/policy_broker.py, chatbot/harness/event_broker.py, chatbot/harness/spend_ledger.py, chatbot/harness/caller_context.py, chatbot/api/routes/broker.py]
+  TAfirewall: [chatbot/harness/spend_gate.py, chatbot/harness/decision_record.py]
+  TAsip: [chatbot/adapters/*.py, chatbot/api/routes/enrich.py, chatbot/api/routes/graph_search.py]
+  TAchannel: [chatbot/api/routes/artifact.py, chatbot/adapters/crawler.py, chatbot/adapters/channel.py]
+  "TAchannel:out": [chatbot/harness/sinks.py, chatbot/modules/harness_siem.py, chatbot/modules/ta_exporter.py]
+  TAclaw: [chatbot/api/routes/taclaw.py, taclaw/*.py]
+  TAmcp: [mcp_server/*.py, chatbot/api/routes/mcp_sim.py, chatbot/api/routes/jobs.py]
+  TAexport: [chatbot/modules/ta_exporter.py]
+  TAgym: [chatbot/api/routes/gym.py, chatbot/api/routes/bench.py]
+  "TAgym:boxing": [chatbot/modules/ta_boxing.py, chatbot/api/routes/boxing.py]
+  TAwatch: [chatbot/modules/tawatch.py, chatbot/api/routes/tawatch.py]
+  "TAwatch:promptintel": [chatbot/modules/promptintel.py]
+  TAperspective: [chatbot/modules/perspective_runner.py, chatbot/modules/group_campaign_matcher.py, chatbot/api/routes/perspective.py]
+  "TAperspective:casting": [chatbot/modules/director_caster.py, chatbot/modules/story_caster.py]
+  TAllm: [agentic/*.py, chatbot/modules/rate_limiter.py]
+  "TAengine:modes": [chatbot/harness/smart_router.py]
+  "TAmoe:learning": [chatbot/harness/critic_learning.py, chatbot/harness/er_telemetry.py]
+  "TAbrain:jev": [chatbot/modules/jev_client.py, chatbot/modules/ta_brain_jev_labeller.py]
+  "TAfleet:identity": [chatbot/modules/agent_passport.py, chatbot/modules/agent_validation.py]
+  "TAfirewall:fence": [chatbot/modules/prompt_safety.py]
+  "TAdash:routes": [chatbot/api/routes/config.py, chatbot/api/routes/platform.py, chatbot/api/routes/workspaces.py, chatbot/api/routes/ta_wiz.py]

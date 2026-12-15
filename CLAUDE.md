@@ -13,6 +13,8 @@
 
 Add an entry after any significant architectural decision: date, what, why, alternatives rejected.
 
+**Before adding any member, skill, roadmap item or managed module:** register it in [`docs/FAMILY.yaml`](docs/FAMILY.yaml) with `needs:` and run `/tafamily` (silo, dangling link, cycle, duplicate). Graph: `docs/FAMILY.mmd`.
+
 **Before any ⬜ priority item:** 30-second audit against [`docs/PRINCIPLES.md`](docs/PRINCIPLES.md) — ten governing principles. Flag any tension in the DECISIONS entry before coding. Guides, does not restrict.
 
 ---

@@ -25,3 +25,14 @@ Findings per item with severity `error` or `warn`, a summary line, and the cover
 It checks that a mapping exists, not that it is the right one or that the sequencing is sound. Ideas that live only in memory or blog drafts are not seen. Patterns are shell-style globs; two members claiming one item is a warning.
 
 Design: Entry 307 (FM-1). Reuses the roadmap and ADR parsers in `.claude/skills/recall/scripts/recall.py`. Extends the watch pattern of Entry 256.
+
+## Fit check for anything new (Entry 314)
+
+Before adding a member, skill, roadmap item or managed module: add it to `docs/FAMILY.yaml` with `needs:` and run `python3 .claude/skills/tafamily/scripts/tafamily.py`. Errors: dangling `needs`, silo, cycle, unowned item. `--graph` prints the Mermaid graph (`docs/FAMILY.mmd` is its saved copy; regenerate after registry edits).
+
+Also: `--isolate NAME` prints what stops if a member or extension is taken out and what keeps running (Entry 315). Parts that are not their own member go under `extensions:` (fit dual | shortcut | best-effort); code ownership is the `code:` map, reported best-effort and never an error.
+
+## Drift and soft needs (Entry 316)
+
+- `tafamily.py --drift` compares the hand-written `code:` map with `docs/FAMILY.drift.json`. Lost, re-owned or vanished placements are errors; new files are info. After a deliberate change run `--drift --update` and commit the baseline.
+- `soft: [..]` on a member marks needs that only degrade it. `--isolate` follows hard needs only and lists the degraded ones. Tag a need soft only when you can say what still works without it.
