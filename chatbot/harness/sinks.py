@@ -145,6 +145,9 @@ class SiemSink(BaseSink):
         try:
             import urllib.request
             payload = json.dumps(record).encode()
+            from chatbot.adapters.channel import gate_post
+            if not gate_post(self._webhook_url, payload, "siem-webhook"):
+                return
             req = urllib.request.Request(
                 self._webhook_url,
                 data=payload,
@@ -490,6 +493,9 @@ class WebhookSink(BaseSink):
         try:
             import urllib.request
             payload = json.dumps(event.to_dict(), ensure_ascii=False).encode()
+            from chatbot.adapters.channel import gate_post
+            if not gate_post(self._url, payload, "event-webhook"):
+                return
             req = urllib.request.Request(
                 self._url,
                 data=payload,

@@ -71,6 +71,15 @@ async def analyze_artifact(
             detail=f"File size {len(content)} bytes exceeds 10MB limit",
         )
 
+    # 0. TAchannel stamp (CH-1): envelope at the door; observe mode never refuses
+    from chatbot.adapters.channel import ChannelRefused, stamp as _stamp
+    try:
+        _envelope = _stamp(content, channel="artifact-upload", fmt=Path(filename).suffix.lstrip(".") or "unknown",
+                           filename=filename,
+                           expected_sha256=request.headers.get("TM-ARTIFACT-SHA256", "")).as_dict()
+    except ChannelRefused as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=f"channel refused: {exc}")
+
     # 1. Detect adapter and extract architecture graph
     try:
         adapter = detect_adapter(filename, content)
@@ -128,6 +137,7 @@ async def analyze_artifact(
         "fidelity": graph.fidelity,
         "source_component_count": graph.source_component_count,
         "source_trust": graph.source_trust,
+        "channel": {k: _envelope[k] for k in ("id", "sha256", "channel", "authorised_by", "provenance_grade", "priority", "verdict")},
         **graph.adapter_metadata,
     }
 

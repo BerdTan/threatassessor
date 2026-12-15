@@ -388,6 +388,11 @@ def build_export(
         except Exception:
             pass
 
+    # TAchannel:out stamp (CH-4): record only, the bundle itself is unchanged (schema 1.0)
+    from chatbot.adapters.channel import stamp
+    stamp(json.dumps(export, sort_keys=True, default=str).encode(), channel="ta-export",
+          fmt="ta-export/1.0", destination=f"report:{arch_name}")
+
     return export
 
 

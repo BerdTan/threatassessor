@@ -117,6 +117,13 @@ def _mcp_content_trust_check(tool_name: str, mmd_content: str) -> str | None:
     tier = _TOOL_RISK.get(tool_name, "read")
     if tier == "read" or not mmd_content:
         return None
+    try:  # TAchannel stamp (CH-1b): observe mode records, enforce mode may refuse
+        from chatbot.adapters.channel import ChannelRefused, stamp
+        stamp(mmd_content.encode("utf-8", "replace"), channel="mcp", fmt="mmd", tool=tool_name)
+    except ChannelRefused as exc:
+        return f"TAchannel refused the artefact: {exc}. Tool call denied."
+    except Exception:
+        pass  # stamping must not break the tool in observe mode
     try:
         from chatbot.harness.governance import get_governance_adapter
         gov = get_governance_adapter()

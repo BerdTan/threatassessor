@@ -124,7 +124,7 @@ async def _run_taclaw_job(
         crawler = RepoCrawler()
         try:
             artifacts: List[CrawledArtifact] = await asyncio.get_event_loop().run_in_executor(
-                None, crawler.crawl, root
+                None, crawler.crawl, root, (target if target_type == "git_url" else "")
             )
         except Exception as exc:
             store.update(job.job_id, status="failed", error=f"Crawl failed: {exc}", progress=0)

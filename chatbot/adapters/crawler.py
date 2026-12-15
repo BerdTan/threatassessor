@@ -38,13 +38,18 @@ class CrawledArtifact:
     adapter: BaseAdapter
     content: bytes
     source_trust: str = "crawled"
+    envelope: dict | None = None  # TAchannel stamp (CH-1b)
 
 
 class RepoCrawler:
     """Walk a directory, detect adapters for each file, and merge graphs."""
 
-    def crawl(self, root: Path) -> List[CrawledArtifact]:
+    def crawl(self, root: Path, source_url: str = "") -> List[CrawledArtifact]:
         """Walk root recursively, returning artifacts where an adapter claims can_handle()."""
+        from chatbot.adapters.channel import ChannelRefused, stamp
+        import uuid
+
+        lineage = uuid.uuid4().hex  # one id ties every file of this crawl together
         artifacts: List[CrawledArtifact] = []
         seen_count = 0
 
@@ -71,7 +76,14 @@ class RepoCrawler:
             except ValueError:
                 continue  # no adapter claimed this file
 
-            artifacts.append(CrawledArtifact(path=file_path, adapter=adapter, content=content))
+            try:
+                env = stamp(content, channel="repo-crawl", fmt=file_path.suffix.lstrip(".") or "unknown",
+                            lineage_id=lineage, filename=file_path.name,
+                            source_url=source_url, fetched_by_ta=bool(source_url)).as_dict()
+            except ChannelRefused as exc:
+                logger.warning("TAchannel: refused %s: %s", file_path.name, exc)
+                continue
+            artifacts.append(CrawledArtifact(path=file_path, adapter=adapter, content=content, envelope=env))
             seen_count += 1
             logger.debug("TAclaw: found %s via %s", file_path.name, type(adapter).__name__)
 

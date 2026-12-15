@@ -115,6 +115,14 @@ class BrainGuardian:
 
     def ingest_guard(self, ground_truth: dict) -> tuple:
         """Return (True, 'ok') or (False, reason) for an instance being ingested."""
+        try:  # TAchannel stamp (CH-1b): the ingest door gets an envelope too
+            import json as _json
+            from chatbot.adapters.channel import ChannelRefused, stamp
+            stamp(_json.dumps(ground_truth, sort_keys=True, default=str).encode(), channel="brain-ingest", fmt="json")
+        except ChannelRefused as exc:
+            return False, f"TAchannel refused: {exc}"
+        except Exception:
+            pass
         source = ground_truth.get("metadata", {}).get("generated_by", "")
         if source in self.BLOCKED_SOURCES:
             return False, f"circular ingest blocked: generated_by={source}"

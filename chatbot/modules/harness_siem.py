@@ -52,6 +52,9 @@ class SiemEmitter:
         try:
             import urllib.request
             payload = json.dumps(asdict(event)).encode()
+            from chatbot.adapters.channel import gate_post
+            if not gate_post(self.webhook_url, payload, "siem-webhook"):
+                return
             req = urllib.request.Request(
                 self.webhook_url,
                 data=payload,

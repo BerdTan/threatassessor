@@ -1,0 +1,33 @@
+# TAchannel allowlist (CH-1, Entry 315). Every artefact enters through a named channel.
+# mode: observe  = stamp and record, never refuse (default while CH-1 is measured)
+#       enforce  = refuse an unknown or disabled channel, an oversize artefact, and any
+#                  stamp that cannot be recorded (fail closed), unless breakglass is active.
+# breakglass copies the DR-1 rules (reason required, expiry within 24h, every use logged).
+mode: observe
+breakglass:
+  enabled: false
+  reason: ""
+  expires: ""
+channels:
+  artifact-upload: {enabled: true, authorised_by: api-key, max_bytes: 10485760}
+  repo-crawl:      {enabled: true, authorised_by: api-key, max_bytes: 10485760, fetch_hosts: [github.com, gitlab.com, bitbucket.org]}
+  mcp:             {enabled: true, authorised_by: mcp-client, max_bytes: 10485760}
+  brain-ingest:    {enabled: true, authorised_by: operator, max_bytes: 52428800}
+  cli:             {enabled: true, authorised_by: operator, max_bytes: 10485760}
+  # Outbound (CH-4, TAchannel:out). allowed_hosts [] = refuse every network destination in
+  # enforce mode until an operator lists one; absent = local only, no host check.
+  siem-webhook:    {enabled: true, direction: out, authorised_by: operator-config, max_bytes: 1048576, allowed_hosts: []}
+  event-webhook:   {enabled: true, direction: out, authorised_by: operator-config, max_bytes: 1048576, allowed_hosts: []}
+  ta-export:       {enabled: true, direction: out, authorised_by: api-key, max_bytes: 52428800}
+
+# PRIORITY (CH-3): first matching rule wins, else `default`. Deterministic, no model.
+# Priority says how soon to act on an artefact, never how bad it is. Match keys (all optional,
+# all must hold): channel, format (list), grade_at_least (a number: 4 is the weakest grade),
+# size_over (bytes). This starter table is the author's guess; tune it from the observe log.
+priority:
+  default: normal
+  rules:
+    - {when: {channel: mcp}, priority: high, why: "an agent is waiting on the answer"}
+    - {when: {channel: artifact-upload, format: [tf, yaml, yml]}, priority: high, why: "IaC is what gets deployed"}
+    - {when: {channel: repo-crawl, size_over: 262144}, priority: low, why: "large crawled files are slow and rarely decisive"}
+    - {when: {channel: brain-ingest}, priority: low, why: "ingest is not time-critical"}
