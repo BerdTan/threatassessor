@@ -26,7 +26,7 @@ Read this file at the start of every session. After any significant decision abo
 
 **Not taking:** its scoring, status and coverage numbers.
 
-**Limits.** A comparison from reading instructions is not a measurement; TM-3 exists to replace it. The toolkit's output must be converted to the TMbench spec to be scored, and that conversion is a judgement the post must state. Publish only after contacting the author; frame it as what each does best.
+**Limits.** A comparison from reading instructions is not a measurement; TM-3 exists to replace it. The toolkit's output must be converted to the TMbench spec to be scored, and that conversion is a judgement the post must state. The author does not intend to contact the toolkit's author (2026-12-15): the post uses only public text and what we ran ourselves, and frames it as what each does best. Check the toolkit's licence (the README says MIT) before quoting.
 
 **Principles audit.** P1: CV-1 reuses TAclaw's crawl, TT-1 reuses ta-export. P3: matching is code. P6: claims stay graded ("could not check" over a guess).
 
