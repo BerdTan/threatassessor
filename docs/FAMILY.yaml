@@ -52,7 +52,7 @@ members:
   - {name: TAfleet, branch: Act, kind: agent, status: building, roadmap: ["H[0-9]*", "CB-*", "FL-*", HP-1], entries: [226, 312], needs: [TAfirewall, TAbroker, TAllm],
      skills: [check-managed-agents],
      modules: [base.py, registry.py, tool_registry.py, harness.py]}
-  - {name: TAclaw, branch: Act, kind: agent, status: built, needs: [TAsip, TAengine, TAfirewall, TAchannel],
+  - {name: TAclaw, branch: Act, kind: agent, status: built, roadmap: [CV-*], needs: [TAsip, TAengine, TAfirewall, TAchannel],
      skills: [taclaw, taclaw-swarm, check-jev],
      modules: [taclaw_investigator.py]}
   - {name: TAgym, branch: Prove, kind: gym, status: built, roadmap: [FW-A, FW-B, FW-C, FW-D], needs: [TAclaw, TAbrain, TAfleet],
@@ -73,9 +73,11 @@ members:
   - {name: TAfamily, branch: Know, kind: housekeeping, status: building, roadmap: [FM-*], skills: [tafamily], needs: [SAYP]}
   - {name: TAfactory, branch: Grow, kind: agent, status: idea, roadmap: [FY-1], entries: [224], needs: [TAfleet, TAfamily]}
   - {name: TAreference, branch: Assess, kind: tool, status: planned, roadmap: [AR-*], needs: [TAdetect, TAexport]}
-  - {name: TApackaging, branch: Grow, kind: tool, status: idea, roadmap: [PK-1, PK-2, LS-1], needs: [TAgate, TAclaw]}
+  - {name: TApackaging, branch: Grow, kind: tool, status: idea, roadmap: [PK-1, PK-2, PK-3, LS-1], needs: [TAgate, TAclaw]}
+  # Added by Entry 317: from reading an outside toolkit.
+  - {name: TAtests, branch: Act, kind: tool, status: planned, roadmap: [TT-1], entries: [317], needs: [TAexport, TAclaw]}  # threat + control -> proposed security test
   # Added by Entry 316: guards the hand-written code map.
-  - {name: TAdrift, branch: Prove, kind: watch, status: built, roadmap: [DF-*], entries: [316], needs: [TAfamily]}  # tafamily.py --drift vs docs/FAMILY.drift.json
+  - {name: TAdrift, branch: Prove, kind: watch, status: built, roadmap: [DF-*], entries: [316, 317], needs: [TAfamily]}  # tafamily.py --drift vs docs/FAMILY.drift.json
   # Added by Entry 315:
   - {name: TAchannel, branch: Assess, kind: tool, status: planned, roadmap: [CH-*], entries: [315], needs: [TAsip]}  # in-face: envelope, allowlist, provenance grade, priority tag; out-face is an extension
   - {name: TAllm, branch: Assess, kind: tool, status: built, entries: [315]}  # root: model gateway (providers, client, rate limit); every model call goes through it

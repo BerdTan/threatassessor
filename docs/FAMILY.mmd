@@ -35,6 +35,7 @@ flowchart BT
     TAgate["TAgate\nbuilt"]
     TAmcp["TAmcp\nbuilt"]
     TAresearcher["TAresearcher\nplanned"]
+    TAtests["TAtests\nplanned"]
   end
   subgraph Know
     SAYP["SAYP\nplanned"]
@@ -110,6 +111,8 @@ flowchart BT
   TAskillgym --> TAdocs
   TAskillmaster --> TAexport
   TAskillmaster --> TAfamily
+  TAtests --> TAclaw
+  TAtests --> TAexport
   TAwatch --> TAbrain
   TAwatch --> TAdetect
   TMbench --> TAexport
@@ -148,3 +151,4 @@ flowchart BT
   style TAreference stroke-dasharray: 4 3
   style TAresearcher stroke-dasharray: 4 3
   style TAskillmaster stroke-dasharray: 4 3
+  style TAtests stroke-dasharray: 4 3

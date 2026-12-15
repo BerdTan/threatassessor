@@ -4,6 +4,32 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 317 — Learn from an outside toolkit, and a head-to-head (2026-12-15)
+
+**Date:** 2026-12-15  
+**Status:** Design intent. Nothing built: CV-1, TT-1, DF-3, PK-3, TM-3, BL-6 are on the roadmap.
+
+**Prompted by** the author, who found josemlopez/threat-modeling-toolkit (a Claude Code plugin of nine prose skills: init, threats, verify, compliance, report, drift, tests, status, full) and asked how TA fares and what is worth learning.
+
+**What I read** the README and the nine `SKILL.md` files only. Not read: its `shared/`, `TEST/results/`, `docs/`. Not run. So everything below describes its instructions, not its output.
+
+**Where TA is ahead (from the text):** TA's engine, gates and checkers are code; the toolkit's skills are instructions for a model, and its severity, control status and coverage figures have no stated formula. It has no benchmark or claim check that I found, and its own report template contradicts its scoring scale (8.5/10 against a 1-25 scale).
+
+**Where it is ahead:** a one-command install; controls checked against code with file and line evidence; tests generated from threats; a baseline diff of the threat model; one command for the chain.
+
+**Decided to take**
+- CV-1 controls in code with evidence (deterministic matching, "could not check" allowed), a TAclaw job.
+- TT-1 TAtests, a new Act member: threat plus control to a proposed test, only where CV-1 found the control.
+- DF-3 TAdrift for assessments, same baseline idea as the code map.
+- PK-3 one-command install, under TApackaging.
+- TM-3 head-to-head on one shared small app, scored by tmbench-check against the same spec; BL-6 the blog, gated on TM-3 having a result.
+
+**Not taking:** its scoring, status and coverage numbers.
+
+**Limits.** A comparison from reading instructions is not a measurement; TM-3 exists to replace it. The toolkit's output must be converted to the TMbench spec to be scored, and that conversion is a judgement the post must state. Publish only after contacting the author; frame it as what each does best.
+
+**Principles audit.** P1: CV-1 reuses TAclaw's crawl, TT-1 reuses ta-export. P3: matching is code. P6: claims stay graded ("could not check" over a guess).
+
 ### Entry 316 — TAdrift (guard the hand-written code map) and hard vs soft `needs` (2026-12-15)
 
 **Date:** 2026-12-15  

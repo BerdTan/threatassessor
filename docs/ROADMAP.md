@@ -60,6 +60,15 @@ First check whether managed-agent model-calling paths are spend-gated; apply Ent
 - [CH-4b] todo | TAchannel:out, remaining: stamp the OutboundGate verdict and the REST/MCP export responses, route RS-1 fetches through it, set real `allowed_hosts` for siem-webhook and event-webhook before enforce (empty list refuses every network destination), and fold harness_siem and sinks webhook code into one sender instead of three | chatbot/harness/stages.py + chatbot/api/routes/reports.py | needs: CH-1c | adr: 315
 - [CH-5] todo | Channel quality score: per channel, share of artefacts whose findings held up (Brier-style); use it to prioritise and improve channels | chatbot/modules/ | needs: CH-2b,FW-D | adr: 315
 
+## Learn from an outside toolkit (added 2026-12-15, Entry 317)
+
+- [CV-1] todo | Controls in code, with evidence: for each control TA claims, find it in the repo TAclaw crawled and record file and line; deterministic matching (named patterns per control class), status implemented/partial/missing, and a "could not check" outcome instead of a guess | chatbot/agents/managed/taclaw_investigator.py + chatbot/adapters/ | needs: — | adr: 317
+- [TT-1] todo | TAtests: turn a ta-export threat plus its control into a runnable security test (pytest first, jest later); only for threats whose control has CV-1 evidence; generated tests are proposed, never auto-added | scripts/ + .claude/skills/ | needs: CV-1 | adr: 317
+- [DF-3] todo | TAdrift for assessments: save a baseline of one architecture's ta-export (threat ids, control status, gate) and diff the next run; a lost control or a new critical threat is an error, a reworded one is not | .claude/skills/tafamily/ + chatbot/modules/ta_exporter.py | needs: DF-2 | adr: 317
+- [PK-3] todo | One-command install for outside users (plugin-style) of whatever PK-1 finds can stand alone; first target is the ta gate CLI plus a check skill; measure time from nothing to first result | taclaw/ + packaging | needs: PK-1 | adr: 317
+- [TM-3] todo | Head-to-head on a shared target: run the josemlopez threat-modeling-toolkit skills and TA on the same small app (its TEST/simple-app), score both with tmbench-check against the same spec; publish method, spend and limits; their sample outputs are not evidence, run it; their output needs converting to the threatmodel/0.1 spec first, state how; contact the author before publishing | scripts/tmbench/ | needs: — | adr: 317
+- [BL-6] todo | Blog: match vs the outside toolkit, framed as win-win (what each does best, what we took, what they could take); gated on TM-3 having a measured result; first person; do not draft before then | docs/blog/drafts/ | needs: TM-3 | adr: 317
+
 ## Backlog (not priority)
 - [V-1] todo | Verifier source-existence check: a claim's cited Entry / commit / test / file must exist (enforcement side of PRINCIPLES #10) | scripts/validation/ + taprover | needs: TP-1
 - [V-2] todo | More --prove-docs claim types: route counts (18 spend routes), rule counts (74 DETECT) against code | taprover | needs: V-1
