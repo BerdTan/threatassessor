@@ -9,6 +9,7 @@ Status `review` = a blog draft the author is reading; shown in its own section, 
 """
 
 import re
+import sys
 import time
 from pathlib import Path
 
@@ -39,15 +40,69 @@ def parse_roadmap(text: str) -> list[dict]:
         fields = [f.strip() for f in m.group(3).split("|")]
         label = fields[0] if fields else ""
         hint = fields[1] if len(fields) > 1 else ""
-        needs, adrs = [], []
+        needs, adrs, why = [], [], []
         for f in fields[2:]:
             if f.startswith("needs:"):
                 needs = [x.strip() for x in f[6:].split(",") if x.strip() and x.strip() != "—"]
             elif f.startswith("adr:"):
                 adrs = [int(x) for x in re.findall(r"\d+", f)]
+            elif f.startswith("why:"):
+                why = [x.strip() for x in f[4:].split(",") if x.strip()]
         items.append({"id": m.group(1), "status": m.group(2), "label": label,
-                      "hint": hint, "needs": needs, "adrs": adrs, "section": section})
+                      "hint": hint, "needs": needs, "adrs": adrs, "why": why, "section": section})
     return items
+
+
+WHY_WORDS = {"cap", "adopt", "innov", "blog"}
+
+
+def unblocks(items: list[dict]) -> dict[str, int]:
+    """Transitive count of open items that wait on each item (from `needs:` ids only)."""
+    ids = {i["id"] for i in items}
+    rev: dict[str, set] = {}
+    for i in items:
+        for n in i["needs"]:
+            if n in ids and n != i["id"]:
+                rev.setdefault(n, set()).add(i["id"])
+
+    def down(x, seen):
+        for d in rev.get(x, ()):
+            if d not in seen:
+                seen.add(d)
+                down(d, seen)
+        return seen
+    return {i["id"]: len(down(i["id"], set())) for i in items}
+
+
+def criteria(item: dict, ub: int) -> dict:
+    """Family is computed (it unblocks something); the rest are the author's tags in `why:`."""
+    w = item["why"]
+    return {"family": ub > 0, "blog": [x for x in w if x not in WHY_WORDS] + (["self"] if "blog" in w else []),
+            "cap": "cap" in w, "adopt": "adopt" in w, "innov": "innov" in w}
+
+
+def rank_view(items: list[dict]) -> str:
+    ub = unblocks(items)
+    rows = []
+    for i in items:
+        c = criteria(i, ub[i["id"]])
+        score = sum([c["family"], bool(c["blog"]), c["cap"], c["adopt"], c["innov"]])
+        rows.append((score, ub[i["id"]], i, c))
+    rows.sort(key=lambda r: (-r[0], -r[1], r[2]["id"]))
+    out = ["**Ranked by criteria** (F family = unblocks something, computed; B blog it feeds; C capability; A adoption; I innovation; "
+           "tags are the author's, in `why:`)", "", "  score  ID      F  B  C  A  I  unblocks  feeds"]
+    for score, u, i, c in rows:
+        if i["status"] == "review":
+            continue
+        feeds = ",".join(x for x in c["blog"] if x != "self") or ("is a blog" if c["blog"] else "")
+        out.append(f"  {score}      {i['id']:<7} {'F' if c['family'] else '.'}  {'B' if c['blog'] else '.'}  "
+                   f"{'C' if c['cap'] else '.'}  {'A' if c['adopt'] else '.'}  {'I' if c['innov'] else '.'}  {u:<9} {feeds}")
+    orphans = [i["id"] for s_, u, i, c in rows if s_ == 0]
+    thin = [i["id"] for s_, u, i, c in rows if s_ == 1 and not c["family"] and not c["blog"]]
+    out.append("")
+    out.append("**Orphans (meet no criterion, unblock nothing):** " + (", ".join(orphans) or "none"))
+    out.append("**Single-criterion only, no blog and nothing waits on them:** " + (", ".join(thin) or "none"))
+    return "\n".join(out)
 
 
 def extract_recent_decisions(decisions: str, max_sessions: int = 2) -> list[str]:
@@ -156,6 +211,8 @@ def main() -> None:
         if ready["hint"] and ready["hint"] != "—":
             lines.append(f"  → {ready['hint']}")
 
+    if "--rank" in sys.argv:
+        lines = [rank_view(items)]
     print("\n".join(lines))
 
 

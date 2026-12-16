@@ -36,3 +36,7 @@ Also: `--isolate NAME` prints what stops if a member or extension is taken out a
 
 - `tafamily.py --drift` compares the hand-written `code:` map with `docs/FAMILY.drift.json`. Lost, re-owned or vanished placements are errors; new files are info. After a deliberate change run `--drift --update` and commit the baseline.
 - `soft: [..]` on a member marks needs that only degrade it. `--isolate` follows hard needs only and lists the degraded ones. Tag a need soft only when you can say what still works without it.
+
+## Criteria tags (Entry 319)
+
+Roadmap lines carry `| why: cap,adopt,innov,BL-n`. The checker errors on an unknown id and warns on an orphan (no tag, nothing waits on it). `python3 .claude/skills/recall/scripts/recall.py --rank` prints the ranked table and lists orphans. Tags are the author's call.

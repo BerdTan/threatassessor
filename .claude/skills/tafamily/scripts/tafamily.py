@@ -122,6 +122,17 @@ def main():
 
     orphan_scan("skill", skills, "skills", "skills")
     orphan_scan("roadmap item", [i["id"] for i in items], "roadmap", "ROADMAP.md")
+
+    # Criteria tags (Entry 319): every open item says why it exists. Family is computed from needs.
+    ub = recall.unblocks(items)
+    ids = {i["id"] for i in items}
+    for i in items:
+        bad = [t for t in i["why"] if t not in recall.WHY_WORDS and t not in ids]
+        if bad:
+            add("error", i["id"], f"why: names {bad}, which are not cap/adopt/innov/blog or a roadmap id")
+        c = recall.criteria(i, ub[i["id"]])
+        if not (c["family"] or c["blog"] or c["cap"] or c["adopt"] or c["innov"]):
+            add("warn", i["id"], "orphan: meets no criterion (unblocks nothing, feeds no blog, no cap/adopt/innov tag); tag it or drop it")
     orphan_scan("managed module", mods, "modules", "chatbot/agents/managed")
 
     adr_to_items = {}

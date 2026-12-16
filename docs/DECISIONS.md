@@ -4,6 +4,21 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 319 — Roadmap items carry criteria tags; orphans are surfaced (2026-12-16)
+
+**Date:** 2026-12-16  
+**Status:** Built (tags, `recall.py --rank`, checker warning). The tag values are a first draft.
+
+**Decided (author).** The roadmap is driven by the blogs: posts already written are the author's to publish; posts that still need development and evidence set what gets built. Each item should also augment the family, strengthen TA, make TA easier to adopt, and (author's addition) be innovation-driven.
+
+**Built.** A `why:` field on each roadmap line (`cap`, `adopt`, `innov`, `blog`, or the id of the blog it feeds). Family is not written: it is computed as "something waits on this item" from `needs:`. `recall.py --rank` prints a table (F B C A I, unblock count, which blog it feeds) and lists orphans. `tafamily.py` errors on a `why:` that names an unknown id and warns on an orphan. BL-7 (defence against an AI attacker, Entry 313) registered as a blog candidate gated on AS-1.
+
+**Limits.** The tags are Claude's first guess and the score is a count of criteria, not a weight: `cap` counts the same as `innov`. Unblock counts parse `needs:` ids only, so free text (such as "one of Entry 309 req 1 to 4 built") is not seen. First run: 4 orphans (V-3, LS-1, MX-3, SQ-1) left for the author to tag or drop.
+
+**Alternatives rejected.** A weighted numeric score (false precision with no data behind the weights). Writing the family tag by hand (it would drift from `needs:`). A separate priorities file (second source of truth).
+
+---
+
 ### Entry 318 — SAYP renamed TAYP (2026-12-16)
 
 **Date:** 2026-12-16  
