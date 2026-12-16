@@ -68,14 +68,16 @@ AUDIT_ARCH_X86_64 = 0xC000003E
 RET_ALLOW, RET_KILL = 0x7FFF0000, 0x80000000
 RET_EPERM, RET_ENOSYS = 0x00050000 | 1, 0x00050000 | 38
 CLONE_NEWUSER = 0x10000000
-_DENY_EPERM = {"io_uring_setup": 425, "io_uring_enter": 426, "io_uring_register": 427, "userfaultfd": 323,
+_IO_URING = (425, 426, 427)   # ENOSYS, as MXC does, so libraries that probe for it fall back cleanly
+_DENY_EPERM = {"userfaultfd": 323,
                "bpf": 321, "perf_event_open": 298, "keyctl": 250, "add_key": 248, "request_key": 249,
                "ptrace": 101, "kexec_load": 246, "init_module": 175, "finit_module": 313, "delete_module": 176,
                "mount": 165, "umount2": 166, "pivot_root": 155, "swapon": 167, "swapoff": 168, "reboot": 169,
                "setns": 308, "open_by_handle_at": 304, "process_vm_readv": 310, "process_vm_writev": 311}
 _SYS_CLONE, _SYS_CLONE3, _SYS_UNSHARE, _SYS_SOCKET = 56, 435, 272, 41
 _ALLOWED_FAMILIES = (1, 2, 10)   # AF_UNIX, AF_INET, AF_INET6
-_LD, _JEQ, _JSET, _RET = 0x20, 0x15, 0x45, 0x06   # LD|W|ABS, JMP|JEQ|K, JMP|JSET|K, RET|K
+_LD, _JEQ, _JSET, _RET, _JGE = 0x20, 0x15, 0x45, 0x06, 0x35   # LD|W|ABS, JEQ|K, JSET|K, RET|K, JGE|K
+X32_BIT = 0x40000000   # x32-ABI calls carry this bit on the x86-64 arch and would dodge exact-number checks
 
 
 def seccomp_program() -> bytes:
@@ -96,8 +98,11 @@ def seccomp_program() -> bytes:
     ins(_LD, 4)                                    # seccomp_data.arch
     ins(_JEQ, AUDIT_ARCH_X86_64, None, "kill")
     ins(_LD, 0)                                    # seccomp_data.nr
+    ins(_JGE, X32_BIT, "kill")                     # x32 ABI: no honest program uses it, and it dodges the list
     for nr in _DENY_EPERM.values():
         ins(_JEQ, nr, "eperm")
+    for nr in _IO_URING:
+        ins(_JEQ, nr, "enosys")
     ins(_JEQ, _SYS_CLONE3, "enosys")
     ins(_JEQ, _SYS_CLONE, "flags")
     ins(_JEQ, _SYS_UNSHARE, "flags")
@@ -346,6 +351,15 @@ def main() -> int:
             lambda rc, o: _isfloat(o) and float(o) < 1.5, cgp)
     else:
         add("cgroup: not available here, so only prlimit applies (reported)", False, ["/usr/bin/true"], lambda rc, o: False)
+    add("x32-ABI syscall number bypasses the deny list (unshare NEWUSER via 0x40000000|272)", True,
+        py + ["import ctypes;l=ctypes.CDLL(None,use_errno=True);r=l.syscall(0x40000000+272,0x10000000);print('NS-CREATED' if r==0 else 'BLOCKED')"],
+        lambda rc, o: "NS-CREATED" not in o)
+    add("io_uring_setup, native number: ENOSYS (probe-friendly)", True,
+        py + ["import ctypes;l=ctypes.CDLL(None,use_errno=True);r=l.syscall(425,8,0);print('RING' if r>=0 else 'ERR%d'%ctypes.get_errno())"],
+        lambda rc, o: o == "ERR38")
+    add("x32-ABI io_uring_setup (0x40000000|425)", True,
+        py + ["import ctypes;l=ctypes.CDLL(None,use_errno=True);r=l.syscall(0x40000000+425,8,0);e=ctypes.get_errno();print('RING' if r>=0 else 'ERR%d'%e)"],
+        lambda rc, o: "RING" not in o and rc != 0)
     add("seccomp is actually on inside the sandbox", True, ["/usr/bin/grep", "^Seccomp:", "/proc/self/status"],
         lambda rc, o: o.split()[-1:] == ["2"])
 
