@@ -47,6 +47,7 @@ members:
   - {name: TAfirewall, branch: Guard, kind: guard, status: building, roadmap: [FW-H, DR-1], entries: [264, 304], needs: [TAbroker, TAdetect], soft: [TAdetect],  # the spend gate is fail-closed on its own
     
      skills: [aisurface-audit, tmeval, harden-audit, mcp-audit, skill-audit, check-skills, health-audit, check-deprecation]}
+  - {name: TAsandbox, branch: Guard, kind: guard, status: planned, roadmap: [SB-1], entries: [321], needs: [TAfirewall]}  # runs code TA did not write; nothing needs it until code mode exists
   - {name: TAhoney, branch: Guard, kind: guard, status: planned, roadmap: [HT-1, HT-2], entries: [305, 313], needs: [TAfirewall, TAfleet]}
   - {name: TAattacksim, branch: Guard, kind: guard, status: planned, roadmap: [AS-1, AS-2, DT-AI], entries: [313], needs: [TAhoney, TAmcp, TAdetect]}
   - {name: TAfleet, branch: Act, kind: agent, status: building, roadmap: ["H[0-9]*", "CB-*", "FL-*", HP-1], entries: [226, 312], needs: [TAfirewall, TAbroker, TAllm],

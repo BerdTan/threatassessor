@@ -4,6 +4,34 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 321 — TAsandbox: a place to run code TA did not write (SB-1); Omnigent comparison narrowed (FL-7) (2026-12-16)
+
+**Date:** 2026-12-16  
+**Status:** Design intent. Nothing built; SB-1 step 1 is a feasibility spike.
+
+**Prompted by** the author: Omnigent has changed since the June assessment, Microsoft has released MXC, and TA needs its own sandbox for execution or "code mode" in the managed agents.
+
+**Read this session (subagents read the pages; I did not run either tool).**
+- **Omnigent** (omnigent-ai/omnigent): now v0.26.0, "alpha", Apache-2.0, Python 3.12+, Node 22, weekly to biweekly releases (the June entry assessed v0.3.0). Sandbox: bubblewrap on Linux (the README calls it mandatory for wrappers), seatbelt on macOS, and on Windows only a Job Object with no filesystem or network isolation. Its `enforce_sandbox` policy has sandbox_type, allow_network, read/write paths and env_passthrough; v0.24.0 notes say harnesses now refuse sandbox policies they cannot enforce. Verdicts are ALLOW, DENY, ASK, layered session, agent, server. `cost_budget` is a downgrade gate, not a hard stop. Not read: its telemetry page (the README summary says anonymised usage data is collected by default), the ask pause/resume flow, whether the sandbox works without the rest of the system.
+- **MXC** (microsoft/mxc, "Microsoft eXecution Container"): MIT, built for "untrusted code (model output, plugins, and tools)", an SDK you build into your app. Backends: Bubblewrap (Linux default), Seatbelt (macOS), ProcessContainer (Windows 11), plus experimental microVM and others. Filesystem path lists and network egress policy (`default: deny` in the sample). SDKs for Rust, .NET and Node; no Python SDK stated. v1.0.0 on 2026-10-07, v1.2.0 on 2026-12-05. Telemetry on Windows only. SECURITY.md states no guarantees and no threat model was found. Not read: docs/backends, containment-policy, telemetry, schema.
+
+**Decided (author direction, my design).**
+- **TAsandbox** is a Guard-branch member, SB-1 on the roadmap. One place where TA runs code it did not write: a managed agent's generated code, TAclaw's TT-1 tests, an outside attacker tool (AS-2). Policy deny by default for network, explicit path lists, no inherited secrets, limits on time and resources. Each run gets a verdict recorded by DR-1.
+- **Fail closed.** If the isolation the policy asks for cannot be enforced on this machine, the run is refused. Never run unisolated (the same rule Omnigent adopted in v0.24.0).
+- **Step 1 is a spike, not a build:** can bubblewrap run on this WSL2 box at all, and does MXC or direct bwrap fit better behind one small TA interface. Decide after reading MXC's backend, policy, threat-model and telemetry docs.
+- **AS-2 now needs SB-1:** an outside offensive tool is run inside the sandbox, never on the bare host. This delays AS-2.
+- **FL-7 narrowed** to three questions: how its sandbox policy and refuse-if-unenforceable rule could be borrowed without its server; how an ASK pause and resume works (for CB-3); what its layered policies do that DR-1 plus the spend gate do not. Still comparison only, scratch directory, no real keys, after reading its telemetry page. The June decision not to integrate stands.
+
+**Edges not added yet.** TAfleet, TAclaw and TAattacksim do not `need` TAsandbox until code mode exists; adding hard edges now would make a planned member a dependency of built ones. TAsandbox needs TAfirewall (verdicts, DR-1).
+
+**Principles audit.** P5, P7: the sandbox contains and records, it does not decide what to run. P3: policy is data and the check is code. P6: claims say "ran inside bubblewrap with this policy", never "safe", since neither tool states a security guarantee.
+
+**Limits.** Isolation on WSL2 is untested. Neither tool's security properties are verified by us; MXC has no stated threat model. Omnigent's Windows mode gives no filesystem or network isolation, which matters because this author's host is Windows.
+
+**Alternatives rejected.** Adopting Omnigent as the runtime (the June reasons stand, and it needs Python 3.12). Building our own isolation from scratch (an OS-level sandbox is hard to get right and both outside tools exist). Running AS-2 on the bare host.
+
+---
+
 ### Entry 320 — Orphan clean-up: SQ-1 tagged, V-3 dropped, LS-1 and MX-3 turned into spikes (2026-12-16)
 
 **Date:** 2026-12-16  
