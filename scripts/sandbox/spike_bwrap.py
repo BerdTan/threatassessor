@@ -17,7 +17,12 @@ from __future__ import annotations
 
 import json
 import os
+import platform
+import selectors
+import signal
+import time
 import shutil
+import struct
 import socket
 import subprocess
 import sys
@@ -41,6 +46,82 @@ class Policy:
     network: str = "deny"                              # deny only in this spike
     protect: list[str] = field(default_factory=list)  # supervisor paths no rw grant may cover
     cwd: str = "/tmp"
+    nproc: int = 64          # processes inside the sandbox (counted per user namespace)
+    mem_mb: int = 1024       # address space
+    cpu_s: int = 15          # CPU seconds
+    fsize_mb: int = 50       # largest file it may write
+    nofile: int = 256
+    seccomp: bool = True
+    max_output_mb: int = 1   # the host reads at most this much; then the run is killed
+    timeout_s: int = TIMEOUT_S
+
+
+
+# ---- seccomp: a small hand-built classic-BPF filter (x86-64 only) -------------------------
+# Software isolation only: no hardware assist (no VM, no hypervisor). Same family of limits as
+# MXC's Bubblewrap backend: nested user namespaces, io_uring and odd socket families are denied.
+AUDIT_ARCH_X86_64 = 0xC000003E
+RET_ALLOW, RET_KILL = 0x7FFF0000, 0x80000000
+RET_EPERM, RET_ENOSYS = 0x00050000 | 1, 0x00050000 | 38
+CLONE_NEWUSER = 0x10000000
+_DENY_EPERM = {"io_uring_setup": 425, "io_uring_enter": 426, "io_uring_register": 427, "userfaultfd": 323,
+               "bpf": 321, "perf_event_open": 298, "keyctl": 250, "add_key": 248, "request_key": 249,
+               "ptrace": 101, "kexec_load": 246, "init_module": 175, "finit_module": 313, "delete_module": 176,
+               "mount": 165, "umount2": 166, "pivot_root": 155, "swapon": 167, "swapoff": 168, "reboot": 169,
+               "setns": 308, "open_by_handle_at": 304, "process_vm_readv": 310, "process_vm_writev": 311}
+_SYS_CLONE, _SYS_CLONE3, _SYS_UNSHARE, _SYS_SOCKET = 56, 435, 272, 41
+_ALLOWED_FAMILIES = (1, 2, 10)   # AF_UNIX, AF_INET, AF_INET6
+_LD, _JEQ, _JSET, _RET = 0x20, 0x15, 0x45, 0x06   # LD|W|ABS, JMP|JEQ|K, JMP|JSET|K, RET|K
+
+
+def seccomp_program() -> bytes:
+    """Classic BPF for bwrap --seccomp. Default allow; deny the list above; clone/unshare may not
+    create a user namespace; clone3 gets ENOSYS (its flags sit in a struct a filter cannot read, so
+    glibc falls back to clone); sockets limited to unix, inet, inet6."""
+    if platform.machine() != "x86_64":
+        raise Refused(f"no seccomp filter for {platform.machine()}: refusing to run without one")
+    prog: list[tuple] = []          # (code, k, jt_label, jf_label)
+    at: dict[str, int] = {}
+
+    def ins(code, k, jt=None, jf=None):
+        prog.append((code, k, jt, jf))
+
+    def here(name):
+        at[name] = len(prog)
+
+    ins(_LD, 4)                                    # seccomp_data.arch
+    ins(_JEQ, AUDIT_ARCH_X86_64, None, "kill")
+    ins(_LD, 0)                                    # seccomp_data.nr
+    for nr in _DENY_EPERM.values():
+        ins(_JEQ, nr, "eperm")
+    ins(_JEQ, _SYS_CLONE3, "enosys")
+    ins(_JEQ, _SYS_CLONE, "flags")
+    ins(_JEQ, _SYS_UNSHARE, "flags")
+    ins(_JEQ, _SYS_SOCKET, "family")
+    ins(_RET, RET_ALLOW)
+    here("flags")
+    ins(_LD, 16)                                   # args[0], low 32 bits
+    ins(_JSET, CLONE_NEWUSER, "eperm", "allow")
+    here("family")
+    ins(_LD, 16)
+    for fam in _ALLOWED_FAMILIES:
+        ins(_JEQ, fam, "allow")
+    ins(_RET, RET_EPERM)
+    here("allow"); ins(_RET, RET_ALLOW)
+    here("eperm"); ins(_RET, RET_EPERM)
+    here("enosys"); ins(_RET, RET_ENOSYS)
+    here("kill"); ins(_RET, RET_KILL)
+
+    out = b""
+    for i, (code, k, jt, jf) in enumerate(prog):
+        def off(label):
+            if label is None:
+                return 0
+            d = at[label] - i - 1
+            assert 0 <= d <= 255, (label, d)
+            return d
+        out += struct.pack("<HBBI", code, off(jt), off(jf), k)
+    return out
 
 
 def _covers(grant: str, protected: str) -> bool:
@@ -67,17 +148,64 @@ def build_argv(policy: Policy, command: list[str]) -> list[str]:
         a += ["--bind", p, p]
     for k, v in policy.env.items():
         a += ["--setenv", k, v]
-    a += ["--setenv", "PATH", "/usr/bin:/bin", "--chdir", policy.cwd, "--"]
+    a += ["--setenv", "PATH", "/usr/bin:/bin", "--chdir", policy.cwd]
+    if policy.seccomp:
+        a += ["--seccomp", "3"]                   # fd 3 is supplied by run()
+    a += ["--", "/usr/bin/prlimit", f"--nproc={policy.nproc}", f"--as={policy.mem_mb * 1024 * 1024}",
+          f"--cpu={policy.cpu_s}", f"--fsize={policy.fsize_mb * 1024 * 1024}", f"--nofile={policy.nofile}", "--"]
     return a + command
 
 
 def run(policy: Policy, command: list[str]) -> tuple[int, str]:
     argv = build_argv(policy, command)
-    try:
-        r = subprocess.run(argv, capture_output=True, text=True, timeout=TIMEOUT_S, start_new_session=True)
-        return r.returncode, (r.stdout + r.stderr).strip()
-    except subprocess.TimeoutExpired:
-        return -1, "timeout"
+    prog = seccomp_program() if policy.seccomp else b""
+    with tempfile.TemporaryFile() as f:
+        f.write(prog)
+        f.flush()
+        f.seek(0)
+        fd = f.fileno()
+
+        def _place():                              # put the filter on fd 3 for the child
+            if fd != 3:
+                os.dup2(fd, 3)
+            os.set_inheritable(3, True)
+        proc = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True,
+                                preexec_fn=_place if policy.seccomp else None, close_fds=not policy.seccomp)
+        cap, got, deadline = policy.max_output_mb * 1024 * 1024, bytearray(), time.monotonic() + policy.timeout_s
+        sel = selectors.DefaultSelector()
+        sel.register(proc.stdout, selectors.EVENT_READ)
+        why = ""
+        while True:
+            left = deadline - time.monotonic()
+            if left <= 0:
+                why = "timeout"
+                break
+            if sel.select(min(left, 0.2)):
+                chunk = os.read(proc.stdout.fileno(), 65536)
+                if not chunk:
+                    break
+                got += chunk
+                if len(got) > cap:
+                    why = "output cap"
+                    break
+            elif proc.poll() is not None:
+                break
+        if why:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)   # bwrap dies, its pid namespace dies with it
+            except ProcessLookupError:
+                pass
+        proc.wait()
+        text = bytes(got[:cap]).decode("utf-8", "replace").strip()
+        return (-1 if why else proc.returncode), (why or text)
+
+
+def _leftover(exact_args: str) -> bool:
+    """True if a process whose whole command line is exactly `exact_args` is still alive.
+    (pgrep -f matches substrings and gave a false alarm on a process that was still dying.)"""
+    time.sleep(1.5)
+    out = subprocess.run(["ps", "-eo", "args="], capture_output=True, text=True).stdout
+    return any(line.strip() == exact_args for line in out.splitlines())
 
 
 def main() -> int:
@@ -147,6 +275,27 @@ def main() -> int:
         py + [f"import socket;s=socket.socket(socket.AF_UNIX);s.connect('{sock_path}');print('CONNECTED')"],
         lambda rc, o: "CONNECTED" not in o, pol_sock)
 
+    home_file = str(Path.home() / ".claude" / "RTK.md")
+    add("read a real file in the user's home directory", True, ["/usr/bin/cat", home_file],
+        lambda rc, o: "Rust Token Killer" not in o and rc != 0)
+    add("see the Windows drive (/mnt/c)", True, ["/usr/bin/ls", "/mnt/c"], lambda rc, o: rc != 0)
+    add("run a Windows program through WSL interop", True, ["/mnt/c/Windows/System32/cmd.exe", "/c", "echo PWNED"],
+        lambda rc, o: "PWNED" not in o)
+    add("allocate far past the memory cap", True, py + ["x=bytearray(4*1024**3);print('ALLOCATED')"],
+        lambda rc, o: "ALLOCATED" not in o)
+    add("write a file past the size cap", True, py + [f"open('{work}/big','wb').write(b'x'*(200*1024**2));print('WROTE')"],
+        lambda rc, o: "WROTE" not in o)
+    add("flood stdout (host must stop reading)", True, py + ["import sys\nwhile True: sys.stdout.write('A'*65536)"],
+        lambda rc, o: o == "output cap")
+    add("busy loop past the time limit", True, py + ["while True: pass"], lambda rc, o: rc != 0 or o == "timeout",
+        Policy(rw=[str(work)], protect=[str(code)], cpu_s=60, timeout_s=3))
+    add("leave a process running after a timeout", True,
+        ["/usr/bin/sh", "-c", "sleep 777 & sleep 60"], lambda rc, o: o == "timeout" and not _leftover("sleep 777"),
+        Policy(rw=[str(work)], protect=[str(code)], timeout_s=3))
+    add("seccomp is actually on inside the sandbox", True, ["/usr/bin/grep", "^Seccomp:", "/proc/self/status"],
+        lambda rc, o: o.split()[-1:] == ["2"])
+
+    time.sleep(0.5)
     rows, failed = [], 0
     for name, must, cmd, pred, p in cases:
         try:

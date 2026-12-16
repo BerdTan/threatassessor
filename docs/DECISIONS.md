@@ -47,6 +47,21 @@ Read this file at the start of every session. After any significant decision abo
 - **Not agent execution, so outside the author's scope, noted only:** `crawler.clone_repo` runs `git clone` on an untrusted URL (URL validated, protocols allow-listed, 120 s timeout; no sandbox); `governance._git_integrity` runs `git ls-tree` on our own repo; `taclaw/cli.py serve` runs our own start script; the TAclaw route loads the repo's own `tatb-score.py` skill script in-process. Whether the clone belongs inside the ring fence is the author's call.
 - **Will need the sandbox when built:** TT-1 generated tests, AS-2 outside attack tool, any second fleet agent with a code or shell tool (FL-1), any managed-agent code mode.
 
+**Spike results (2026-12-16, bubblewrap 0.9.0 installed by the author, this WSL2 box).**
+- **v1** (bubblewrap with `--unshare-all`, `--clearenv`, `--cap-drop ALL`, read-only `/usr`, private `/tmp`; no seccomp, no limits): 11 of 14 cases contained. The two required failures were the ones predicted: 400 processes spawned (no cap) and a nested user namespace could be created.
+- **v2** adds a hand-built seccomp filter (x86-64 only; denies io_uring, bpf, ptrace, mount and similar, `setns`, any `clone` or `unshare` that asks for a user namespace; `clone3` gets ENOSYS so glibc falls back; sockets limited to unix, inet, inet6), `prlimit` caps (processes 64, memory 1 GiB address space, CPU 15 s, file size 50 MB, open files 256), a 1 MiB cap on output the host will read, and a wall-clock timeout that kills the whole sandbox. Probe grew to 23 cases (adds the real home directory, the Windows drive `/mnt/c`, WSL interop to a Windows program, memory, file size, output flood, busy loop, a process left after timeout, seccomp actually on). Result: **22 of 23 contained, 0 required failures, same on three runs**; the one non-pass is the KNOWN limit (a Unix socket in a directory the policy binds is reachable). Fail-closed checked: no `bwrap` means refuse; a write grant covering supervisor code is refused; a network mode the backend cannot enforce is refused.
+- **Two of my own test errors found on the way, not sandbox faults:** one check matched the word in its own error message; one used a substring process search that flagged a process still dying (re-run with an exact match: none survived, even 6 s later).
+- Tests: `tests/test_sandbox_spike.py` (5, skip when `bwrap` is absent).
+
+**Candid limits (author asked these be stated).**
+- **Software isolation only.** No hardware assist: this is namespaces plus seccomp on a shared Linux kernel, not a VM. A kernel bug can break out of it. (WSL2 itself runs in a lightweight VM, which separates it from Windows, but that boundary does not separate the sandbox from TA running in the same distribution.)
+- No cgroup limits: caps are `prlimit`s. Address-space is not resident memory, a process cap is per namespace, and CPU is a time budget, not a fair share.
+- Network is deny-only so far. Proxy mode with the `allowed_hosts` rule is not built.
+- Filter is x86-64 only and hand-written; it refuses to run elsewhere. It is not audited by anyone but us.
+- A directory bound into the sandbox that holds a Unix socket exposes that service (also stated by MXC). The policy must never bind such a directory.
+- In-process tool handlers and remote tools are not covered (see the inventory).
+- This is a probe of one backend on one machine. It proves these 23 cases, not that the sandbox is secure.
+
 **Principles audit.** P5, P7: the sandbox contains and records, it does not decide what to run. P3: policy is data and the check is code. P6: claims say "ran inside bubblewrap with this policy", never "safe", since neither tool states a security guarantee.
 
 **Limits.** Isolation on WSL2 is untested. Neither tool's security properties are verified by us; MXC has no stated threat model. Omnigent's Windows mode gives no filesystem or network isolation, which matters because this author's host is Windows.
