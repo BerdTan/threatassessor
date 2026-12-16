@@ -38,7 +38,7 @@ flowchart BT
     TAtests["TAtests\nplanned"]
   end
   subgraph Know
-    SAYP["SAYP\nplanned"]
+    TAYP["TAYP\nplanned"]
     TAblog["TAblog\nbuilt"]
     TAdash["TAdash\nbuilt"]
     TAdocs["TAdocs\nbuilt"]
@@ -75,7 +75,7 @@ flowchart BT
   TAexport --> TAmoe
   TAfactory --> TAfamily
   TAfactory --> TAfleet
-  TAfamily --> SAYP
+  TAfamily --> TAYP
   TAfirewall --> TAbroker
   TAfirewall -. soft .-> TAdetect
   TAfleet --> TAbroker
@@ -104,7 +104,7 @@ flowchart BT
   TAprover --> TAexport
   TAreference --> TAdetect
   TAreference --> TAexport
-  TAresearcher --> SAYP
+  TAresearcher --> TAYP
   TAresearcher --> TAchannel
   TAresearcher --> TAfirewall
   TAresearcher --> TAfleet
@@ -139,7 +139,7 @@ flowchart BT
   TAperspective_casting -.-> TAperspective
   TAwatch_promptintel(["TAwatch:promptintel\nbest-effort"])
   TAwatch_promptintel -.-> TAwatch
-  style SAYP stroke-dasharray: 4 3
+  style TAYP stroke-dasharray: 4 3
   style TAagentbench stroke-dasharray: 4 3
   style TAattacksim stroke-dasharray: 4 3
   style TAchannel stroke-dasharray: 4 3

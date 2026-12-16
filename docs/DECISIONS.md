@@ -4,6 +4,19 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 318 — SAYP renamed TAYP (2026-12-16)
+
+**Date:** 2026-12-16  
+**Status:** Done (name only; SY-1 is still not built)
+
+**Decided (author).** SAYP becomes **TAYP** (TA Yellow Pages), so every family member carries the TA prefix. Entry 314 kept SAYP as "an established acronym"; the author reversed that, since it only appears in a few notes.
+
+**Changed.** `docs/FAMILY.yaml` (member and the `needs` of TAresearcher and TAfamily), `docs/FAMILY.mmd` (regenerated), `docs/ROADMAP.md` (SY-1, RS-1, FM-2 text), and the memory note. The roadmap ID stays SY-1. Entries 301 and 306 keep the old name as history; read SAYP there as TAYP.
+
+**Alternatives rejected.** Keep SAYP (the one member without the prefix). Rename the SY-1 ID too (breaks every reference for no gain).
+
+---
+
 ### Entry 317 — Learn from an outside toolkit, and a head-to-head (2026-12-15)
 
 **Date:** 2026-12-15  

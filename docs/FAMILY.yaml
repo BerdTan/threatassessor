@@ -68,9 +68,9 @@ members:
   - {name: TAskillmaster, branch: Know, kind: tool, status: planned, roadmap: [EX-*], entries: [224, 225], needs: [TAexport, TAfamily]}
   - {name: TAfutureview, branch: Prove, kind: watch, status: idea, roadmap: [FV-1], needs: [TAwatch, TAgym, TAbrain]}
   - {name: TAdatawatch, branch: Guard, kind: watch, status: planned, roadmap: [DW-1], needs: [TAfirewall, TAbrain]}
-  - {name: SAYP, branch: Know, kind: tool, status: planned, roadmap: [SY-1]}  # root: the map everything else can look up in
-  - {name: TAresearcher, branch: Act, kind: agent, status: planned, roadmap: [RS-1], entries: [306], needs: [TAfleet, SAYP, TAfirewall, TAchannel]}
-  - {name: TAfamily, branch: Know, kind: housekeeping, status: building, roadmap: [FM-*], skills: [tafamily], needs: [SAYP]}
+  - {name: TAYP, branch: Know, kind: tool, status: planned, roadmap: [SY-1]}  # root: the map everything else can look up in
+  - {name: TAresearcher, branch: Act, kind: agent, status: planned, roadmap: [RS-1], entries: [306], needs: [TAfleet, TAYP, TAfirewall, TAchannel]}
+  - {name: TAfamily, branch: Know, kind: housekeeping, status: building, roadmap: [FM-*], skills: [tafamily], needs: [TAYP]}
   - {name: TAfactory, branch: Grow, kind: agent, status: idea, roadmap: [FY-1], entries: [224], needs: [TAfleet, TAfamily]}
   - {name: TAreference, branch: Assess, kind: tool, status: planned, roadmap: [AR-*], needs: [TAdetect, TAexport]}
   - {name: TApackaging, branch: Grow, kind: tool, status: idea, roadmap: [PK-1, PK-2, PK-3, LS-1], needs: [TAgate, TAclaw]}
