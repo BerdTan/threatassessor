@@ -48,7 +48,7 @@ members:
     
      skills: [aisurface-audit, tmeval, harden-audit, mcp-audit, skill-audit, check-skills, health-audit, check-deprecation]}
   - {name: TAhoney, branch: Guard, kind: guard, status: planned, roadmap: [HT-1, HT-2], entries: [305, 313], needs: [TAfirewall, TAfleet]}
-  - {name: TAattacksim, branch: Guard, kind: guard, status: planned, roadmap: [AS-1, DT-AI], entries: [313], needs: [TAhoney, TAmcp, TAdetect]}
+  - {name: TAattacksim, branch: Guard, kind: guard, status: planned, roadmap: [AS-1, AS-2, DT-AI], entries: [313], needs: [TAhoney, TAmcp, TAdetect]}
   - {name: TAfleet, branch: Act, kind: agent, status: building, roadmap: ["H[0-9]*", "CB-*", "FL-*", HP-1], entries: [226, 312], needs: [TAfirewall, TAbroker, TAllm],
      skills: [check-managed-agents],
      modules: [base.py, registry.py, tool_registry.py, harness.py]}
@@ -73,7 +73,7 @@ members:
   - {name: TAfamily, branch: Know, kind: housekeeping, status: building, roadmap: [FM-*], skills: [tafamily], needs: [TAYP]}
   - {name: TAfactory, branch: Grow, kind: agent, status: idea, roadmap: [FY-1], entries: [224], needs: [TAfleet, TAfamily]}
   - {name: TAreference, branch: Assess, kind: tool, status: planned, roadmap: [AR-*], needs: [TAdetect, TAexport]}
-  - {name: TApackaging, branch: Grow, kind: tool, status: idea, roadmap: [PK-1, PK-2, PK-3, LS-1], needs: [TAgate, TAclaw]}
+  - {name: TApackaging, branch: Grow, kind: tool, status: idea, roadmap: [PK-1, PK-2, PK-3], needs: [TAgate, TAclaw]}
   # Added by Entry 317: from reading an outside toolkit.
   - {name: TAtests, branch: Act, kind: tool, status: planned, roadmap: [TT-1], entries: [317], needs: [TAexport, TAclaw]}  # threat + control -> proposed security test
   # Added by Entry 316: guards the hand-written code map.

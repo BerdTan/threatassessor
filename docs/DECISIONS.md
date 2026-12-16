@@ -4,6 +4,21 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 320 — Orphan clean-up: SQ-1 tagged, V-3 dropped, LS-1 and MX-3 turned into spikes (2026-12-16)
+
+**Date:** 2026-12-16  
+**Status:** Roadmap edit only; nothing built
+
+**Decided (author).** SQ-1 stays (Entries 243/244 hold real TMbench work, tagged cap and innov). V-3 dropped (the family graph covers the same ground and is checked by code). LS-1 (LangSmith spike) dropped and replaced by **AS-2**: one time-boxed run of an existing attacker tool against our own local target to capture real behaviour for AS-1 and DT-AI. MX-3 (Omnigent scratch experiment) replaced by **FL-7**: compare Omnigent's agent-harness model with our ManagedAgentHarness, including TAclaw.
+
+**Tension with Entry 313, noted.** Entry 313 says the author does not want the full offensive framework set up and that ARTEX is AGPL with use restrictions. AS-2 is allowed only as a capture: author approves each run, spend is capped, licences are read first, the tool is run and not vendored, and there is no standing install. DT-AI already says its thresholds rest on reported behaviour until a real-tool capture exists, so AS-2 is that capture.
+
+**Boundary kept.** The 2026-06-28 decision not to integrate Omnigent stands; FL-7 is a comparison in a scratch directory with no real keys, after its telemetry opt-out and licence are checked, and needs H13 so there is a built harness to compare.
+
+**Alternatives rejected.** Keeping a bare "LangSmith spike" with no stated reason. Running an attacker tool from inside the repo.
+
+---
+
 ### Entry 319 — Roadmap items carry criteria tags; orphans are surfaced (2026-12-16)
 
 **Date:** 2026-12-16  
