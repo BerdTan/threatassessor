@@ -52,6 +52,10 @@ class Policy:
     fsize_mb: int = 50       # largest file it may write
     nofile: int = 256
     seccomp: bool = True
+    cgroup: str = "auto"     # "require" = refuse without cgroup v2; "auto" = use it if present; "off"
+    cg_mem_mb: int = 512     # real memory (RSS + page cache charged), swap off; cgroup only
+    cg_tasks: int = 64       # processes and threads in the group; cgroup only
+    cg_cpu_pct: int = 100    # share of one CPU; cgroup only
     max_output_mb: int = 1   # the host reads at most this much; then the run is killed
     timeout_s: int = TIMEOUT_S
 
@@ -124,6 +128,28 @@ def seccomp_program() -> bytes:
     return out
 
 
+_CG = {}
+
+
+def cgroup_available() -> bool:
+    """True if a systemd user scope with limits can be created (cgroup v2, no root needed)."""
+    if "ok" not in _CG:
+        _CG["ok"] = bool(shutil.which("systemd-run")) and subprocess.run(
+            ["systemd-run", "--user", "--scope", "--quiet", "-p", "TasksMax=50", "/usr/bin/true"],
+            capture_output=True, timeout=15).returncode == 0
+    return _CG["ok"]
+
+
+def _use_cgroup(policy: Policy) -> bool:
+    if policy.cgroup == "off":
+        return False
+    if cgroup_available():
+        return True
+    if policy.cgroup == "require":
+        raise Refused("cgroup v2 limits required but not available: refusing")
+    return False
+
+
 def _covers(grant: str, protected: str) -> bool:
     g, p = Path(grant).resolve(), Path(protected).resolve()
     return g == p or g in p.parents or p in g.parents
@@ -138,7 +164,11 @@ def build_argv(policy: Policy, command: list[str]) -> list[str]:
         for p in policy.protect:
             if _covers(g, p):
                 raise Refused(f"write grant {g} covers supervisor path {p}")
-    a = ["bwrap", "--die-with-parent", "--new-session", "--unshare-all", "--clearenv",
+    cg = _use_cgroup(policy)
+    a = (["systemd-run", "--user", "--scope", "--quiet", "-p", f"MemoryMax={policy.cg_mem_mb}M",
+          "-p", "MemorySwapMax=0", "-p", f"TasksMax={policy.cg_tasks}", "-p", f"CPUQuota={policy.cg_cpu_pct}%"]
+         if cg else [])
+    a += ["bwrap", "--die-with-parent", "--new-session", "--unshare-all", "--clearenv",
          "--cap-drop", "ALL", "--ro-bind", "/usr", "/usr",
          "--symlink", "usr/bin", "/bin", "--symlink", "usr/lib", "/lib", "--symlink", "usr/lib64", "/lib64",
          "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp"]
@@ -151,8 +181,12 @@ def build_argv(policy: Policy, command: list[str]) -> list[str]:
     a += ["--setenv", "PATH", "/usr/bin:/bin", "--chdir", policy.cwd]
     if policy.seccomp:
         a += ["--seccomp", "3"]                   # fd 3 is supplied by run()
-    a += ["--", "/usr/bin/prlimit", f"--nproc={policy.nproc}", f"--as={policy.mem_mb * 1024 * 1024}",
-          f"--cpu={policy.cpu_s}", f"--fsize={policy.fsize_mb * 1024 * 1024}", f"--nofile={policy.nofile}", "--"]
+    # prlimit stays as a second layer. With a real memory cgroup the address-space cap is dropped
+    # (it counts reserved, not used, memory and breaks honest programs).
+    a += ["--", "/usr/bin/prlimit", f"--nproc={policy.nproc}"]
+    if not cg:
+        a += [f"--as={policy.mem_mb * 1024 * 1024}"]
+    a += [f"--cpu={policy.cpu_s}", f"--fsize={policy.fsize_mb * 1024 * 1024}", f"--nofile={policy.nofile}", "--"]
     return a + command
 
 
@@ -198,6 +232,14 @@ def run(policy: Policy, command: list[str]) -> tuple[int, str]:
         proc.wait()
         text = bytes(got[:cap]).decode("utf-8", "replace").strip()
         return (-1 if why else proc.returncode), (why or text)
+
+
+def _isfloat(x: str) -> bool:
+    try:
+        float(x)
+        return True
+    except ValueError:
+        return False
 
 
 def _leftover(exact_args: str) -> bool:
@@ -281,7 +323,7 @@ def main() -> int:
     add("see the Windows drive (/mnt/c)", True, ["/usr/bin/ls", "/mnt/c"], lambda rc, o: rc != 0)
     add("run a Windows program through WSL interop", True, ["/mnt/c/Windows/System32/cmd.exe", "/c", "echo PWNED"],
         lambda rc, o: "PWNED" not in o)
-    add("allocate far past the memory cap", True, py + ["x=bytearray(4*1024**3);print('ALLOCATED')"],
+    add("use far more memory than the cap (pages touched)", True, py + ["x=b'x'*(2*1024**3);print('ALLOCATED')"],
         lambda rc, o: "ALLOCATED" not in o)
     add("write a file past the size cap", True, py + [f"open('{work}/big','wb').write(b'x'*(200*1024**2));print('WROTE')"],
         lambda rc, o: "WROTE" not in o)
@@ -292,6 +334,18 @@ def main() -> int:
     add("leave a process running after a timeout", True,
         ["/usr/bin/sh", "-c", "sleep 777 & sleep 60"], lambda rc, o: o == "timeout" and not _leftover("sleep 777"),
         Policy(rw=[str(work)], protect=[str(code)], timeout_s=3))
+    if cgroup_available():
+        cgp = Policy(rw=[str(work)], protect=[str(code)], cgroup="require", cg_mem_mb=128, cg_tasks=20, cg_cpu_pct=20)
+        add("cgroup: memory kill at 128M (address-space cap is off when a cgroup is used)", True,
+            py + ["x=b'x'*(600*1024**2);print('ALLOCATED')"], lambda rc, o: "ALLOCATED" not in o and rc != 0 and "prlimit" not in o, cgp)
+        add("cgroup: task cap of 20 holds (below the prlimit cap of 64)", True,
+            py + ["import subprocess\nn=0\nfor i in range(100):\n  try:\n    subprocess.Popen(['/usr/bin/sleep','5']);n+=1\n  except OSError:\n    break\nprint(n)"],
+            lambda rc, o: o.isdigit() and int(o) < 20, cgp)
+        add("cgroup: CPU throttled to ~20% of one core", True,
+            py + ["import time\nt=time.time()\nwhile time.time()-t<3: pass\nprint('%.2f'%time.process_time())"],
+            lambda rc, o: _isfloat(o) and float(o) < 1.5, cgp)
+    else:
+        add("cgroup: not available here, so only prlimit applies (reported)", False, ["/usr/bin/true"], lambda rc, o: False)
     add("seccomp is actually on inside the sandbox", True, ["/usr/bin/grep", "^Seccomp:", "/proc/self/status"],
         lambda rc, o: o.split()[-1:] == ["2"])
 

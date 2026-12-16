@@ -42,3 +42,21 @@ def test_seccomp_program_is_whole_instructions():
 @pytest.mark.skipif(not shutil.which("bwrap"), reason="bwrap not installed")
 def test_every_required_case_is_contained():
     assert sb.main() == 0
+
+
+def test_cgroup_required_but_unavailable_refuses(monkeypatch):
+    mod = sb
+    monkeypatch.setattr(mod, "cgroup_available", lambda: False)
+    if mod.shutil.which("bwrap") is None:
+        pytest.skip("bwrap not installed")
+    with pytest.raises(mod.Refused):
+        mod.build_argv(mod.Policy(cgroup="require"), ["/usr/bin/true"])
+
+
+def test_cgroup_auto_falls_back_to_prlimit_address_space(monkeypatch):
+    mod = sb
+    monkeypatch.setattr(mod, "cgroup_available", lambda: False)
+    if mod.shutil.which("bwrap") is None:
+        pytest.skip("bwrap not installed")
+    argv = mod.build_argv(mod.Policy(cgroup="auto"), ["/usr/bin/true"])
+    assert "systemd-run" not in argv and any(a.startswith("--as=") for a in argv)
