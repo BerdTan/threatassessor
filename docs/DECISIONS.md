@@ -4,6 +4,31 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 322 — CI/CD secret-theft rules from SafeDep "ARTEX in the wild" (DETECT-SCT-008..011); behavioural traces held back for DT-AI (2026-12-17)
+
+**Date:** 2026-12-17  
+**Status:** Rules, scenarios and tests built (78 rules, 72 scenarios). Flags have no deriver yet (CI-1).
+
+**Prompted by** the author: another article on ARTEX, and whether it helps TA fingerprint such tooling. Source: SafeDep, "ARTEX in the wild" (2026-12-16), read by a subagent in full. It is one vendor's write-up; TA verified none of it. Attribution to ARTEX rests on SafeDep's match of a worker path pattern to ARTEX source, and the article says a person may still have approved each step.
+
+**What the article reports.** An AI agent pushed about six unsigned commits straight to the default branch of PKU-Alignment/safe-rlhf under a stolen past-contributor identity, then ran secret-dumping workflows on a self-hosted runner. Secrets went to disk on the runner, so nothing appeared in the public log and deleting the run does not remove them. Test repos tried exchanging GitHub OIDC tokens for cloud credentials. ARTEX has no GitHub Actions module and SafeDep found no flaw in ARTEX; the attacker used general tools.
+
+**Decided.**
+- **Four design-time rules, domain SCT, severity High** (the configuration that made the reported attack possible, not the attacker): SCT-008 self-hosted runner not scoped to named repos; SCT-009 workflows can reach all secrets (secrets: inherit, no protected environment); SCT-010 CI OIDC trust with a wildcard subject; SCT-011 workflow files changeable without review. Technique tags T1195, T1078, T1552, T1528 are my mapping, not the article's (it gives none); check with /taprover before relying on them.
+- **Behavioural and name traces are not rules.** The path /app/data/tasks/N/iN/raw/, runner labels ending in a long number, branch or file names of the form iN or tmp-N, and a branch created, run once and deleted within minutes are renameable and tied to one campaign. They go to DT-AI as a labelled weak-evidence tier, never a block. The article's literal IOCs (runner labels, commit hashes, account names, test repos) are not copied into policy: no hashes or domains were given and they go stale at once.
+- **Fingerprinting ARTEX itself stays weak.** The one tool-specific signal is the worker path layout, which an operator can change. No claim in TA reads "detects ARTEX"; only "flags the configuration this reported campaign used" (P6).
+- **AS-2 note.** The article says the attacker used general-purpose tools and ARTEX has no GitHub Actions module, so a lab run of ARTEX alone would not reproduce this attack. Reason to keep AS-2 low priority.
+
+**Known limit, stated up front.** Like DETECT-SCT-007, the four rules read `arch_metadata` flags that only tests and the incident simulator set. `governance.py` derives none of them from a graph, so on a real run they never fire. CI-1 on the roadmap is the deriver.
+
+**Principles audit.** P3, P5: deterministic flag checks, no model. P6: scenarios prove the rule fires on its flag, not that the flag is found in real repos. P1: reused the rule evaluator, incident simulator and gap map; no new module.
+
+**Alternatives rejected.** Rules on the article's literal strings (stale at once). A block action (a design-time finding on a customer diagram must not abort TA's own run; same reasoning as accepted_alert_only entries). Requiring is_agentic (the weakness is in CI, whoever exploits it).
+
+**Checks run.** test_soc_rule_evaluator, test_incident_simulator, test_gap_map: 427 passed.
+
+---
+
 ### Entry 321 — TAsandbox: a place to run code TA did not write (SB-1); Omnigent comparison narrowed (FL-7) (2026-12-16)
 
 **Date:** 2026-12-16  

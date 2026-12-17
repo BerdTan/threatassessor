@@ -42,7 +42,7 @@ members:
   - {name: TAbrain, branch: Assess, kind: engine, status: built, needs: [TAengine, TAchannel], soft: [TAengine],  # brain-only inference reads the stored brain, not the engine
     
      skills: [brain-*, check-brain, taco-*]}
-  - {name: TAdetect, branch: Guard, kind: guard, status: built, needs: [TAengine], soft: [TAengine],  # rules also run on incident-simulator payloads, no engine run needed
+  - {name: TAdetect, branch: Guard, kind: guard, status: built, roadmap: [CI-1], entries: [322], needs: [TAengine], soft: [TAengine],  # rules also run on incident-simulator payloads, no engine run needed
      skills: [check-detect, detect-loop, detect-trend, backfill-detect-history, incident-simulator, audit-to-detect, check-governance, aivss-*, backfill-aivss, langfuse-to-ocsf, ciso-brief]}
   - {name: TAfirewall, branch: Guard, kind: guard, status: building, roadmap: [FW-H, DR-1], entries: [264, 304], needs: [TAbroker, TAdetect], soft: [TAdetect],  # the spend gate is fail-closed on its own
     

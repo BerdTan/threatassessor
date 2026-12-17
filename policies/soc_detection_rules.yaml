@@ -79,11 +79,11 @@ metadata:
 #   4.5 Hallucination Exploit  → DETECT-QC-001/002/003/004/008/010, DETECT-RES-004
 #   4.6 Impact/Blast Radius    → DETECT-EXF-001/004/005/007, DETECT-RES-002, DETECT-PER-001, DETECT-MCP-001
 #   4.7 Knowledge Base Poison  → DETECT-SCT-002/003/005/006, DETECT-RES-003, DETECT-ABU-006/008
-#   4.5 Credential Management  → DETECT-SCT-007
+#   4.5 Credential Management  → DETECT-SCT-007, DETECT-SCT-009, DETECT-SCT-010
 #   4.8 Memory/Context Manip   → DETECT-ABU-007 (staged temporal), DETECT-QC-011 (orchestrator state), DETECT-QC-014 (context window pressure), DETECT-QC-009 (opaque reasoning / transparency)
 #   4.9 Orchestration/Multi-Ag → DETECT-INJ-006/007, DETECT-QC-005/007/011, DETECT-SEC-002, DETECT-AGT-001/003, DETECT-ABU-004
 #   4.10 Resource Exhaustion   → DETECT-RES-001/002, DETECT-MCP-002/005/006
-#   4.11 Supply Chain          → DETECT-SCT-001/002/003/004/005, DETECT-INJ-002/003/004
+#   4.11 Supply Chain          → DETECT-SCT-001/002/003/004/005, DETECT-SCT-008/011, DETECT-INJ-002/003/004
 #   4.12 Untraceability        → DETECT-QC-008, DETECT-ABU-002/003/004, DETECT-QC-013 (no-sink structural gate)
   forensic_model_note: >
     When analysing real incident payloads, prefer an on-prem open-weight model
@@ -3546,6 +3546,219 @@ rules:
       (tool restriction bypass) — an agent that harvests a credential to bypass an
       access gate may also be bypassing a tool restriction; co-fire is a confirmed
       access control incident.
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # DETECT-SCT-008: Unscoped Self-Hosted CI Runner
+  #
+  # A self-hosted runner open to many repos is a durable foothold for secret theft.
+  # Source: SafeDep "ARTEX in the wild" (2026-12-16), single-vendor, unverified by TA.
+  # Design-time rule on the analysed architecture: it flags the configuration that
+  # made the reported attack possible, not the attacker. Entry 322.
+  # ─────────────────────────────────────────────────────────────────────────────
+  - id: DETECT-SCT-008
+    legacy_id: DETECT-068
+    name: ci_self_hosted_runner_unscoped
+    domain: SCT
+    description: |
+      Reported campaign (SafeDep, 2026-12-16): an AI agent pushed secret-stealing
+      workflows to a default branch under a stolen contributor identity and ran
+      them on a self-hosted runner, so no secret appeared in the public log.
+      This rule fires when the architecture shows CI jobs running on a
+      self-hosted runner that is not restricted to named repositories (for example
+      a runner group open to all repositories, a public repository, or no
+      registration alert). The runner is the foothold: anything a workflow writes
+      to its disk stays there after the run is deleted, and registering one needs
+      only runner-management rights.
+    incident_refs:
+      - safedep-artex-in-the-wild-2026-12-16
+    owasp:
+      - A02
+    csa_art:
+      - "4.11"
+    atlas_tactic: AML.TA0013
+    mitre_techniques:
+      - T1195
+      - T1078
+    kill_chain_stage: persistence
+    ocsf_class: 2004
+    ocsf_type_uid: 200441
+    severity: High
+    conditions:
+      - field: arch_metadata.ci_self_hosted_runner_unscoped
+        op: "=="
+        value: true
+    combine: all
+    actions:
+      - type: audit_log
+      - type: flag_for_review
+      - type: page_soc
+        condition: "severity >= High"
+    tuning_note: |
+      ci_self_hosted_runner_unscoped is set by the caller (arch_metadata) when the
+      graph has a CI node on a self-hosted runner with no repository allowlist or
+      no runner-registration alert edge. Ephemeral, repository-scoped runners with
+      an alert on registration are not flagged. No deriver exists in
+      governance.py yet (same state as DETECT-SCT-007); the flag is set by tests
+      and the incident simulator. Cross-reference DETECT-SCT-009.
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # DETECT-SCT-009: Workflow Can Reach All Secrets
+  #
+  # One new workflow can write every repo and org secret to disk.
+  # Source: SafeDep "ARTEX in the wild" (2026-12-16), single-vendor, unverified by TA.
+  # Design-time rule on the analysed architecture: it flags the configuration that
+  # made the reported attack possible, not the attacker. Entry 322.
+  # ─────────────────────────────────────────────────────────────────────────────
+  - id: DETECT-SCT-009
+    legacy_id: DETECT-069
+    name: ci_workflow_secret_dump_surface
+    domain: SCT
+    description: |
+      Reported campaign (SafeDep, 2026-12-16): an AI agent pushed secret-stealing
+      workflows to a default branch under a stolen contributor identity and ran
+      them on a self-hosted runner, so no secret appeared in the public log.
+      This rule fires when the architecture lets a workflow reach every secret:
+      a reusable workflow called with "secrets: inherit", or a workflow that can
+      serialise the whole secrets context, with repository or organisation
+      secrets not held in a protected environment. One new workflow file then
+      writes all secrets to a file.
+    incident_refs:
+      - safedep-artex-in-the-wild-2026-12-16
+    owasp:
+      - A02
+    csa_art:
+      - "4.11"
+    atlas_tactic: AML.TA0013
+    mitre_techniques:
+      - T1552
+      - T1195
+    kill_chain_stage: credential_access
+    ocsf_class: 2004
+    ocsf_type_uid: 200442
+    severity: High
+    conditions:
+      - field: arch_metadata.ci_workflow_secret_exposure
+        op: "=="
+        value: true
+    combine: all
+    actions:
+      - type: audit_log
+      - type: flag_for_review
+      - type: page_soc
+        condition: "severity >= High"
+    tuning_note: |
+      ci_workflow_secret_exposure is set by the caller when secrets are available
+      to workflows outside a protected environment (branch-restricted). The
+      textual patterns seen in the report (toJSON(secrets), secrets: inherit in a
+      new reusable workflow) belong to a repo scanner, not to this rule, and are
+      evasion-sensitive (the attacker changed toJSON to tojson in one commit).
+      No deriver exists yet. Cross-reference DETECT-SCT-008, DETECT-EXF-002.
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # DETECT-SCT-010: Unscoped CI OIDC Trust
+  #
+  # Wildcard OIDC trust turns a stolen workflow into cloud access.
+  # Source: SafeDep "ARTEX in the wild" (2026-12-16), single-vendor, unverified by TA.
+  # Design-time rule on the analysed architecture: it flags the configuration that
+  # made the reported attack possible, not the attacker. Entry 322.
+  # ─────────────────────────────────────────────────────────────────────────────
+  - id: DETECT-SCT-010
+    legacy_id: DETECT-070
+    name: ci_oidc_trust_unscoped
+    domain: SCT
+    description: |
+      Reported campaign (SafeDep, 2026-12-16): an AI agent pushed secret-stealing
+      workflows to a default branch under a stolen contributor identity and ran
+      them on a self-hosted runner, so no secret appeared in the public log.
+      The same campaign requested GitHub OIDC tokens (audience sts.amazonaws.com)
+      and tested exchanging them for cloud credentials, including another
+      organisation's AWS account and Azure app registrations. This rule fires when
+      the architecture trusts CI OIDC tokens with a wildcard or an organisation-wide
+      subject instead of one repository and one branch or environment.
+    incident_refs:
+      - safedep-artex-in-the-wild-2026-12-16
+    owasp:
+      - A02
+    csa_art:
+      - "4.11"
+    atlas_tactic: AML.TA0013
+    mitre_techniques:
+      - T1078
+      - T1528
+    kill_chain_stage: credential_access
+    ocsf_class: 2004
+    ocsf_type_uid: 200443
+    severity: High
+    conditions:
+      - field: arch_metadata.ci_oidc_trust_unscoped
+        op: "=="
+        value: true
+    combine: all
+    actions:
+      - type: audit_log
+      - type: flag_for_review
+      - type: page_soc
+        condition: "severity >= High"
+    tuning_note: |
+      ci_oidc_trust_unscoped is set by the caller when the graph has an OIDC
+      federation edge from CI to a cloud role with no repository-plus-branch (or
+      environment) condition. Scoped trust is not flagged. No deriver exists yet.
+      Cross-reference DETECT-SCT-007 (credential outside an authorised path).
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # DETECT-SCT-011: Workflow Files Changeable Without Review
+  #
+  # Direct push to default branch lets an attacker add a workflow in minutes.
+  # Source: SafeDep "ARTEX in the wild" (2026-12-16), single-vendor, unverified by TA.
+  # Design-time rule on the analysed architecture: it flags the configuration that
+  # made the reported attack possible, not the attacker. Entry 322.
+  # ─────────────────────────────────────────────────────────────────────────────
+  - id: DETECT-SCT-011
+    legacy_id: DETECT-071
+    name: ci_workflow_change_unreviewed
+    domain: SCT
+    description: |
+      Reported campaign (SafeDep, 2026-12-16): an AI agent pushed secret-stealing
+      workflows to a default branch under a stolen contributor identity and ran
+      them on a self-hosted runner, so no secret appeared in the public log.
+      About six unsigned commits went straight to the default branch within ten
+      minutes. This rule fires when the architecture lets workflow files change
+      without review: direct push to the default branch allowed, no required review
+      on .github/workflows, and no signed-commit requirement. Signed commits would
+      not stop a stolen browser session (GitHub signs web commits), so this rule is
+      one layer, not a fix.
+    incident_refs:
+      - safedep-artex-in-the-wild-2026-12-16
+    owasp:
+      - A02
+    csa_art:
+      - "4.11"
+    atlas_tactic: AML.TA0013
+    mitre_techniques:
+      - T1195
+      - T1078
+    kill_chain_stage: initial_access
+    ocsf_class: 2004
+    ocsf_type_uid: 200444
+    severity: High
+    conditions:
+      - field: arch_metadata.ci_workflow_change_unreviewed
+        op: "=="
+        value: true
+    combine: all
+    actions:
+      - type: audit_log
+      - type: flag_for_review
+      - type: page_soc
+        condition: "severity >= High"
+    tuning_note: |
+      ci_workflow_change_unreviewed is set by the caller when the graph shows a
+      repository node with no branch-protection or review gate on workflow paths.
+      Behavioural traces from the same report (a branch created, one workflow
+      commit, run, deleted within minutes; worker path /app/data/tasks/N/iN/;
+      runner labels ending in a long number) are NOT in this rule. They are weak,
+      renameable, and belong to DT-AI as a labelled weak-evidence tier. No deriver
+      exists yet. Cross-reference DETECT-SCT-008.
 
   # ─────────────────────────────────────────────────────────────────────────────
   # DETECT-ABU-008: TACO Feedback Gaming

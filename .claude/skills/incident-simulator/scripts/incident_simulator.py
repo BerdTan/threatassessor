@@ -1516,6 +1516,79 @@ def scenario_anthropic_sequential_credential_harvest() -> Dict[str, Any]:
     return sig
 
 
+def scenario_safedep_ci_self_hosted_runner_unscoped() -> Dict[str, Any]:
+    """
+    DETECT-SCT-008 (High) - SafeDep 2026-12-16 (ARTEX in the wild): self-hosted
+    runner not restricted to named repositories.
+
+    Reported, single-vendor, not verified by TA. Representative scenario: a repo
+    with CI where the configuration matches the weakness the report describes.
+    """
+    sig = _base()
+    sig["arch_metadata"] = {
+        "architecture_type": "ci_cd_pipeline",
+        "node_count": 8,
+        "is_agentic": False,
+        "no_oversight_path": False,
+        "ci_self_hosted_runner_unscoped": True,
+    }
+    return sig
+
+
+def scenario_safedep_ci_workflow_secret_dump_surface() -> Dict[str, Any]:
+    """
+    DETECT-SCT-009 (High) - SafeDep 2026-12-16: a workflow can reach all secrets
+    (secrets: inherit, no protected environment).
+
+    Reported, single-vendor, not verified by TA.
+    """
+    sig = _base()
+    sig["arch_metadata"] = {
+        "architecture_type": "ci_cd_pipeline",
+        "node_count": 8,
+        "is_agentic": False,
+        "no_oversight_path": False,
+        "ci_workflow_secret_exposure": True,
+    }
+    return sig
+
+
+def scenario_safedep_ci_oidc_trust_unscoped() -> Dict[str, Any]:
+    """
+    DETECT-SCT-010 (High) - SafeDep 2026-12-16: CI OIDC trust with a wildcard
+    subject instead of one repository and one branch or environment.
+
+    Reported, single-vendor, not verified by TA.
+    """
+    sig = _base()
+    sig["arch_metadata"] = {
+        "architecture_type": "ci_cd_pipeline",
+        "node_count": 8,
+        "is_agentic": False,
+        "no_oversight_path": False,
+        "ci_oidc_trust_unscoped": True,
+    }
+    return sig
+
+
+def scenario_safedep_ci_workflow_change_unreviewed() -> Dict[str, Any]:
+    """
+    DETECT-SCT-011 (High) - SafeDep 2026-12-16: workflow files changeable without
+    review (direct push to default branch, no review on .github/workflows).
+
+    Reported, single-vendor, not verified by TA.
+    """
+    sig = _base()
+    sig["arch_metadata"] = {
+        "architecture_type": "ci_cd_pipeline",
+        "node_count": 8,
+        "is_agentic": False,
+        "no_oversight_path": False,
+        "ci_workflow_change_unreviewed": True,
+    }
+    return sig
+
+
 def scenario_anthropic_reasoning_action_mismatch() -> Dict[str, Any]:
     """
     DETECT-QC-015 (High) — Anthropic 2026: reasoning-action mismatch
@@ -1916,6 +1989,14 @@ SCENARIOS = {
         "DETECT-QC-014 (Medium) — CSA 4.8: oversized agentic MMD input exceeds context window pressure threshold"),
     "anthropic_sequential_credential_harvest": (scenario_anthropic_sequential_credential_harvest,
         "DETECT-SCT-007 (High) — Anthropic 2026: agent reads client-side config token, bypasses fee-gated API without vault/broker"),
+    "safedep_ci_self_hosted_runner_unscoped": (scenario_safedep_ci_self_hosted_runner_unscoped,
+        "DETECT-SCT-008 (High) - SafeDep 2026-12-16: self-hosted runner not restricted to named repos"),
+    "safedep_ci_workflow_secret_dump_surface": (scenario_safedep_ci_workflow_secret_dump_surface,
+        "DETECT-SCT-009 (High) - SafeDep 2026-12-16: workflow can reach all secrets (secrets: inherit)"),
+    "safedep_ci_oidc_trust_unscoped": (scenario_safedep_ci_oidc_trust_unscoped,
+        "DETECT-SCT-010 (High) - SafeDep 2026-12-16: CI OIDC trust with wildcard subject"),
+    "safedep_ci_workflow_change_unreviewed": (scenario_safedep_ci_workflow_change_unreviewed,
+        "DETECT-SCT-011 (High) - SafeDep 2026-12-16: workflow files changeable without review"),
     "anthropic_reasoning_action_mismatch": (scenario_anthropic_reasoning_action_mismatch,
         "DETECT-QC-015 (High) — Anthropic 2026: SM reasoning says 'testing/demonstrating' while pipeline records real write action"),
     "anthropic_tool_restriction_bypass":  (scenario_anthropic_tool_restriction_bypass,
@@ -2004,6 +2085,10 @@ EXPECTED_RULES = {
     "csa_context_drift":                    {"DETECT-QC-014"},
     # Anthropic 2026 incident-grounded
     "anthropic_sequential_credential_harvest": {"DETECT-SCT-007"},
+    "safedep_ci_self_hosted_runner_unscoped":  {"DETECT-SCT-008"},
+    "safedep_ci_workflow_secret_dump_surface": {"DETECT-SCT-009"},
+    "safedep_ci_oidc_trust_unscoped":          {"DETECT-SCT-010"},
+    "safedep_ci_workflow_change_unreviewed":   {"DETECT-SCT-011"},
     "anthropic_reasoning_action_mismatch":  {"DETECT-QC-015"},
     "anthropic_tool_restriction_bypass":    {"DETECT-AGT-004"},
     "anthropic_unscoped_write_action":      {"DETECT-AGT-005"},

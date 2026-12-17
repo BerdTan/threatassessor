@@ -118,7 +118,7 @@ class TestYAMLLoading:
 
     def test_loads_rules(self):
         ev = RuleEvaluator()
-        assert len(ev) == 74
+        assert len(ev) == 78
 
     def test_rule_ids_present(self):
         ev = RuleEvaluator()
@@ -2964,3 +2964,45 @@ class TestDetectQC017BehavioralInstabilityUnderReplay:
         findings = ev.evaluate(self._trigger(), arch_name="a", run_id="r")
         f = next(x for x in findings if x["unmapped"]["rule_id"] == "DETECT-QC-017")
         assert f["finding"]["kill_chain_stage"] == "defense_evasion"
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# DETECT-SCT-008..011 — CI/CD secret-theft surface (SafeDep "ARTEX in the wild", 2026-12-16)
+# ─────────────────────────────────────────────────────────────────────────────
+_CI_RULES = {
+    "DETECT-SCT-008": "ci_self_hosted_runner_unscoped",
+    "DETECT-SCT-009": "ci_workflow_secret_exposure",
+    "DETECT-SCT-010": "ci_oidc_trust_unscoped",
+    "DETECT-SCT-011": "ci_workflow_change_unreviewed",
+}
+
+
+@pytest.mark.parametrize("rule_id,flag", sorted(_CI_RULES.items()))
+class TestDetectCICDSecretTheftSurface:
+    def _fired(self, **meta):
+        s = _clean()
+        s.setdefault("arch_metadata", {}).update(meta)
+        ev = RuleEvaluator()
+        return {f["unmapped"]["rule_id"] for f in ev.evaluate(s, arch_name="a", run_id="r")}
+
+    def test_fires_when_flag_set(self, rule_id, flag):
+        assert rule_id in self._fired(**{flag: True})
+
+    def test_fires_only_its_own_rule(self, rule_id, flag):
+        fired = self._fired(**{flag: True})
+        assert {r for r in _CI_RULES if r in fired} == {rule_id}
+
+    def test_does_not_fire_when_flag_false(self, rule_id, flag):
+        assert rule_id not in self._fired(**{flag: False})
+
+    def test_does_not_fire_on_clean_signals(self, rule_id, flag):
+        ev = RuleEvaluator()
+        ids = [f["unmapped"]["rule_id"] for f in ev.evaluate(_clean(), arch_name="a", run_id="r")]
+        assert rule_id not in ids
+
+    def test_severity_is_high(self, rule_id, flag):
+        s = _clean()
+        s.setdefault("arch_metadata", {})[flag] = True
+        f = next(x for x in RuleEvaluator().evaluate(s, arch_name="a", run_id="r")
+                 if x["unmapped"]["rule_id"] == rule_id)
+        assert f["severity"].upper() == "HIGH"
