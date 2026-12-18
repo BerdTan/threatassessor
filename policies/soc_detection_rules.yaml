@@ -3597,9 +3597,11 @@ rules:
       ci_self_hosted_runner_unscoped is set by the caller (arch_metadata) when the
       graph has a CI node on a self-hosted runner with no repository allowlist or
       no runner-registration alert edge. Ephemeral, repository-scoped runners with
-      an alert on registration are not flagged. No deriver exists in
-      governance.py yet (same state as DETECT-SCT-007); the flag is set by tests
-      and the incident simulator. Cross-reference DETECT-SCT-009.
+      an alert on registration are not flagged. Derived by
+      chatbot/adapters/ci_workflows.py (CI-1, Entry 323) from the crawled repo's
+      workflows plus supplied settings (runner groups, repo visibility); with no
+      settings the flag is left unset (not assessed), never false. Also set by the
+      incident simulator. Cross-reference DETECT-SCT-009.
 
   # ─────────────────────────────────────────────────────────────────────────────
   # DETECT-SCT-009: Workflow Can Reach All Secrets
@@ -3652,7 +3654,10 @@ rules:
       textual patterns seen in the report (toJSON(secrets), secrets: inherit in a
       new reusable workflow) belong to a repo scanner, not to this rule, and are
       evasion-sensitive (the attacker changed toJSON to tojson in one commit).
-      No deriver exists yet. Cross-reference DETECT-SCT-008, DETECT-EXF-002.
+      The CI-1 deriver (chatbot/adapters/ci_workflows.py, Entry 323) matches
+      secrets: inherit structurally and toJSON(secrets) case- and space-insensitively;
+      a new spelling can still slip past, so false means "pattern not found".
+      Cross-reference DETECT-SCT-008, DETECT-EXF-002.
 
   # ─────────────────────────────────────────────────────────────────────────────
   # DETECT-SCT-010: Unscoped CI OIDC Trust
@@ -3702,7 +3707,10 @@ rules:
     tuning_note: |
       ci_oidc_trust_unscoped is set by the caller when the graph has an OIDC
       federation edge from CI to a cloud role with no repository-plus-branch (or
-      environment) condition. Scoped trust is not flagged. No deriver exists yet.
+      environment) condition. Scoped trust is not flagged. Derived by CI-1
+      (chatbot/adapters/ci_workflows.py, Entry 323) from trust-policy subjects found
+      in repo IaC or supplied as settings.oidc_subjects; workflows that request OIDC
+      tokens with no trust policy in view are left unset (not assessed).
       Cross-reference DETECT-SCT-007 (credential outside an authorised path).
 
   # ─────────────────────────────────────────────────────────────────────────────
@@ -3757,8 +3765,10 @@ rules:
       Behavioural traces from the same report (a branch created, one workflow
       commit, run, deleted within minutes; worker path /app/data/tasks/N/iN/;
       runner labels ending in a long number) are NOT in this rule. They are weak,
-      renameable, and belong to DT-AI as a labelled weak-evidence tier. No deriver
-      exists yet. Cross-reference DETECT-SCT-008.
+      renameable, and belong to DT-AI as a labelled weak-evidence tier. CI-1
+      (chatbot/adapters/ci_workflows.py, Entry 323) derives this flag only from
+      supplied settings.branch_protection (a repository setting, not a file); without
+      it the flag is left unset. Cross-reference DETECT-SCT-008.
 
   # ─────────────────────────────────────────────────────────────────────────────
   # DETECT-ABU-008: TACO Feedback Gaming

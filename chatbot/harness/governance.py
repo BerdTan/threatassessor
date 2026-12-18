@@ -1259,6 +1259,17 @@ class InhouseGovernanceAdapter(GovernanceAdapter):
             # Drives DETECT-QC-012 and BouncerStage Check 6.
             "no_oversight_path": is_agentic and "human_oversight" not in _controls_lower,
         }
+        # CI-1: DETECT-SCT-008..011 flags derived from the crawled repo (chatbot/adapters/ci_workflows.py).
+        # Only decided booleans from the fixed flag set are taken; None (could not check) is left out so a
+        # rule cannot fire on a guess, and the list of undecided flags stays visible.
+        _ci = meta.get("ci_flags") if isinstance(meta.get("ci_flags"), dict) else {}
+        for _k in ("ci_self_hosted_runner_unscoped", "ci_workflow_secret_exposure",
+                   "ci_oidc_trust_unscoped", "ci_workflow_change_unreviewed"):
+            _v = (_ci.get("flags") or {}).get(_k)
+            if isinstance(_v, bool):
+                sig.arch_metadata[_k] = _v
+        if _ci.get("not_assessed"):
+            sig.arch_metadata["ci_not_assessed"] = sorted(str(k) for k in _ci["not_assessed"])
 
         sig.kill_chain_coverage = ["deterministic_layer", "llm_layer"]
         sig.overall_risk_level = self._compute_overall(sig)

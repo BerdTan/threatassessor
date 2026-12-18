@@ -42,12 +42,12 @@ members:
   - {name: TAbrain, branch: Assess, kind: engine, status: built, needs: [TAengine, TAchannel], soft: [TAengine],  # brain-only inference reads the stored brain, not the engine
     
      skills: [brain-*, check-brain, taco-*]}
-  - {name: TAdetect, branch: Guard, kind: guard, status: built, roadmap: [CI-1], entries: [322], needs: [TAengine], soft: [TAengine],  # rules also run on incident-simulator payloads, no engine run needed
+  - {name: TAdetect, branch: Guard, kind: guard, status: built, roadmap: [CI-2], entries: [322, 323], needs: [TAengine], soft: [TAengine],  # rules also run on incident-simulator payloads, no engine run needed
      skills: [check-detect, detect-loop, detect-trend, backfill-detect-history, incident-simulator, audit-to-detect, check-governance, aivss-*, backfill-aivss, langfuse-to-ocsf, ciso-brief]}
   - {name: TAfirewall, branch: Guard, kind: guard, status: building, roadmap: [FW-H, DR-1], entries: [264, 304], needs: [TAbroker, TAdetect], soft: [TAdetect],  # the spend gate is fail-closed on its own
     
      skills: [aisurface-audit, tmeval, harden-audit, mcp-audit, skill-audit, check-skills, health-audit, check-deprecation]}
-  - {name: TAsandbox, branch: Guard, kind: guard, status: planned, roadmap: [SB-1], entries: [321], needs: [TAfirewall]}  # runs code TA did not write; nothing needs it until code mode exists
+  - {name: TAsandbox, branch: Guard, kind: guard, status: built, roadmap: [SB-2], entries: [321, 323], needs: [TAfirewall]}  # runs code TA did not write (chatbot/harness/sandbox.py); no caller until TT-1, AS-2 or FL-1 exists
   - {name: TAhoney, branch: Guard, kind: guard, status: planned, roadmap: [HT-1, HT-2], entries: [305, 313], needs: [TAfirewall, TAfleet]}
   - {name: TAattacksim, branch: Guard, kind: guard, status: planned, roadmap: [AS-1, AS-2, DT-AI], entries: [313], needs: [TAhoney, TAmcp, TAdetect]}
   - {name: TAfleet, branch: Act, kind: agent, status: building, roadmap: ["H[0-9]*", "CB-*", "FL-*", HP-1], entries: [226, 312], needs: [TAfirewall, TAbroker, TAllm],

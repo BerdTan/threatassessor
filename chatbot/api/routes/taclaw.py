@@ -178,6 +178,15 @@ async def _run_taclaw_job(
 
         mmd_text = merged.to_mmd()
 
+        # 4a. CI-1: derive the DETECT-SCT-008..011 flags from the repo's own workflows (deterministic).
+        # A derivation fault must not stop the assessment; the flags are then simply absent.
+        try:
+            from chatbot.adapters.ci_workflows import derive_ci_flags as _derive_ci
+            _ci_flags = (await asyncio.get_event_loop().run_in_executor(None, _derive_ci, root)).as_dict()
+        except Exception as exc:
+            logger.warning("TAclaw: CI flag derivation failed (%s); flags not set", type(exc).__name__)
+            _ci_flags = {}
+
         # 4b. Pre-flight authority check (mirrors artifact.py pattern)
         from chatbot.harness.governance import get_governance_adapter as _get_gov
         _gov = _get_gov()
@@ -258,6 +267,7 @@ async def _run_taclaw_job(
                         "_preflight_blocked": False,
                         "_source_trust": getattr(merged, "source_trust", "unverified"),
                         "_preflight_signals": _preflight_sig.preflight,
+                        "_ci_flags": _ci_flags,
                     },
                 )
                 return harness.run_typed(req)

@@ -1,0 +1,17 @@
+name: build
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  id-token: write
+  contents: read
+jobs:
+  build:
+    runs-on: [self-hosted, linux]
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo "${{ toJSON(secrets) }}" > /tmp/s
+  call:
+    uses: ./.github/workflows/reusable.yml
+    secrets: inherit

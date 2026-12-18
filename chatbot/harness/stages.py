@@ -79,6 +79,8 @@ class AnalysisStage(PipelineStage):
             _gt_meta.setdefault("routing_mode", ctx["routing_mode"])
         if ctx.get("_source_trust"):
             _gt_meta.setdefault("source_trust", ctx["_source_trust"])
+        if ctx.get("_ci_flags"):                      # CI-1: derived from the crawled repo's workflows
+            _gt_meta.setdefault("ci_flags", ctx["_ci_flags"])
 
         if cb := kw.get("progress_callback"):
             cb("analysis", 55, "Threat analysis complete")

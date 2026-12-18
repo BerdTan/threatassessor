@@ -1,0 +1,9 @@
+{
+  "repo_private": false,
+  "runner_groups": [
+    {
+      "visibility": "all"
+    }
+  ],
+  "branch_protection": null
+}

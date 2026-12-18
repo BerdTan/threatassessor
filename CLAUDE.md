@@ -60,6 +60,8 @@ tail -f logs/api.log            # logs
 - `chatbot/harness/rule_evaluator.py` — `RuleEvaluator` (78 DETECT rules)
 - `chatbot/harness/spend_gate.py` — `check()` returns a verdict (`allow<steer<throttle<block<kill`, fail-closed); `SPEND_ROUTES` lists the 18 gated REST routes; `MODE_WEIGHT` (full_moe=5, a guess)
 - `chatbot/harness/decision_record.py` — decision record (Entry 304): one jsonl line per gate verdict in `logs/decisions.jsonl`; non-allow always recorded, allow counted (full record behind `decision_record.record_allow`); spill file + operator-only breakglass so the writer is not a single point of failure; `replay()` re-derives a verdict from policy hash + stored inputs
+- `chatbot/harness/sandbox.py` — TAsandbox (Entry 323): `run(command, policy, caller)` runs code TA did not write in bubblewrap + seccomp + cgroup limits, deny-by-default network or a hostname-allowlist proxy, fail closed (`SandboxRefused`), each run a DR-1 verdict; policy in `policies/sandbox.yaml`; evidence `scripts/sandbox/probe.py` (46/47 contained); no caller wired yet (SB-2)
+- `chatbot/adapters/ci_workflows.py` — CI-1 deriver: workflow YAML/IaC/settings → the four flags DETECT-SCT-008..011 read (True/False/None; None = not assessed); wired from the TAclaw route via `ground_truth.metadata.ci_flags`
 - `chatbot/harness/spend_ledger.py` — per-caller sliding-window requests/tokens (soft limits: `TM-CALLER` is self-asserted); `chatbot/harness/caller_context.py` — caller/session labels
 
 **SOC detection:**

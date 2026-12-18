@@ -1,0 +1,24 @@
+# TAsandbox policy (Entry 321, SB-1). Data, hashed into every verdict.
+# Deny by default. A caller may add ro/rw grants, env and a cwd for one run; it can never change
+# network, allowed_hosts or limits (they come only from here). Unknown keys refuse the run.
+# Grants over / /home /mnt /etc, the home directory, or TA's own code are refused in code.
+version: 1
+profiles:
+  default:
+    network: deny
+    cwd: /tmp
+    seccomp: true
+    cgroup: auto            # require = refuse when cgroup v2 limits are not available
+    limits: {nproc: 64, mem_mb: 1024, cpu_s: 15, fsize_mb: 50, nofile: 256, timeout_s: 20, max_output_mb: 1}
+    cgroup_limits: {mem_mb: 512, tasks: 64, cpu_pct: 100}
+  # Hostname allowlist through TA's own proxy. Empty list = every host refused until an operator
+  # adds one (same rule as policies/channels.yaml allowed_hosts). Names must be exact, lower case.
+  net-allowlist:
+    network: proxy
+    allowed_hosts: []
+    allowed_ports: [80, 443]
+    cwd: /tmp
+    seccomp: true
+    cgroup: auto
+    limits: {nproc: 64, mem_mb: 1024, cpu_s: 30, fsize_mb: 50, nofile: 256, timeout_s: 60, max_output_mb: 1}
+    cgroup_limits: {mem_mb: 512, tasks: 64, cpu_pct: 100}

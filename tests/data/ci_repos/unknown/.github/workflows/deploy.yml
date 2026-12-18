@@ -1,0 +1,9 @@
+name: deploy
+on: [push]
+permissions:
+  id-token: write
+jobs:
+  d:
+    runs-on: self-hosted
+    steps:
+      - run: echo deploy
