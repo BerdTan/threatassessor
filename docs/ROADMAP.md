@@ -9,9 +9,7 @@ Status: `todo`, `doing`, `review` (blog draft under the author's read: recall li
 
 ## Next build: ManagedAgentHarness (gates AgentBench and flywheel)
 First check whether managed-agent model-calling paths are spend-gated; apply Entry 226 constraints (bounded context, knowledge at rest) before the interface is set.
-- [H9] doing | AgentPrepStage: part 1 built 2026-12-12 (Entry 311): run asks the spend gate and charges tokens, provision_credentials hook, no-raw-secret probe test. Left: wrap prep as a stage in the H13 pipeline; handles resolved only at egress by the supervisor (needs FL-6), then extend the no-raw-secret test (Entry 308) | chatbot/agents/managed/harness.py | needs: —; also: grant-style limits per Entry 302 (item 7, 8) | adr: 221,226,308 | why: cap, BL-4
-- [H12] todo | AgentSynthStage: write report + signal EventBroker | chatbot/agents/managed/harness.py | deps passed in, not imported (Entry 312) | needs: —(H11 done 2026-12-12) | adr: 221,312 | why: cap, BL-4, AB-D
-- [H13] todo | ManagedAgentHarness stage pipeline + BlockedAgentError | chatbot/agents/managed/harness.py | deps passed in, not imported (Entry 312) | needs: H12 | adr: 221,312 | why: cap, BL-4, AB-D
+- [H9] doing | AgentPrepStage: part 1 built 2026-12-12 (Entry 311): run asks the spend gate and charges tokens, provision_credentials hook, no-raw-secret probe test. Prep is now a stage in the harness (Entry 324). Left: handles resolved only at egress by the supervisor (needs FL-6), then extend the no-raw-secret test (Entry 308) | chatbot/agents/managed/harness.py | needs: —; also: grant-style limits per Entry 302 (item 7, 8) | adr: 221,226,308 | why: cap, BL-4
 
 ## After the harness
 - [AB-A] todo | AgentBench A: 4-primitive corpus (P39 seed + 4 other frameworks) | docs/agentbench/corpus/ | needs: H13 | adr: 233 | why: innov, AB-D

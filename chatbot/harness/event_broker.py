@@ -34,6 +34,8 @@ EVENT_TYPES = frozenset({
     "run_complete",
     "mcp_tool_call",
     "gate_verdict",
+    "agent_complete",   # ManagedAgentHarness: one agent run finished (H12)
+    "agent_blocked",    # ManagedAgentHarness: a control stopped an agent run before the loop
 })
 
 

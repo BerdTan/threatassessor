@@ -236,104 +236,13 @@ class ManagedAgent(ABC):
     # ── tool loop ─────────────────────────────────────────────────────────────
 
     def run(self, context: Dict[str, Any]) -> ManagedAgentResult:
-        """Execute the managed tool loop and return a structured result."""
-        # Reset per-run supervisor state.
-        self._supervisor_violations = 0
-        self._frozen = False
+        """Execute the managed run and return a structured result.
 
-        # Sanitize context values before they reach build_task() or any tool.
-        context = _sanitize_context(context)
-
-        ok, reason = self.should_run(context)
-        if not ok:
-            logger.info("ManagedAgent[%s] skipped: %s", self.agent_id, reason)
-            return ManagedAgentResult(
-                agent_id=self.agent_id,
-                success=False,
-                output={},
-                skip_reason=reason,
-                jev_gate_passed=(False if "jev" in reason else None),
-            )
-
-        jev_passed = True if "jev_gate" not in reason else None
-
-        # Fail-closed pre-flight: confirm isolation boundary before starting the loop.
-        isolation_ok, isolation_reason = self.confirm_isolation()
-        if not isolation_ok:
-            logger.error("ManagedAgent[%s] confirm_isolation failed: %s", self.agent_id, isolation_reason)
-            return ManagedAgentResult(
-                agent_id=self.agent_id,
-                success=False,
-                output={"error": f"isolation check failed: {isolation_reason}"},
-                skip_reason=f"confirm_isolation:{isolation_reason}",
-                jev_gate_passed=jev_passed,
-            )
-
-        # Provision run-scoped credentials (empty by default; AgentPrepStage can populate).
-        run_id = str(uuid.uuid4())
-        self._run_credentials = RunCredentials(run_id=run_id)
-        # Prep hook (H9): a subclass binds handles to values here. Values stay in the
-        # supervisor-side store; the context and tool arguments carry handles only.
-        try:
-            self.provision_credentials(self._run_credentials, context)
-        except Exception as exc:
-            logger.error("ManagedAgent[%s] credential provisioning failed: %s", self.agent_id, type(exc).__name__)
-            self._run_credentials.expire()
-            self._run_credentials = None
-            return ManagedAgentResult(
-                agent_id=self.agent_id, success=False, output={},
-                skip_reason=f"credential_provisioning_failed:{type(exc).__name__}",
-                jev_gate_passed=jev_passed,
-            )
-        logger.debug("ManagedAgent[%s] run_id=%s credentials provisioned", self.agent_id, run_id)
-
-        # Spend gate (Entry 311): the route's gate runs once per request; the model calls
-        # in this loop are the agent's own spend, so the run asks the gate itself.
-        caller_id = str(context.get("caller_id") or f"agent:{self.agent_id}")
-        gate_action, gate_reason = self._spend_gate(caller_id)
-        if gate_action != "allow":
-            logger.error("ManagedAgent[%s] spend gate %s: %s", self.agent_id, gate_action, gate_reason)
-            return ManagedAgentResult(
-                agent_id=self.agent_id,
-                success=False,
-                output={},
-                skip_reason=f"spend_gate:{gate_action}:{gate_reason}",
-                jev_gate_passed=jev_passed,
-            )
-
-        from agentic.llm_client import LLMClient
-        client = LLMClient()
-
-        tools_schema = [t.to_openai_schema() for t in self.tools]
-        messages: List[Dict[str, Any]] = [
-            {"role": "system", "content": self.system_prompt},
-            {"role": "user",   "content": self.build_task(context)},
-        ]
-
-        from chatbot.agents.managed import harness as _h
-        stage = _h.AgentExecuteStage()
-        try:
-            outcome = stage.run(self, client, messages, tools_schema)
-        finally:
-            # Charge what the loop spent to the caller's ledger, whatever the outcome, even
-            # when the loop raised (Entry 311).
-            self._charge_ledger(caller_id, stage.tokens_so_far)
-            # Always expire credentials when the run ends, regardless of outcome.
-            self._expire_credentials()
-
-        audit = _h.AgentAuditStage(
-            parse=self._parse_output, scan=self._scan_output, expire=self._expire_credentials,
-            max_iterations=self.max_iterations, max_total_tokens=self.max_total_tokens,
-        ).run(outcome)
-        if outcome.stop_detail == "token_budget" or outcome.status == _h.MAX_ITERATIONS:
-            logger.warning("ManagedAgent[%s] run ended without an answer (%s)",
-                           self.agent_id, outcome.stop_detail)
-        return ManagedAgentResult(
-            agent_id=self.agent_id, success=audit.success, output=audit.output,
-            frozen=audit.frozen, tool_calls_made=outcome.tool_calls_made,
-            tokens_used=outcome.tokens_used, jev_gate_passed=jev_passed,
-            supervisor_violations=self._supervisor_violations,
-        )
+        The stages live in ``harness.ManagedAgentHarness`` (Entry 221): prep, execute,
+        audit, synth. This method is the stable entry point for callers.
+        """
+        from chatbot.agents.managed.harness import ManagedAgentHarness
+        return ManagedAgentHarness().run(self, context)
 
     def _expire_credentials(self) -> None:
         if self._run_credentials is not None:

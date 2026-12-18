@@ -163,3 +163,19 @@ def _isolate_decision_record(tmp_path, monkeypatch):
     # counts left over would be flushed to the real log by the atexit hook
     _dr._counts.clear()
     _dr._flushed.clear()
+
+
+@pytest.fixture(autouse=True)
+def _isolate_agent_harness(tmp_path, monkeypatch):
+    """Managed-agent runs must not write to the real report/ dir or the real sinks, and one
+    test's failed runs must not open another test's circuit breaker (H12/H13)."""
+    try:
+        from chatbot.agents.managed import harness as _h
+    except Exception:
+        yield
+        return
+    monkeypatch.setattr(_h, "_default_report_dir", lambda: tmp_path / "agent_reports")
+    monkeypatch.setattr(_h, "_default_emit", lambda event: None)
+    _h.BREAKER.reset()
+    yield
+    _h.BREAKER.reset()

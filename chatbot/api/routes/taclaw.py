@@ -477,6 +477,15 @@ async def _run_taclaw_job(
                 _tr_data["bouncer_reason"] = _bouncer_reason
                 if investigation:
                     _tr_data["investigation"] = investigation
+            # The harness synth stage may already have written this file (agent facts);
+            # keep those keys and add the route's.
+            try:
+                _prev = _json_mod.loads(_tr_path.read_text()) if _tr_path.exists() else {}
+                if isinstance(_prev, dict):
+                    _prev.update(_tr_data)
+                    _tr_data = _prev
+            except Exception:
+                pass
             _tr_path.write_text(_json_mod.dumps(_tr_data, indent=2))
         except Exception as _exc:
             logger.warning("TAclaw: agent report write failed (non-fatal): %s", _exc)

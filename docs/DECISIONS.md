@@ -4,6 +4,28 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 324 — ManagedAgentHarness built: synth stage, BlockedAgentError, circuit breaker, prep as a stage (H12, H13, H9 prep wrap) (2026-12-18)
+
+**Date:** 2026-12-18  
+**Status:** Built and tested. Handle resolution at egress is still not built (FL-6).
+
+**Principles audit (30 seconds).** P1: no new module; the four stages and the pipeline live in `chatbot/agents/managed/harness.py` where Entry 221 put them. P3: every stop is a typed error and every block is signalled; a skip is not. P4: the report and the event carry counts and names, never the agent's output text in the event. No tension found.
+
+**What changed.**
+- `ManagedAgent.run()` now calls `ManagedAgentHarness().run(self, context)` and returns the same `ManagedAgentResult` as before. The 143 existing managed-agent, prep, investigator and event-broker tests passed unchanged.
+- **AgentPrepStage** (H9): sanitise, `should_run`, isolation check, credentials, spend gate, in the old order. Raises `BlockedAgentError(skip_reason, kind)`. `kind="skip"` is the agent choosing not to run (for example gate not BLOCK); `kind="block"` is a control stopping it (isolation, provisioning, spend gate, open breaker). The harness converts either into the same skipped result as before (same `skip_reason` text).
+- **AgentSynthStage** (H12): writes `report/<agent_id>/<arch>.json` (agent namespace, Entry 221 constraint 3) and emits an `agent_complete` event. The file name is cleaned (no separators, no leading dot, 80 chars) because the architecture name comes from run context. A failed write or a failed sink is logged and never fails a finished run. The TAclaw route now merges its fields into that file instead of overwriting it.
+- **EventBroker:** two new event types, `agent_complete` and `agent_blocked`. A block emits `agent_blocked`; a skip emits nothing (it would be noise).
+- **AgentCircuitBreaker** (H13): three consecutive failed runs of one agent open it; further runs are refused before any model call (`circuit_open:consecutive_failures`); after 300 s one run is allowed (half-open); a success closes it. A skip or block is not a failure. State is per process.
+- Dependencies are passed in (Entry 312): report dir, emit and breaker are arguments, resolved at call time so a test or profile can replace them. `tests/conftest.py` now points them at a temp dir and a no-op, so a test run never writes to the real `report/` or the real sinks.
+- Tests: `tests/unit/test_agent_harness.py` (11): report location, name cannot escape the agent folder, event has no output text, report or sink failure does not fail the run, skip not signalled, block signalled, prep raises, breaker opens, half-opens, a skip is not a failure. 154 pass in the five touched suites.
+
+**Not built, said plainly.** The breaker is per process and is lost on restart; 300 s and three are guesses, not measured. Fleet events (`fleet_started` and the rest) belong to FL-3. Handles are still not resolved at egress, so the no-raw-secret test still only proves the present code does not leak (Entry 311). MCP and CLI entry points to managed agents were not checked.
+
+**Rejected.** Raising `BlockedAgentError` out of `run()` to callers (the route and tests rely on a skipped result; changing that is a separate decision); a shared on-disk breaker state (no second process needs it yet, Principle 1).
+
+---
+
 ### Entry 323 — TAsandbox built (SB-1) and CI/CD flag deriver built (CI-1); one blog or two left to the author (BL-9) (2026-12-18)
 
 **Date:** 2026-12-18  
