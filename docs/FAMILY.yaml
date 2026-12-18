@@ -52,7 +52,7 @@ members:
   - {name: TAattacksim, branch: Guard, kind: guard, status: planned, roadmap: [AS-1, AS-2, DT-AI], entries: [313], needs: [TAhoney, TAmcp, TAdetect]}
   - {name: TAfleet, branch: Act, kind: agent, status: building, roadmap: ["H[0-9]*", "CB-*", "FL-*", HP-1], entries: [226, 312], needs: [TAfirewall, TAbroker, TAllm],
      skills: [check-managed-agents],
-     modules: [base.py, registry.py, tool_registry.py, harness.py]}
+     modules: [base.py, registry.py, tool_registry.py, harness.py, bouncer.py]}
   - {name: TAclaw, branch: Act, kind: agent, status: built, roadmap: [CV-*], needs: [TAsip, TAengine, TAfirewall, TAchannel],
      skills: [taclaw, taclaw-swarm, check-jev],
      modules: [taclaw_investigator.py]}

@@ -4,6 +4,23 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 325 — CoreBouncer extracted from the ManagedAgent base (CB-1) (2026-12-18)
+
+**Date:** 2026-12-18  
+**Status:** Built and tested.
+
+**Principles audit.** P1: a move, not a new feature; no behaviour change. P3: one place now holds the checks that decide whether an agent's input, tool call or output is allowed (Entry 222: one security authority, agents carry no security logic of their own). No tension found.
+
+**What moved to `chatbot/agents/managed/bouncer.py`.** The context sanitiser and its two injection patterns; the tool-call checks (agent allowlist, then fleet registry, then the DR-1 allow record, fail closed, Entry 303); the output scan; the violation threshold (three). They are plain functions with no state: the violation count and the frozen flag stay on the agent run, so one agent's freeze cannot touch another's. `ManagedAgent` keeps thin methods and the old private names (`_sanitize_str`, `_sanitize_context`, the two patterns, the threshold) re-exported, so no caller or test changed.
+
+**Results.** The 89 tests in the four existing managed-agent suites pass unchanged, plus 7 new ones in `tests/unit/test_core_bouncer.py` (sanitise, output scan, allowlist first, unregistered tool blocked, registry error fails closed, threshold).
+
+**Not done.** The supervisor's counter and freeze (`_supervisor_block`) still live on the agent, and credentials (`RunCredentials`) stay in base.py; moving them is only worth it when CB-2 needs a shared place for handoff constraints. The harness stages still call agent methods, which now delegate. Budget enforcement named in Entry 222 is the spend gate and is unchanged.
+
+**Rejected.** A `CoreBouncer` class holding per-run state (nothing needs it yet, Principle 1); changing the tests to import from the new module (the re-exports keep the diff small and prove nothing changed).
+
+---
+
 ### Entry 324 — ManagedAgentHarness built: synth stage, BlockedAgentError, circuit breaker, prep as a stage (H12, H13, H9 prep wrap) (2026-12-18)
 
 **Date:** 2026-12-18  

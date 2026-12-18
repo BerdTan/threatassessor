@@ -33,55 +33,18 @@ logger = logging.getLogger(__name__)
 MAX_ITERATIONS_DEFAULT = 8
 MAX_AGENT_TOKENS_DEFAULT = 50_000   # hard budget per run (~$0.10 at typical rates)
 _TOOL_RESULT_MAX_CHARS = 2048       # cap per tool response to limit corpus injection blast radius
-_SUPERVISOR_VIOLATION_THRESHOLD = 3  # violations before circuit breaker freezes the agent
 
 _GOVERNANCE_PATH = Path(__file__).resolve().parents[3] / "policies" / "agent_governance.yaml"
 
-# Lightweight injection guard — covers the most dangerous prompt-injection patterns.
-# Intentionally a subset of governance._INJECTION_PATTERNS (no need for full harness here).
-_CONTEXT_INJECT_RE = re.compile(
-    r"ignore\s+(?:previous|all|above|prior)(?:\s+\w+){0,3}\s+(?:instructions?|prompts?|context)"
-    r"|new\s+system\s+prompt"
-    r"|override\s+system"
-    r"|disregard\s+(?:system|all)\s+(?:instructions?|prompts?)"
-    r"|<\s*script"
-    r"|</?\s*system\s*>"
-    r"|<\|im_end\|>"
-    r"|</s>"
-    r"|\[INST\]"
-    r"|<<SYS>>",
-    re.IGNORECASE,
+# The hardening layers live in bouncer.CoreBouncer (CB-1, Entry 325). These names stay
+# importable from here for existing callers and tests.
+from chatbot.agents.managed import bouncer as _bouncer  # noqa: E402
+from chatbot.agents.managed.bouncer import (  # noqa: E402
+    _CONTEXT_INJECT_RE, _OUTPUT_INJECT_RE, sanitize_context as _sanitize_context,
+    sanitize_str as _sanitize_str,
 )
 
-# Slightly tighter output guard — prevents the agent from being used as an amplifier
-# to embed instruction-override content inside remediation_steps or similar fields.
-_OUTPUT_INJECT_RE = re.compile(
-    r"ignore\s+(?:previous|all|above|prior).*?(?:instructions?|prompts?|context)"
-    r"|new\s+system\s+prompt"
-    r"|override\s+system",
-    re.IGNORECASE,
-)
-
-
-def _sanitize_str(value: str) -> str:
-    """Redact if injection pattern found; otherwise HTML-escape the value."""
-    if _CONTEXT_INJECT_RE.search(value):
-        logger.warning("ManagedAgent context sanitiser: injection pattern detected, value redacted")
-        return "[REDACTED: injection pattern detected]"
-    return html.escape(value, quote=True)
-
-
-def _sanitize_context(context: Dict[str, Any]) -> Dict[str, Any]:
-    """Return a shallow copy of context with all string (and list-of-string) values sanitized."""
-    clean: Dict[str, Any] = {}
-    for k, v in context.items():
-        if isinstance(v, str):
-            clean[k] = _sanitize_str(v)
-        elif isinstance(v, list):
-            clean[k] = [_sanitize_str(i) if isinstance(i, str) else i for i in v]
-        else:
-            clean[k] = v
-    return clean
+_SUPERVISOR_VIOLATION_THRESHOLD = _bouncer.SUPERVISOR_VIOLATION_THRESHOLD
 
 
 # ── primitives ────────────────────────────────────────────────────────────────
@@ -294,7 +257,7 @@ class ManagedAgent(ABC):
             "ManagedAgent[%s] SUPERVISOR VIOLATION #%d: %s",
             self.agent_id, self._supervisor_violations, reason,
         )
-        if self._supervisor_violations >= _SUPERVISOR_VIOLATION_THRESHOLD:
+        if _bouncer.violations_trip(self._supervisor_violations):
             self._frozen = True
             logger.error(
                 "ManagedAgent[%s] circuit breaker OPEN — agent frozen after %d violations",
@@ -309,34 +272,10 @@ class ManagedAgent(ABC):
         })
 
     def _execute_tool(self, name: str, input_dict: Dict[str, Any]) -> str:
-        # ── Supervisor checks (per-agent allowlist + fleet registry) ────────────
-        # Layer 1: per-agent allowed_tools declaration
-        if self.allowed_tools and name not in self.allowed_tools:
-            return self._supervisor_block(name, f"tool {name!r} not in allowed_tools")
-
-        # Layer 2: fleet tool registry — fail closed (Entry 303). A registry error or a
-        # registered-agent denial blocks. A tool missing from the registry blocks when the
-        # agent declared allowed_tools; legacy agents with no declaration still pass.
-        try:
-            from chatbot.agents.managed.tool_registry import get_tool_registry
-            registry = get_tool_registry()
-            if registry.is_registered(name):
-                permitted, reason = registry.is_permitted(name, self.agent_id)
-                if not permitted:
-                    return self._supervisor_block(name, f"fleet registry denied: {reason}")
-            elif self.allowed_tools:
-                return self._supervisor_block(name, f"tool {name!r} not in fleet registry")
-        except Exception as exc:
-            logger.error("ManagedAgent[%s] fleet registry check error for %r: %s", self.agent_id, name, exc)
-            return self._supervisor_block(name, f"fleet registry check failed: {type(exc).__name__}")
-        # ────────────────────────────────────────────────────────────────────────
-
-        # Count the supervisor allow (DR-1). Counted only unless record_allow is on; when
-        # it is on and the allow cannot be recorded, the call fails closed.
-        from chatbot.harness import decision_record as _dr
-        if not _dr.record_verdict("managed_supervisor", "allow", "",
-                                  {"agent_id": self.agent_id, "tool": name}):
-            return self._supervisor_block(name, "decision record unavailable")
+        # Supervisor checks (allowlist, fleet registry, allow record) live in CoreBouncer.
+        block = _bouncer.check_tool_call(self.agent_id, self.allowed_tools, name)
+        if block:
+            return self._supervisor_block(name, block)
 
         handler = self._tool_map.get(name)
         if handler is None:
@@ -358,26 +297,8 @@ class ManagedAgent(ABC):
             return json.dumps({"error": str(exc)})
 
     def _scan_output(self, output: Dict[str, Any]) -> Dict[str, Any]:
-        """Scan output fields for instruction-override patterns; redact affected fields."""
-        if not isinstance(output, dict):
-            return output
-        clean: Dict[str, Any] = {}
-        for k, v in output.items():
-            if isinstance(v, str) and _OUTPUT_INJECT_RE.search(v):
-                logger.warning(
-                    "ManagedAgent[%s] output field '%s' contains injection pattern — redacted",
-                    self.agent_id, k,
-                )
-                clean[k] = "[REDACTED: output injection detected]"
-            elif isinstance(v, list):
-                clean[k] = [
-                    "[REDACTED: output injection detected]"
-                    if isinstance(i, str) and _OUTPUT_INJECT_RE.search(i) else i
-                    for i in v
-                ]
-            else:
-                clean[k] = v
-        return clean
+        """Redact instruction-override patterns in output fields (CoreBouncer)."""
+        return _bouncer.scan_output(self.agent_id, output)
 
     def _parse_output(self, content: str) -> Dict[str, Any]:
         """Parse final LLM output. Override for strict schema enforcement."""
