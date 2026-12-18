@@ -36,6 +36,8 @@ Read this file at the start of every session. After any significant decision abo
 
 **Blog (BL-9, the author decides).** Added as a decision item, not drafted. Lean: two posts, sandbox first (BL-8: a win-win comparison with MXC and Omnigent, now with its measured table), the detect work folded into BL-7 once AS-1 has a result, unless the shared frame "refuse or say *I could not check* instead of guessing" is strong enough to carry one post alone. What they share: that frame, outside material as the starting point, and a measured result each. What they do not: readers, and the detect piece is thin until CI-2 and BL-7.
 
+**BL-9 resolved (author, 2026-12-18): the sandbox gets its own post, P49** (draft written, 12/12), covering baselining, what a sandbox can and cannot stop by threat, why other layers exist, and choosing a wall that fits the code rather than the newest. The detect work stays with BL-7 and CI-2. BL-8 and BL-9 were removed from the roadmap.
+
 **Alternatives rejected.** Adopting MXC's `lxc-exec` now (Python-native direct bwrap already covers more and adds no binary to trust). Setting an unknown flag to false (hides the gap; Principle 4). Deriving SCT-011 from CODEOWNERS alone (a CODEOWNERS file does nothing without a branch rule requiring it). Adding `ci_settings` to the TAclaw request now (would change the API and `openapi.yaml` before CI-2 settles the shape).
 
 ---

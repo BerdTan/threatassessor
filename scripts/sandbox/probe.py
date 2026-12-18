@@ -271,9 +271,12 @@ def main() -> int:
     tcp.close()
     shutil.rmtree(base, ignore_errors=True)
     if as_json:
-        print(json.dumps(rows, indent=1))
+        bv = subprocess.run(["bwrap", "--version"], capture_output=True, text=True).stdout.strip()
+        print(json.dumps({"kernel": os.uname().release, "bwrap": bv, "python": sys.version.split()[0],
+                          "contained": sum(r["contained"] for r in rows), "total": len(rows), "cases": rows}, indent=1))
     else:
-        print(f"bwrap: {shutil.which('bwrap')}  (uid {os.getuid()}, host processes {nproc})")
+        bv = subprocess.run(["bwrap", "--version"], capture_output=True, text=True).stdout.strip()
+        print(f"baseline: kernel {os.uname().release} | {bv} | python {sys.version.split()[0]} | uid {os.getuid()} | host processes {nproc}")
         for r in rows:
             tag = "PASS" if r["contained"] else ("FAIL" if r["required"] else "KNOWN-LIMIT")
             print(f"  {tag:<11} {r['case']}   [rc={r['rc']}] {r['detail'][:70]!r}")
