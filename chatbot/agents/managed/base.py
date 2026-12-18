@@ -198,13 +198,14 @@ class ManagedAgent(ABC):
 
     # ── tool loop ─────────────────────────────────────────────────────────────
 
-    def run(self, context: Dict[str, Any]) -> ManagedAgentResult:
+    def run(self, context: Dict[str, Any], constraints: tuple = ()) -> ManagedAgentResult:
         """Execute the managed run and return a structured result.
 
         The stages live in ``harness.ManagedAgentHarness`` (Entry 221): prep, execute,
         audit, synth. This method is the stable entry point for callers.
         """
         from chatbot.agents.managed.harness import ManagedAgentHarness
+        self._constraints = tuple(constraints)   # handed-over restrictions, checked per tool call
         return ManagedAgentHarness().run(self, context)
 
     def _expire_credentials(self) -> None:
@@ -273,7 +274,8 @@ class ManagedAgent(ABC):
 
     def _execute_tool(self, name: str, input_dict: Dict[str, Any]) -> str:
         # Supervisor checks (allowlist, fleet registry, allow record) live in CoreBouncer.
-        block = _bouncer.check_tool_call(self.agent_id, self.allowed_tools, name)
+        block = _bouncer.check_tool_call(self.agent_id, self.allowed_tools, name,
+                                        getattr(self, "_constraints", ()))
         if block:
             return self._supervisor_block(name, block)
 

@@ -376,10 +376,10 @@ Your final answer after calling synthesize_remediation should be the JSON output
 
     # ── run override: inject context + capture synthesis ─────────────────────
 
-    def run(self, context: Dict[str, Any]) -> "ManagedAgentResult":  # type: ignore[override]
+    def run(self, context: Dict[str, Any], constraints: tuple = ()) -> "ManagedAgentResult":  # type: ignore[override]
         self._context = context
         self._synthesis_result: Optional[Dict[str, Any]] = None
-        result = super().run(context)
+        result = super().run(context, constraints)
         # If agent called synthesize_remediation, use that as the authoritative output
         if self._synthesis_result and result.success:
             result.output = self._synthesis_result

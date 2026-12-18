@@ -4,6 +4,30 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 326 — Cross-fleet handoff rule and human approval queue built (CB-2, CB-3) (2026-12-18)
+
+**Date:** 2026-12-18  
+**Status:** Built and tested against synthetic agents. No second real agent calls it yet (FL-1, FL-5).
+
+**Why built before a second agent.** Entry 309 and Entry 302 set these as requirements that must hold *before* the second agent merges. The code is tested with synthetic senders and receivers, so the rule is proven, not only written down. Principles audit: P1 satisfied (all in `bouncer.py`, no new module); P3 (every refusal and queueing is a recorded `fleet_handoff` verdict); P4 (the queue stores ids, names, reason and the constraint ids, never the signal's content). I first said CB-3 was unblocked; the roadmap said it needed CB-2, so both were built together.
+
+**CB-2.**
+- `Handoff` carries sender, receiver, a signal path, `Constraint`s (id plus the tools they forbid), confidence and prior pattern count. Fleets never call each other: the signal is a file in the sender's own `report/<agent>/` folder.
+- `check_handoff` blocks when the file is not an existing file inside the sender's report folder (including `..` paths and another agent's folder), or when any constraint active on the sender is missing or weaker on the handoff.
+- A handed-over constraint is checked at every tool call of the receiver: `ManagedAgent.run(context, constraints=())` stores it and the supervisor (`check_tool_call`) blocks a forbidden tool. A rule that exists only as prompt text does not count.
+
+**CB-3.**
+- `needs_approval`: a human is asked when confidence is below 0.7 or there is no prior pattern. Confidence may be a number in [0,1] or a word (`low` 0.3, `medium` 0.6, `high` 0.9; those numbers are a guess chosen so only `high` passes). Anything else (NaN, infinity, negative, over 1, a bool, a list, a string like "0.99", text with injection) counts as 0, so it goes to a human.
+- `ApprovalQueue`: one append-only jsonl file; pending, approved, rejected; resolving needs a named human and works once. No agent tool exposes it.
+- `release_handoff` returns release, queued or block and records a `fleet_handoff` verdict. A block is final and is not queued. A reviewer or queue error blocks; it never releases. A queued handoff is released only when the caller sees status `approved`.
+- Tests: `tests/unit/test_cross_fleet.py` (49 cases, including 17 adversarial confidence values, odd prior counts, an unwritable queue, traversal paths). 139 pass with the other managed-agent suites.
+
+**Not built, said plainly.** Nothing yet reads the queue from the dashboard or the API, so a human can only resolve it through code; the coordinator that calls `release_handoff` is FL-5. Claims keeping their origin (Entry 309 req 2) is FL-5. Fleet events are FL-3. Threshold 0.7 is the Entry 221 proposal, not measured.
+
+**Rejected.** An LLM reviewer (Entry 302 item 7 asks it be tested on adversarial input; a deterministic check can be, and an LLM one would add a new attack surface for no gain here); letting an agent approve its own handoff.
+
+---
+
 ### Entry 325 — CoreBouncer extracted from the ManagedAgent base (CB-1) (2026-12-18)
 
 **Date:** 2026-12-18  

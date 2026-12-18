@@ -21,8 +21,6 @@ First check whether managed-agent model-calling paths are spend-gated; apply Ent
 - [FW-B] todo | Flywheel B: SUCCEEDED auto-staging to synthetic MMD queue | chatbot/modules/perspective_runner.py | needs: FW-A | adr: 227 | why: cap, innov
 - [FW-C] todo | Flywheel C: continuous red-team harness | .claude/skills/check-detect/scripts/check-detect.py | needs: FW-A | adr: 227 | why: cap
 - [FW-D] todo | Flywheel D: GymProposer, Brier-triggered harness edit candidates | chatbot/api/routes/gym.py | needs: FW-C | adr: 227 | why: cap, innov
-- [CB-2] todo | Cross-fleet gating rule: report-layer-only signal between fleets; a handoff carries its constraints as checked data (Entry 309 req 1) | chatbot/agents/managed/bouncer.py | needs: CB-1 | adr: 222,309 | why: cap, BL-4
-- [CB-3] todo | Human-in-the-loop threshold (confidence < 0.7 queues for approval) | chatbot/agents/managed/bouncer.py | needs: CB-2; reviewer failure fails closed to a human; test reviewer on adversarial input (Entry 302 item 7) | adr: 222 | why: cap, BL-4
 - [FL-1] todo | Second fleet agent (scope TBD) (first: qualify tool names, Entry 303); before it merges, the path inventory check must pass and a false-claim probe must show the second agent does not accept an unverified claim (Entry 309 req 3, 4) | chatbot/agents/managed/ | needs: CB-3 | adr: 309 | why: cap, BL-4
 - [FL-2] todo | Fleet manifest report/fleet/<fleet_id>/manifest.json | chatbot/agents/managed/reporter.py | needs: FL-1 | why: cap
 - [FL-3] todo | EventBroker events fleet_started / agent_triggered / fleet_blocked; events carry enough to spot one exception repeated across agents and a constraint missing after a handoff (Entry 309 req 5) | chatbot/harness/event_broker.py | needs: FL-2 | adr: 309 | why: cap, BL-4
