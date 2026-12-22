@@ -1130,7 +1130,9 @@ async def _run_single_critic_progress(architecture_name: str, critic: str):
                         "report_dir": str(report_dir),
                         "ground_truth": _gt,
                     })
-                    await loop.run_in_executor(None, lambda: _sm_stage.run(_sm_ctx))
+                    import os as _os
+                    _sm_cap = float(_os.environ.get("RUN_CRITIC_SM_TIMEOUT_SECS", "180"))
+                    await asyncio.wait_for(loop.run_in_executor(None, lambda: _sm_stage.run(_sm_ctx)), timeout=_sm_cap)
                     yield await SSEStream.send_progress("scrum_master", 95, "🧩 ScrumMaster: harmony synthesis complete")
                     await asyncio.sleep(0.1)
                 except Exception as sm_exc:

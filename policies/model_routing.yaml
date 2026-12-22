@@ -47,9 +47,9 @@ tiers:
 tested_models:
   hetzner:
     model_id: "openai/Qwen/Qwen3.6-35B-A3B-FP8"
-    status: "confirmed"      # NOTE: Qwen model not in Hetzner official product — set HETZNER_MODEL when new ID known; flip to excluded after Dec 2026
+    status: "excluded"       # 2026-12-19 (Entry 327, RT-1): Hetzner key returns 401, experiment ended. Re-enable only with a new key + HETZNER_MODEL.
     provider: "hetzner"
-    notes: "Primary provider. Best depth for agentic_ai (11.0). Best defensibility (5.38). Qwen deprecated from Hetzner official product (Entry 236)."
+    notes: "EXCLUDED 2026-12-19. Was primary provider. Best depth for agentic_ai (11.0). Best defensibility (5.38). Qwen deprecated from Hetzner official product (Entry 236)."
   gemini_flash:
     model_id: "gemini/gemini-3.6-flash"
     status: "confirmed"
@@ -62,7 +62,7 @@ tested_models:
     notes: "Was free tier — may have moved to paid. Do not route until re-verified. Bench scores (breadth 30-39, 128-216s) remain valid as historical reference."
   hetzner_27b:
     model_id: "openai/Qwen3.8-27B"
-    status: "confirmed"      # NOTE: Qwen model not in Hetzner official product — flip to excluded after Dec 2026
+    status: "excluded"       # 2026-12-19 (Entry 327, RT-1): same Hetzner 401
     provider: "hetzner"
     notes: "Larger Qwen variant. Good depth but slower (585-1200s). Qwen deprecated from Hetzner official product (Entry 236)."
   nemotron_nano:
@@ -72,15 +72,50 @@ tested_models:
     notes: "Partial bench — slow (1185-1210s). Reasoning model."
   nemotron_super:
     model_id: "openrouter/nvidia/nemotron-3-super-120b-a12b:free"
-    status: "partial"
+    status: "excluded"       # 2026-12-19: the :free id is no longer listed on OpenRouter; only paid ($0.075/$0.40 per M) remains
     provider: "openrouter"
-    notes: "Partial bench — slow (577-1162s). Large reasoning model. Interim replacement for minimax on cloud/web_app while gemma-4-26b is evaluated."
+    notes: "EXCLUDED 2026-12-19 (free tier removed). Paid openrouter/nvidia/nemotron-3-super-120b-a12b is a possible cheap rung under RT-2. Was: Partial bench — slow (577-1162s). Large reasoning model. Interim replacement for minimax on cloud/web_app while gemma-4-26b is evaluated."
   gemma_4_26b:
     model_id: "openrouter/google/gemma-4-26b-a4b-it:free"
     status: "partial"
     provider: "openrouter"
     notes: "Benched 2026-09-09 on cloud+web_app (azure_hub_spoke, multi_region). Blockers: blackhat silent on both arches; purple_team missing on azure. Architect -1.6pt. Token efficiency excellent (24k vs 89k). Do not route until blackhat gap resolved. Re-bench with container_orchestration if free-tier issue clears."
-  # Excluded: glm (timeout/fallback), ox_alpha (timeout), gemma-4-31b (quality issues), minimax (no longer free)
+  nemotron_ultra:
+    model_id: "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free"
+    status: "partial"
+    provider: "openrouter"
+    notes: "RT-1 interim full_moe primary. 2026-12-19 format probe (3-technique JSON task, no TA content): valid 2 of 3 tries at 1500 tokens, 13-27s typical, one 74s outlier. Quality on critics NOT benched. Free, so rate limits and data-use terms apply (RT-5)."
+  nemotron_super_vl:
+    model_id: "openrouter/nvidia/nemotron-3.5-super-vl:free"
+    status: "partial"
+    provider: "openrouter"
+    notes: "RT-1 interim cloud/web_app/microservices/iot primary and full_moe fallback. 2026-12-19 format probe: valid 2 of 2 first try, ~14s. Quality on critics NOT benched. Free (RT-5 caveats)."
+  hetzner_qwen4:
+    model_id: "openai/Qwen/Qwen4-35B-A3B"
+    status: "partial"        # paid (author's Hetzner key, 2026-12-19). Not in any ladder yet; proposed paid rung for critics.
+    provider: "hetzner"
+    notes: "Probe 2026-12-19: valid 2/2, 8-9 s. Real critic run (tester, purple_team via run-critic, 5 min cap): critiques written in ~90 s, no empty-JSON retries. Architect and red_team outputs not confirmed on disk, and the ScrumMaster re-harmonise step after each critic ran past the cap. Quality NOT benched."
+  hetzner_bienenelfe:
+    model_id: "openai/Aleph-Alpha/Bienenelfe-1"
+    status: "candidate"      # paid; probe only: valid 2/2, 5-7 s. Not routable until benched.
+    provider: "hetzner"
+    notes: "Aleph Alpha model on Hetzner Inference, 262k context. Probe only."
+  hetzner_kolibri:
+    model_id: "openai/Aleph-Alpha/Kolibri-1"
+    status: "candidate"      # paid; probe only: valid 2/2, 6-11 s. Not routable until benched.
+    provider: "hetzner"
+    notes: "Aleph Alpha model on Hetzner Inference, 262k context. Probe only."
+  claude_haiku:
+    model_id: "anthropic/claude-haiku-5-5"
+    status: "candidate"      # paid (author's Anthropic key); probe only: valid 2/2, about 4 s, about 112 in / 580 out tokens.
+    provider: "anthropic"
+    notes: "Cheapest Claude rung for mechanical or analytical tasks once RT-2 exists. Probe only."
+  claude_sonnet:
+    model_id: "anthropic/claude-sonnet-5-5"
+    status: "partial"        # paid; probe only (valid 2/2, 5-6 s), but author-approved 2026-12-19 as the strongest rung. Quality not benched.
+    provider: "anthropic"
+    notes: "Strong rung for adversarial critics and the SM verdict once RT-2 exists. Probe only."
+  # Excluded: glm (author decision 2026-12-19, not pursued), glm (timeout/fallback), ox_alpha (timeout), gemma-4-31b (quality issues), minimax (no longer free)
 
 # ── Brain labeller models (AGENT_MODEL_TATB_LABELLER — not critic routing) ───
 # These models are used by the TATB brain labeller pipeline (label instance extraction).
@@ -124,17 +159,22 @@ model_selection:
   # hetzner: Qwen models deprecated from official product (Entry 236) — gemini_flash is now the
   #   clean fallback; runtime LLM_FALLBACK_PROVIDERS=gemini,openrouter handles API failures
   full_moe:
-    agentic:       { primary: hetzner,        fallback: gemini_flash }   # best depth+defens for security-critical
-    agentic_ai:    { primary: hetzner,        fallback: gemini_flash }   # near-tie; hetzner wins depth+defens for AI arches
-    cloud:         { primary: nemotron_super, fallback: gemini_flash }   # interim; replace with gemma_4_26b after bench
-    microservices: { primary: nemotron_super, fallback: gemini_flash }   # was hetzner fallback; gemini_flash safer post-Qwen-deprecation
-    generic:       { primary: hetzner,        fallback: gemini_flash }
-    web_app:       { primary: nemotron_super, fallback: gemini_flash }   # was hetzner fallback; gemini_flash safer post-Qwen-deprecation
-    iot:           { primary: gemini_flash,   fallback: nemotron_super } # was hetzner fallback; hetzner uncertain post-Dec-2026
-    default:       { primary: hetzner,        fallback: gemini_flash }
-  # api_only: deterministic engine + report only; speed favoured over depth
+    # RT-1 (Entry 327, 2026-12-19, author-approved): critics are analytical/adversarial work, and free reasoning models
+    # failed a bounded real-critic test (empty JSON, then a 300 s timeout chain). So full_moe uses the paid Hetzner Qwen4
+    # with Claude Sonnet behind it; free models are kept for api_only/mechanical work. Quality is unbenched; RT-4 measures it.
+    # gemini_flash is paid ($0.75/$3.75 per M) and is in no ladder; it stays registered above.
+    agentic:       { primary: hetzner_qwen4, fallback: claude_sonnet }
+    agentic_ai:    { primary: hetzner_qwen4, fallback: claude_sonnet }
+    cloud:         { primary: hetzner_qwen4, fallback: claude_sonnet }
+    microservices: { primary: hetzner_qwen4, fallback: claude_sonnet }
+    generic:       { primary: hetzner_qwen4, fallback: claude_sonnet }
+    web_app:       { primary: hetzner_qwen4, fallback: claude_sonnet }
+    iot:           { primary: hetzner_qwen4, fallback: claude_sonnet }
+    default:       { primary: hetzner_qwen4, fallback: claude_sonnet }
+  # api_only: deterministic engine + report only; speed favoured over depth.
+  # gemma_4_26b fastest in the 2026-12-19 probe (7-9s, valid 2/2); its blackhat gap does not matter without critics.
   api_only:
-    default:       { primary: hetzner,        fallback: gemini_flash }
+    default:       { primary: gemma_4_26b,       fallback: nemotron_super_vl }
 
 # ── Boxing data summary (reference — update after each new arch type boxed) ───
 # arch                    | ref_techs | delta   | corpus_hits | D5    | → tier

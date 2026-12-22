@@ -7,13 +7,14 @@ Produces threatmodel/0.1 conformant JSON from any architecture input
 Usage:
     from chatbot.agents.tmagent import TMAgent, TMResult
 
-    agent = TMAgent(model="hetzner")
+    agent = TMAgent(model="nemotron_ultra")
     result = agent.run(arch_input=mmd_text, arch_id="my_arch")
     if result.tm:
         print(f"Score: {result.score}/13")
 
 Model options:
-  "hetzner"      — Qwen3-235B-A22B via Hetzner (default; set HETZNER_API_KEY)
+  "nemotron_ultra" — free OpenRouter model (default since 2026-12-19; set OPENROUTER_API_KEY)
+  "hetzner"      — RETIRED 2026-12-19: Hetzner key returns 401; kept only for old runs
   "claude"       — claude-sonnet-4-6 via Anthropic (set ANTHROPIC_API_KEY)
   "gpt4o"        — gpt-4o via OpenAI (set OPENAI_API_KEY)
   "ta_full_moe"  — TA's full harness → convert ta-export/1.0 → threatmodel/0.1
@@ -71,6 +72,16 @@ MODEL_CONFIGS: dict[str, dict] = {
     "deepseek_flash": {
         "provider": "openrouter",
         "model": "openrouter/deepseek/deepseek-v4.1-flash-1017",
+        "env_key": "OPENROUTER_API_KEY",
+    },
+    "nemotron_ultra": {
+        "provider": "openrouter",
+        "model": "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
+        "env_key": "OPENROUTER_API_KEY",
+    },
+    "nemotron_super_vl": {
+        "provider": "openrouter",
+        "model": "openrouter/nvidia/nemotron-3.5-super-vl:free",
         "env_key": "OPENROUTER_API_KEY",
     },
     "ta_full_moe": {
@@ -137,13 +148,13 @@ class TMAgent:
     ----------
     model : str
         One of the keys in MODEL_CONFIGS, or a literal OpenRouter model id.
-        Defaults to "hetzner".
+        Defaults to "nemotron_ultra" (Hetzner retired 2026-12-19, Entry 327).
     score_after : bool
         Whether to run tmbench-check on the output after generation.
         Defaults to True.
     """
 
-    def __init__(self, model: str = "hetzner", score_after: bool = True):
+    def __init__(self, model: str = "nemotron_ultra", score_after: bool = True):
         self.model = model
         self.score_after = score_after
         self._scorer = None

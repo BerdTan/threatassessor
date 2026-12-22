@@ -42,12 +42,15 @@ members:
   - {name: TAbrain, branch: Assess, kind: engine, status: built, needs: [TAengine, TAchannel], soft: [TAengine],  # brain-only inference reads the stored brain, not the engine
     
      skills: [brain-*, check-brain, taco-*]}
-  - {name: TAdetect, branch: Guard, kind: guard, status: built, roadmap: [CI-2], entries: [322, 323], needs: [TAengine], soft: [TAengine],  # rules also run on incident-simulator payloads, no engine run needed
+  - {name: TAdetect, branch: Guard, kind: guard, status: built, roadmap: ["CI-*"], entries: [322, 323], needs: [TAengine], soft: [TAengine],  # rules also run on incident-simulator payloads, no engine run needed
      skills: [check-detect, detect-loop, detect-trend, backfill-detect-history, incident-simulator, audit-to-detect, check-governance, aivss-*, backfill-aivss, langfuse-to-ocsf, ciso-brief]}
   - {name: TAfirewall, branch: Guard, kind: guard, status: building, roadmap: [FW-H, DR-1], entries: [264, 304], needs: [TAbroker, TAdetect], soft: [TAdetect],  # the spend gate is fail-closed on its own
     
      skills: [aisurface-audit, tmeval, harden-audit, mcp-audit, skill-audit, check-skills, health-audit, check-deprecation]}
-  - {name: TAsandbox, branch: Guard, kind: guard, status: built, roadmap: [SB-2], entries: [321, 323], needs: [TAfirewall]}  # runs code TA did not write (chatbot/harness/sandbox.py); no caller until TT-1, AS-2 or FL-1 exists
+  - {name: TAsandbox, branch: Guard, kind: guard, status: built, roadmap: ["SB-*"], entries: [321, 323], needs: [TAfirewall]}  # runs code TA did not write (chatbot/harness/sandbox.py); no caller until TT-1, AS-2 or FL-1 exists
+  - {name: TAleakguard, branch: Guard, kind: guard, status: building, roadmap: [LG-*], entries: [329, 332], needs: [TAfirewall, TAchannel], soft: [TAchannel],  # every channel a secret can leave by: transcripts, git, publication, model prompts, exports, CI and telemetry
+     skills: [secret-scrub]}
+  - {name: TAregime, branch: Prove, kind: watch, status: building, roadmap: [CR-*], entries: [330], needs: [TAfamily, TAprover]}  # how a change earns trust: review leaves a record, tests are shown to fail when the fault is planted, gates travel with the clone
   - {name: TAhoney, branch: Guard, kind: guard, status: planned, roadmap: [HT-1, HT-2], entries: [305, 313], needs: [TAfirewall, TAfleet]}
   - {name: TAattacksim, branch: Guard, kind: guard, status: planned, roadmap: [AS-1, AS-2, DT-AI], entries: [313], needs: [TAhoney, TAmcp, TAdetect]}
   - {name: TAfleet, branch: Act, kind: agent, status: building, roadmap: ["H[0-9]*", "FL-*", HP-1], entries: [226, 312, 324, 325, 326], needs: [TAfirewall, TAbroker, TAllm],
@@ -81,6 +84,8 @@ members:
   - {name: TAdrift, branch: Prove, kind: watch, status: built, roadmap: [DF-*], entries: [316, 317], needs: [TAfamily]}  # tafamily.py --drift vs docs/FAMILY.drift.json
   # Added by Entry 315:
   - {name: TAchannel, branch: Assess, kind: tool, status: planned, roadmap: [CH-*], entries: [315], needs: [TAsip]}  # in-face: envelope, allowlist, provenance grade, priority tag; out-face is an extension
+  - {name: TArouter, branch: Assess, kind: engine, status: planned, roadmap: [RT-*], entries: [327], needs: [TAllm, TAengine, TAprover, TAgym, TAbrain], soft: [TAprover, TAgym, TAbrain]}  # task-class model ladder + cheap-first cascade; mode selection stays in TAengine:modes
+  - {name: TAzones, branch: Guard, kind: guard, status: planned, roadmap: [SF-*], entries: [328], needs: [TAdetect, TAprover, TAexport, TMbench], soft: [TMbench]}  # agent-factory posture rules, block-only verdicts, verified-finding rate, receipts
   - {name: TAllm, branch: Assess, kind: tool, status: built, entries: [315]}  # root: model gateway (providers, client, rate limit); every model call goes through it
   # Added by Entry 314: built parts that were hidden inside broader members.
   - {name: TAsip, branch: Assess, kind: engine, status: built, skills: [check-sip]}  # root: ArchitectureGraph + adapters + /enrich
@@ -90,6 +95,7 @@ members:
   - {name: TAmcp, branch: Act, kind: tool, status: built, needs: [TAexport, TAsip, TAfirewall, TAchannel], skills: [check-mcp, check-connector]}
   - {name: TAgate, branch: Act, kind: tool, status: built, needs: [TAexport, TAchannel], skills: [taci]}  # ta gate + GitHub Actions
   - {name: TAdash, branch: Know, kind: tool, status: built, needs: [TAexport, TAbroker]}
+  - {name: TAcommander, branch: Know, kind: tool, status: planned, roadmap: [CM-*], entries: [331], needs: [TAdash, TAexport, TAprover, TAleakguard, TAregime]}  # single pane of glass organised by user task; replaces TAdash when it has beaten it on CM-6
   - {name: TAdocs, branch: Know, kind: housekeeping, status: built, roadmap: [],
      skills: [docs-health, session-cleanup, repo-organise, report-prune, decisions-archive, priorities, recall, bughunt]}
   - {name: TAblog, branch: Know, kind: content, status: built, roadmap: [P4*, BL-*], needs: [TAdocs, TAgym],

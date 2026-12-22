@@ -1,0 +1,36 @@
+{
+ "date": "2026-12-21",
+ "betterleaks": "v2.0.3 (sha256 checked, run in an empty network namespace, no validation or analysis)",
+ "env_file": {
+  "secret_named_values": 13,
+  "betterleaks_flagged": 11,
+  "mine_shape_only_redacted": 4,
+  "mine_flag_only": 5,
+  "mine_either": 5,
+  "note": "values compared by sha256 fingerprint, never printed"
+ },
+ "working_tree": {
+  "findings": 12,
+  "real_current_values": 0,
+  "kinds": "placeholders, deliberate adversarial fixtures, my own test fakes, one model-price line"
+ },
+ "git_history": {
+  "findings": 98,
+  "distinct_values": 13,
+  "real_current_values": 0,
+  "known_old_key": "one 64-char TM key header in a test script, already known and rotated",
+  "note": "the one current .env value seen in history is a copied .env.example placeholder"
+ },
+ "agent_folder_before_fix": {
+  "findings": 262,
+  "equal_current_real_value": 43,
+  "files_with_real": 9,
+  "scrub_saw_files": 1,
+  "cause": "a name defined twice in .env: scrub and redaction kept only the last value"
+ },
+ "agent_folder_after_fix": {
+  "findings": 243,
+  "equal_current_real_value": 0,
+  "provider_shaped_remaining": "dummy, README example or fixture values; none equals a current value"
+ }
+}

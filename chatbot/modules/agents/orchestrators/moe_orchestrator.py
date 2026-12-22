@@ -31,6 +31,7 @@ Version: 2.0 (Phase 3E — Purple Team + BH pivot-diverge)
 import json
 import logging
 import multiprocessing as _mp
+import os
 import re
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
@@ -285,7 +286,20 @@ CRITIC_ISOLATION: bool = True
 
 # Per-critic wall-clock timeout in seconds. Covers the LLM network round-trip
 # plus parsing. A stuck HTTP call will be killed at this boundary.
-_CRITIC_TIMEOUT_SECS: int = 300
+_CRITIC_TIMEOUT_SECS: int = int(os.environ.get("TA_CRITIC_TIMEOUT_SECS", "300"))
+
+
+def _timeout_score(fn, timeout: int) -> "CritiqueScore":
+    """A critic that hit the wall-clock cap is rated ERROR (TC-1) and is NOT re-run inline: the old inline
+    fallback had no bound and turned one 300 s timeout into an open-ended wait (RT-7, Entry 327)."""
+    owner = getattr(fn, "__self__", None)
+    role = str(getattr(owner, "role", "") or (owner.__class__.__name__ if owner is not None else "critic"))
+    logger.warning("MoE Pipeline: %s hit the %ss cap; marked ERROR, not re-run inline", role, timeout)
+    return CritiqueScore(
+        role=role, score=0, max_score=100, rating="ERROR", breakdown={}, gaps=[], strengths=[],
+        improvement_roadmap=[],
+        reasoning=f"CRITIC FAILED: timed out after {timeout}s (score 0 is a placeholder, not a judgement).",
+    )
 
 
 def _isolation_worker(fn, args, result_queue: "_mp.Queue") -> None:
@@ -301,7 +315,8 @@ def _run_isolated(fn, *args, timeout: int = _CRITIC_TIMEOUT_SECS):
     Run fn(*args) in an isolated subprocess with a hard timeout.
 
     On success returns the CritiqueScore result.
-    On timeout: kills subprocess, raises RuntimeError.
+    On timeout: kills subprocess and returns an ERROR-rated placeholder CritiqueScore (score 0, never a verdict;
+    the process functions map it to status ERROR, and it is not saved).
     On crash: raises RuntimeError with subprocess stderr/message.
     When CRITIC_ISOLATION=False: runs inline (no subprocess overhead).
     """
@@ -320,10 +335,7 @@ def _run_isolated(fn, *args, timeout: int = _CRITIC_TIMEOUT_SECS):
         if p.is_alive():
             p.kill()
             p.join(1)
-        raise RuntimeError(
-            f"Critic {getattr(fn, '__self__', fn).__class__.__name__} "
-            f"timed out after {timeout}s in isolated subprocess"
-        )
+        return _timeout_score(fn, timeout)
 
     if not q.empty():
         status, payload = q.get_nowait()
@@ -1132,6 +1144,14 @@ class MoEOrchestrator:
         }
         return vr
 
+    def _failed_result(self, name: str, critique: CritiqueScore) -> ValidationResult:
+        """A critic that timed out or crashed (rating ERROR) gets status ERROR and no confidence change.
+        Its placeholder score 0 must not be read as a verdict: for the inverted Red Team, 0 would mean 'hard to exploit'."""
+        return self._attach_perf(ValidationResult(
+            expert_name=name, validation_status="ERROR", confidence_adjustment=0.0, gaps=[], strengths=[],
+            recommendations=[], original_score=0, reasoning=critique.reasoning or "CRITIC FAILED",
+        ), critique)
+
     def _process_architect_validation(self, critique: CritiqueScore) -> ValidationResult:
         """
         Process Architect critique into validation result.
@@ -1142,6 +1162,9 @@ class MoEOrchestrator:
         - Defense-in-depth coverage
         - RAPIDS alignment
         """
+        if getattr(critique, "rating", "") == "ERROR":   # review finding 1: a failed critic is not a verdict
+            return self._failed_result("Architect", critique)
+
         # Determine validation status
         from chatbot.config import get_settings as _gs_arch
         _at = _gs_arch().moe
@@ -1189,6 +1212,9 @@ class MoEOrchestrator:
         - Coverage metrics
         - Architect's recommendations valid
         """
+        if getattr(critique, "rating", "") == "ERROR":   # review finding 1: a failed critic is not a verdict
+            return self._failed_result("Tester", critique)
+
         # Count CRITICAL/HIGH gaps — used to override PASS when serious gaps exist
         critical_gaps = len([g for g in critique.gaps if g.get("severity") in ["CRITICAL", "HIGH"]])
 
@@ -1268,6 +1294,8 @@ class MoEOrchestrator:
         """
         # Red Team is INVERTED: low score = hard to exploit = good
         # So high score (easy to exploit) = major gaps
+        if getattr(critique, "rating", "") == "ERROR":   # review finding 1: a failed critic is not a verdict
+            return self._failed_result("Red Team", critique)
 
         from chatbot.config import get_settings as _gs_rt
         _rt = _gs_rt().moe
@@ -2130,7 +2158,10 @@ Reply with only the JSON array, no other text.
         }
 
     def _save_validation(self, critique: CritiqueScore, output_path: Path):
-        """Save validation critique to JSON."""
+        """Save validation critique to JSON. A failed critic (rating ERROR) is never persisted: a resume must re-run it."""
+        if getattr(critique, "rating", "") == "ERROR":
+            logger.warning("MoE Pipeline: not saving %s (critic failed); a resume will re-run it", output_path.name)
+            return
         with open(output_path, 'w') as f:
             json.dump(critique.to_dict(), f, indent=2)
 
@@ -2151,6 +2182,8 @@ Reply with only the JSON array, no other text.
         try:
             with open(path) as f:
                 data = json.load(f)
+            if data.get("rating") == "ERROR":   # a placeholder from an old run is not a finished critic
+                return None
             return CritiqueScore(
                 role=data.get("role", ""),
                 score=data.get("score", 0),

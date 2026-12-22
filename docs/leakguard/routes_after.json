@@ -1,0 +1,762 @@
+{
+  "summary": {
+    "LEAKS": 0,
+    "CAUGHT": 5,
+    "CLEAN": 55,
+    "NOT PROBED": 7,
+    "SKIPPED": 40
+  },
+  "redact": true,
+  "control": true,
+  "rows": [
+    {
+      "method": "GET",
+      "path": "/",
+      "module": "chatbot/api/app.py",
+      "result": "CLEAN",
+      "note": "266 bytes, no canary, no live secret"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/adapters",
+      "module": "chatbot/api/routes/platform.py",
+      "result": "CLEAN",
+      "note": "698 bytes, no canary, no live secret"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/agents/fleet-posture",
+      "module": "chatbot/api/routes/platform.py",
+      "result": "CLEAN",
+      "note": "347 bytes, no canary, no live secret"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/agents/tools",
+      "module": "chatbot/api/routes/platform.py",
+      "result": "CLEAN",
+      "note": "1202 bytes, no canary, no live secret"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/analyze",
+      "module": "chatbot/api/app.py",
+      "result": "SKIPPED",
+      "note": "spends tokens, starts a job or changes state: reviewed by code, not called"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/analyze-stream",
+      "module": "chatbot/api/routes/streaming.py",
+      "result": "SKIPPED",
+      "note": "spends tokens, starts a job or changes state: reviewed by code, not called"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/analyze/artifact",
+      "module": "chatbot/api/routes/artifact.py",
+      "result": "SKIPPED",
+      "note": "spends tokens, starts a job or changes state: reviewed by code, not called"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/bench/report/{run_id}",
+      "module": "chatbot/api/routes/bench.py",
+      "result": "NOT PROBED",
+      "note": "HTTP 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/bench/runs",
+      "module": "chatbot/api/routes/bench.py",
+      "result": "CLEAN",
+      "note": "1015 bytes, no canary, no live secret"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/boxing/jobs/{job_id}",
+      "module": "chatbot/api/routes/boxing.py",
+      "result": "NOT PROBED",
+      "note": "HTTP 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/boxing/promote",
+      "module": "chatbot/api/routes/boxing.py",
+      "result": "SKIPPED",
+      "note": "spends tokens, starts a job or changes state: reviewed by code, not called"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/boxing/results",
+      "module": "chatbot/api/routes/boxing.py",
+      "result": "CLEAN",
+      "note": "1716 bytes, no canary, no live secret"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/boxing/run",
+      "module": "chatbot/api/routes/boxing.py",
+      "result": "SKIPPED",
+      "note": "spends tokens, starts a job or changes state: reviewed by code, not called"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/brain/benchmarks",
+      "module": "chatbot/api/routes/brain.py",
+      "result": "CLEAN",
+      "note": "3563 bytes, no canary, no live secret"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/brain/benchmarks/frameworks",
+      "module": "chatbot/api/routes/brain.py",
+      "result": "CLEAN",
+      "note": "830 bytes, no canary, no live secret"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/brain/calibrate",
+      "module": "chatbot/api/routes/brain.py",
+      "result": "SKIPPED",
+      "note": "spends tokens, starts a job or changes state: reviewed by code, not called"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/brain/decay",
+      "module": "chatbot/api/routes/brain.py",
+      "result": "SKIPPED",
+      "note": "spends tokens, starts a job or changes state: reviewed by code, not called"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/brain/enrich-gaps",
+      "module": "chatbot/api/routes/brain.py",
+      "result": "SKIPPED",
+      "note": "spends tokens, starts a job or changes state: reviewed by code, not called"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/brain/feedback",
+      "module": "chatbot/api/routes/brain.py",
+      "result": "SKIPPED",
+      "note": "spends tokens, starts a job or changes state: reviewed by code, not called"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/brain/feedback/summary",
+      "module": "chatbot/api/routes/brain.py",
+      "result": "CLEAN",
+      "note": "304 bytes, no canary, no live secret"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/brain/gaps/demand",
+      "module": "chatbot/api/routes/brain.py",
+      "result": "CLEAN",
+      "note": "742 bytes, no canary, no live secret"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/brain/generate-mmds",
+      "module": "chatbot/api/routes/brain.py",
+      "result": "SKIPPED",
+      "note": "spends tokens, starts a job or changes state: reviewed by code, not called"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/brain/match",
+      "module": "chatbot/api/routes/brain.py",
+      "result": "SKIPPED",
+      "note": "spends tokens, starts a job or changes state: reviewed by code, not called"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/brain/process",
+      "module": "chatbot/api/routes/brain.py",
+      "result": "SKIPPED",
+      "note": "spends tokens, starts a job or changes state: reviewed by code, not called"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/brain/process/state",
+      "module": "chatbot/api/routes/brain.py",
+      "result": "SKIPPED",
+      "note": "spends tokens, starts a job or changes state: reviewed by code, not called"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/brain/query",
+      "module": "chatbot/api/routes/brain.py",
+      "result": "SKIPPED",
+      "note": "spends tokens, starts a job or changes state: reviewed by code, not called"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/brain/status",
+      "module": "chatbot/api/routes/brain.py",
+      "result": "CLEAN",
+      "note": "110 bytes, no canary, no live secret"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/brain/synthetic-queue",
+      "module": "chatbot/api/routes/brain.py",
+      "result": "CLEAN",
+      "note": "8833 bytes, no canary, no live secret"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/brain/synthetic-queue/{gen_id}/approve",
+      "module": "chatbot/api/routes/brain.py",
+      "result": "SKIPPED",
+      "note": "spends tokens, starts a job or changes state: reviewed by code, not called"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/brain/synthetic-queue/{gen_id}/reject",
+      "module": "chatbot/api/routes/brain.py",
+      "result": "SKIPPED",
+      "note": "spends tokens, starts a job or changes state: reviewed by code, not called"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/broker/config",
+      "module": "chatbot/api/routes/broker.py",
+      "result": "CLEAN",
+      "note": "460 bytes, no canary, no live secret"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/broker/config",
+      "module": "chatbot/api/routes/broker.py",
+      "result": "SKIPPED",
+      "note": "spends tokens, starts a job or changes state: reviewed by code, not called"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/broker/status",
+      "module": "chatbot/api/routes/broker.py",
+      "result": "CLEAN",
+      "note": "92 bytes, no canary, no live secret"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/config",
+      "module": "chatbot/api/routes/config.py",
+      "result": "CLEAN",
+      "note": "7313 bytes, no canary, no live secret"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/config/reset",
+      "module": "chatbot/api/routes/config.py",
+      "result": "SKIPPED",
+      "note": "spends tokens, starts a job or changes state: reviewed by code, not called"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/detect-trend/{architecture_name}",
+      "module": "chatbot/api/routes/reports.py",
+      "result": "CLEAN",
+      "note": "14131 bytes, no canary, no live secret"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/enrich",
+      "module": "chatbot/api/routes/enrich.py",
+      "result": "CLEAN",
+      "note": "398 bytes, no canary, no live secret"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/expert-review",
+      "module": "chatbot/api/routes/streaming.py",
+      "result": "SKIPPED",
+      "note": "spends tokens, starts a job or changes state: reviewed by code, not called"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/export/harvest-signals",
+      "module": "chatbot/api/routes/reports.py",
+      "result": "CLEAN",
+      "note": "204 bytes, no canary, no live secret"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/generate-mmd",
+      "module": "chatbot/api/routes/streaming.py",
+      "result": "SKIPPED",
+      "note": "spends tokens, starts a job or changes state: reviewed by code, not called"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/governance/check",
+      "module": "chatbot/api/routes/reports.py",
+      "result": "SKIPPED",
+      "note": "spends tokens, starts a job or changes state: reviewed by code, not called"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/graph/query",
+      "module": "chatbot/api/routes/graph_search.py",
+      "result": "CLEAN",
+      "note": "64 bytes, no canary, no live secret"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/graph/refresh",
+      "module": "chatbot/api/routes/graph_search.py",
+      "result": "SKIPPED",
+      "note": "spends tokens, starts a job or changes state: reviewed by code, not called"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/gym/start",
+      "module": "chatbot/api/routes/gym.py",
+      "result": "SKIPPED",
+      "note": "spends tokens, starts a job or changes state: reviewed by code, not called"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/gym/status",
+      "module": "chatbot/api/routes/gym.py",
+      "result": "CLEAN",
+      "note": "35 bytes, no canary, no live secret"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/gym/stop",
+      "module": "chatbot/api/routes/gym.py",
+      "result": "SKIPPED",
+      "note": "spends tokens, starts a job or changes state: reviewed by code, not called"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/insights",
+      "module": "chatbot/api/routes/reports.py",
+      "result": "CLEAN",
+      "note": "3185 bytes, no canary, no live secret"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/insights/all",
+      "module": "chatbot/api/routes/reports.py",
+      "result": "CLEAN",
+      "note": "910 bytes, no canary, no live secret"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/jobs/expert-review",
+      "module": "chatbot/api/routes/jobs.py",
+      "result": "SKIPPED",
+      "note": "spends tokens, starts a job or changes state: reviewed by code, not called"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/jobs/{job_id}/status",
+      "module": "chatbot/api/routes/jobs.py",
+      "result": "NOT PROBED",
+      "note": "HTTP 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/llm-check",
+      "module": "chatbot/api/routes/config.py",
+      "result": "SKIPPED",
+      "note": "spends tokens, starts a job or changes state: reviewed by code, not called"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/mcp/access-signals",
+      "module": "chatbot/api/routes/jobs.py",
+      "result": "CLEAN",
+      "note": "688 bytes, no canary, no live secret"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/mcp/jobs",
+      "module": "chatbot/api/routes/jobs.py",
+      "result": "CLEAN",
+      "note": "21 bytes, no canary, no live secret"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/mcp/personas",
+      "module": "chatbot/api/routes/mcp_sim.py",
+      "result": "CLEAN",
+      "note": "3286 bytes, no canary, no live secret"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/mcp/simulate/{persona}",
+      "module": "chatbot/api/routes/mcp_sim.py",
+      "result": "SKIPPED",
+      "note": "spends tokens, starts a job or changes state: reviewed by code, not called"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/mitigations",
+      "module": "chatbot/api/routes/reports.py",
+      "result": "CLEAN",
+      "note": "43 bytes, no canary, no live secret"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/perspective/run/{architecture_name}",
+      "module": "chatbot/api/routes/perspective.py",
+      "result": "SKIPPED",
+      "note": "spends tokens, starts a job or changes state: reviewed by code, not called"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/perspective/scenarios/{architecture_name}",
+      "module": "chatbot/api/routes/perspective.py",
+      "result": "CAUGHT",
+      "note": "canary replaced by a marker in the response"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/reports",
+      "module": "chatbot/api/routes/reports.py",
+      "result": "CLEAN",
+      "note": "748 bytes, no canary, no live secret"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/reports/{architecture_name}",
+      "module": "chatbot/api/routes/reports.py",
+      "result": "CLEAN",
+      "note": "4230 bytes, no canary, no live secret"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/reports/{architecture_name}/add-all-to-adr",
+      "module": "chatbot/api/routes/reports.py",
+      "result": "SKIPPED",
+      "note": "spends tokens, starts a job or changes state: reviewed by code, not called"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/reports/{architecture_name}/add-to-adr",
+      "module": "chatbot/api/routes/reports.py",
+      "result": "SKIPPED",
+      "note": "spends tokens, starts a job or changes state: reviewed by code, not called"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/reports/{architecture_name}/briefing",
+      "module": "chatbot/api/routes/reports.py",
+      "result": "CLEAN",
+      "note": "6026 bytes, no canary, no live secret"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/reports/{architecture_name}/download",
+      "module": "chatbot/api/routes/reports.py",
+      "result": "CAUGHT",
+      "note": "canary replaced by a marker in the response"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/reports/{architecture_name}/export",
+      "module": "chatbot/api/routes/reports.py",
+      "result": "CAUGHT",
+      "note": "canary replaced by a marker in the response"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/reports/{architecture_name}/files/{filename}",
+      "module": "chatbot/api/routes/reports.py",
+      "result": "CAUGHT",
+      "note": "canary replaced by a marker in the response"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/reports/{architecture_name}/generate-ciso-brief",
+      "module": "chatbot/api/routes/reports.py",
+      "result": "SKIPPED",
+      "note": "spends tokens, starts a job or changes state: reviewed by code, not called"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/reports/{architecture_name}/mmd",
+      "module": "chatbot/api/routes/reports.py",
+      "result": "CAUGHT",
+      "note": "canary replaced by a marker in the response"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/reports/{architecture_name}/rerun-with-sm",
+      "module": "chatbot/api/routes/reports.py",
+      "result": "SKIPPED",
+      "note": "spends tokens, starts a job or changes state: reviewed by code, not called"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/reports/{architecture_name}/rescore-aivss",
+      "module": "chatbot/api/routes/reports.py",
+      "result": "SKIPPED",
+      "note": "spends tokens, starts a job or changes state: reviewed by code, not called"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/reports/{architecture_name}/sm",
+      "module": "chatbot/api/routes/reports.py",
+      "result": "CLEAN",
+      "note": "42 bytes, no canary, no live secret"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/reports/{architecture_name}/sm/{n}/diff",
+      "module": "chatbot/api/routes/reports.py",
+      "result": "NOT PROBED",
+      "note": "HTTP 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/reports/{architecture_name}/sm/{n}/files/{filename}",
+      "module": "chatbot/api/routes/reports.py",
+      "result": "NOT PROBED",
+      "note": "HTTP 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/reports/{architecture_name}/sm/{n}/rerun",
+      "module": "chatbot/api/routes/reports.py",
+      "result": "SKIPPED",
+      "note": "spends tokens, starts a job or changes state: reviewed by code, not called"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/reports/{architecture_name}/summary",
+      "module": "chatbot/api/routes/reports.py",
+      "result": "CLEAN",
+      "note": "891 bytes, no canary, no live secret"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/routing/quick-assess/{arch_name}",
+      "module": "chatbot/api/routes/routing.py",
+      "result": "CLEAN",
+      "note": "365 bytes, no canary, no live secret"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/routing/suggest/{arch_name}",
+      "module": "chatbot/api/routes/routing.py",
+      "result": "CLEAN",
+      "note": "274 bytes, no canary, no live secret"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/run-critic",
+      "module": "chatbot/api/routes/streaming.py",
+      "result": "NOT PROBED",
+      "note": "HTTP 400"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schemas/ta-export",
+      "module": "chatbot/api/routes/reports.py",
+      "result": "CLEAN",
+      "note": "6975 bytes, no canary, no live secret"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/sip/health",
+      "module": "chatbot/api/routes/platform.py",
+      "result": "CLEAN",
+      "note": "147 bytes, no canary, no live secret"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ta-wiz/ask",
+      "module": "chatbot/api/routes/ta_wiz.py",
+      "result": "SKIPPED",
+      "note": "spends tokens, starts a job or changes state: reviewed by code, not called"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/taclaw/jobs",
+      "module": "chatbot/api/routes/taclaw.py",
+      "result": "CLEAN",
+      "note": "21 bytes, no canary, no live secret"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/taclaw/jobs/{job_id}",
+      "module": "chatbot/api/routes/taclaw.py",
+      "result": "NOT PROBED",
+      "note": "HTTP 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/taclaw/run",
+      "module": "chatbot/api/routes/taclaw.py",
+      "result": "SKIPPED",
+      "note": "spends tokens, starts a job or changes state: reviewed by code, not called"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/taco/benchmark",
+      "module": "chatbot/api/routes/taco.py",
+      "result": "CLEAN",
+      "note": "211 bytes, no canary, no live secret"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/taco/benchmark/{arch_name}",
+      "module": "chatbot/api/routes/taco.py",
+      "result": "CLEAN",
+      "note": "2628 bytes, no canary, no live secret"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/taco/run",
+      "module": "chatbot/api/routes/taco.py",
+      "result": "SKIPPED",
+      "note": "spends tokens, starts a job or changes state: reviewed by code, not called"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/taco/run-sync",
+      "module": "chatbot/api/routes/taco.py",
+      "result": "SKIPPED",
+      "note": "spends tokens, starts a job or changes state: reviewed by code, not called"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/taco/schema",
+      "module": "chatbot/api/routes/taco.py",
+      "result": "CLEAN",
+      "note": "3013 bytes, no canary, no live secret"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tatb-corpus",
+      "module": "chatbot/api/routes/reports.py",
+      "result": "CLEAN",
+      "note": "167 bytes, no canary, no live secret"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tawatch/ciso-brief",
+      "module": "chatbot/api/routes/tawatch.py",
+      "result": "CLEAN",
+      "note": "295013 bytes, no canary, no live secret"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tawatch/coverage",
+      "module": "chatbot/api/routes/tawatch.py",
+      "result": "CLEAN",
+      "note": "3192 bytes, no canary, no live secret"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tawatch/domain/{domain}",
+      "module": "chatbot/api/routes/tawatch.py",
+      "result": "CLEAN",
+      "note": "57 bytes, no canary, no live secret"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tawatch/gap-report",
+      "module": "chatbot/api/routes/tawatch.py",
+      "result": "CLEAN",
+      "note": "6671 bytes, no canary, no live secret"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tawatch/heatmap",
+      "module": "chatbot/api/routes/tawatch.py",
+      "result": "CLEAN",
+      "note": "1907962 bytes, no canary, no live secret"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tawatch/incidents",
+      "module": "chatbot/api/routes/tawatch.py",
+      "result": "CLEAN",
+      "note": "16545 bytes, no canary, no live secret"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tawatch/match",
+      "module": "chatbot/api/routes/tawatch.py",
+      "result": "CLEAN",
+      "note": "70 bytes, no canary, no live secret"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tawatch/model/{model_family}",
+      "module": "chatbot/api/routes/tawatch.py",
+      "result": "CLEAN",
+      "note": "48 bytes, no canary, no live secret"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/tawatch/reload",
+      "module": "chatbot/api/routes/tawatch.py",
+      "result": "SKIPPED",
+      "note": "spends tokens, starts a job or changes state: reviewed by code, not called"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tawatch/sector/{sector}",
+      "module": "chatbot/api/routes/tawatch.py",
+      "result": "CLEAN",
+      "note": "42 bytes, no canary, no live secret"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tawatch/status",
+      "module": "chatbot/api/routes/tawatch.py",
+      "result": "CLEAN",
+      "note": "313 bytes, no canary, no live secret"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/technique-mitigations",
+      "module": "chatbot/api/routes/reports.py",
+      "result": "CLEAN",
+      "note": "25 bytes, no canary, no live secret"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/techniques",
+      "module": "chatbot/api/routes/reports.py",
+      "result": "CLEAN",
+      "note": "42 bytes, no canary, no live secret"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspaces",
+      "module": "chatbot/api/routes/workspaces.py",
+      "result": "CLEAN",
+      "note": "27 bytes, no canary, no live secret"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/workspaces",
+      "module": "chatbot/api/routes/workspaces.py",
+      "result": "SKIPPED",
+      "note": "spends tokens, starts a job or changes state: reviewed by code, not called"
+    },
+    {
+      "method": "GET",
+      "path": "/dashboard",
+      "module": "chatbot/api/app.py",
+      "result": "CLEAN",
+      "note": "137242 bytes, no canary, no live secret"
+    },
+    {
+      "method": "GET",
+      "path": "/health",
+      "module": "chatbot/api/app.py",
+      "result": "CLEAN",
+      "note": "196 bytes, no canary, no live secret"
+    }
+  ]
+}

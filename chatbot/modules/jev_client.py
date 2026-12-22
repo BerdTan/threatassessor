@@ -57,6 +57,8 @@ class JevClient:
             return {}
         import requests
         try:
+            from agentic.redact import redact_obj   # LG-4: diagram text goes to a third party; fail closed (caught below)
+            state, _ = redact_obj(state)
             resp = requests.post(
                 JEV_API_URL,
                 headers={

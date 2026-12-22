@@ -209,3 +209,44 @@ def test_caller_cannot_widen_network_or_limits(tmp_path):
 @needs_bwrap
 def test_every_required_probe_case_is_contained():
     assert probe.main() == 0
+
+
+# --- SB-3 (code review 2026-12-20) -------------------------------------------------------------------------------
+
+def test_launch_probe_does_not_inherit_the_callers_cwd(monkeypatch, tmp_path):
+    seen = {}
+
+    def fake(p, c):
+        seen["cwd"] = p.cwd
+        return 0, "CapEff:\t0\nCapPrm:\t0\nCapAmb:\t0\nNoNewPrivs:\t1\nSeccomp:\t2", ""
+
+    monkeypatch.setattr(sb, "_execute", fake)
+    pol = sb.Policy()
+    pol.cwd = str(tmp_path / "granted-workdir")
+    sb.launch_check(pol)
+    assert seen["cwd"] == "/tmp"
+
+
+@needs_bwrap
+def test_run_with_a_granted_cwd_is_not_refused_by_the_launch_check(tmp_path):
+    wd = tmp_path / "wd"
+    wd.mkdir()
+    r = sb.run(["/usr/bin/pwd"], caller="test", rw=[str(wd)], cwd=str(wd))
+    assert r.ok and r.output.strip() == str(wd)
+
+
+def test_headerless_connect_is_denied_with_a_verdict_not_dropped(tmp_path):
+    import socket
+    srv = sb.ProxyServer(str(tmp_path / "p.sock"), allowed_hosts=["allowed.example"], allowed_ports=[443], caller="test")
+    srv.start()
+    try:
+        c = socket.socket(socket.AF_UNIX)
+        c.settimeout(5)
+        c.connect(str(tmp_path / "p.sock"))
+        c.sendall(b"CONNECT other.example:443 HTTP/1.1\r\n\r\n")
+        reply = c.recv(200)
+        c.close()
+    finally:
+        srv.stop()
+    assert reply.startswith(b"HTTP/1.1 403")
+    assert any("host not in allowed_hosts" in d for d in srv.denied)

@@ -388,6 +388,20 @@ def build_export(
         except Exception:
             pass
 
+    # LG-5 (Entry 329): the export is the file that gets shared; a secret that came in through a diagram label or an
+    # IaC value must not leave inside it. Known values and key shapes are replaced; the schema is unchanged.
+    from agentic.redact import redact_obj
+    export, _removed = redact_obj(export)
+    if _removed:
+        import logging
+        logging.getLogger(__name__).warning("ta-export %s: %d secret value(s) redacted (%s)", arch_name, len(_removed), ", ".join(sorted(set(_removed))))
+    # LG-8: text that looks like a secret nobody registered is flagged for a human, never rewritten (kinds and counts only)
+    from agentic.redact import suspicious
+    _sus = suspicious(json.dumps(export, default=str))
+    if _sus:
+        import logging
+        logging.getLogger(__name__).warning("ta-export %s: %d string(s) look like unregistered secrets (%s); review", arch_name, len(_sus), ", ".join(sorted({k for k, _ in _sus})))
+
     # TAchannel:out stamp (CH-4): record only, the bundle itself is unchanged (schema 1.0)
     from chatbot.adapters.channel import stamp
     stamp(json.dumps(export, sort_keys=True, default=str).encode(), channel="ta-export",

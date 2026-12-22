@@ -99,6 +99,8 @@ def get_embedding(
         "X-Title": "MITRE-Chatbot"
     }
 
+    from agentic.redact import redact_text   # LG-4 (review 2026-12-20): this call also leaves the machine
+    text, _ = redact_text(text)
     payload = {
         "model": resolved_model,
         "input": text

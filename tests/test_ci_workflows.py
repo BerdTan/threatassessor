@@ -141,7 +141,9 @@ def test_malformed_yaml_and_symlinks_do_not_crash_or_escape(tmp_path):
     outside.write_text("tojson(secrets)")
     (root / ".github" / "workflows" / "link.yml").symlink_to(outside)
     res = derive_ci_flags(root)
-    assert res.flags["ci_workflow_secret_exposure"] is False and res.workflows == 1   # the link is not followed
+    # the link is not followed; the unparseable workflow was not read, so "no secret exposure" is NOT assessed (CI-3, was False)
+    assert res.flags["ci_workflow_secret_exposure"] is None and res.workflows == 1
+    assert "ci_workflow_secret_exposure" in res.not_assessed
 
 
 def test_analysis_stage_stamps_ci_flags_into_ground_truth_metadata():
@@ -153,3 +155,53 @@ def test_analysis_stage_stamps_ci_flags_into_ground_truth_metadata():
 def test_unknown_ci_flag_keys_in_metadata_are_ignored():
     sig = get_governance_adapter().check_artifact({"metadata": {"ci_flags": {"flags": {"ci_evil": True, "ci_workflow_secret_exposure": "yes"}}}})
     assert "ci_evil" not in sig.arch_metadata and "ci_workflow_secret_exposure" not in sig.arch_metadata
+
+
+# --- CI-3 (code review 2026-12-20): "not found" must not be reported when the file was never read -----------------
+
+def _put_wf(tmp_path, name, body):
+    d = tmp_path / ".github" / "workflows"
+    d.mkdir(parents=True, exist_ok=True)
+    (d / name).write_text(body)
+
+
+CLEAN_WF = "name: x\non: push\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps: [{run: echo hi}]\n"
+
+
+def test_file_cap_makes_oidc_not_assessed_not_clean(tmp_path, monkeypatch):
+    import chatbot.adapters.ci_workflows as cw
+    _put_wf(tmp_path, "ci.yml", "name: x\non: push\npermissions:\n  id-token: write\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps: [{run: echo}]\n")
+    for i in range(6):
+        (tmp_path / f"cfg{i}.json").write_text("{}")
+    (tmp_path / "a_scoped.json").write_text('{"token.actions.githubusercontent.com:sub": "repo:org/app:ref:refs/heads/main"}')
+    sub = tmp_path / "zz"
+    sub.mkdir()
+    (sub / "oidc.tf").write_text('condition { test = "StringLike" variable = "token.actions.githubusercontent.com:sub" values = ["repo:org/*:*"] }')
+    monkeypatch.setattr(cw, "MAX_FILES", 3)
+    res = cw.derive_ci_flags(tmp_path)
+    # a scoped policy is visible, the wildcard one sits past the cap: "clean" would be wrong, so it must be not assessed
+    assert res.flags[cw.FLAG_OIDC] is None and cw.FLAG_OIDC in res.not_assessed
+
+
+def test_unparseable_workflow_is_not_assessed_not_clean(tmp_path):
+    import chatbot.adapters.ci_workflows as cw
+    _put_wf(tmp_path, "good.yml", CLEAN_WF)
+    _put_wf(tmp_path, "broken.yml", "jobs: [unclosed\n  runs-on: self-hosted: :\n")
+    res = cw.derive_ci_flags(tmp_path)
+    assert res.flags[cw.FLAG_RUNNER] is None and cw.FLAG_RUNNER in res.not_assessed
+    assert res.flags[cw.FLAG_SECRETS] is None
+
+
+def test_runs_on_expression_or_group_is_not_assessed_not_clean(tmp_path):
+    import chatbot.adapters.ci_workflows as cw
+    _put_wf(tmp_path, "e.yml", "name: x\non: push\njobs:\n  a:\n    runs-on: " + DOLLAR + "{{ inputs.runner }}\n    steps: [{run: echo}]\n")
+    assert cw.derive_ci_flags(tmp_path).flags[cw.FLAG_RUNNER] is None
+    (tmp_path / ".github/workflows/e.yml").write_text("name: x\non: push\njobs:\n  a:\n    runs-on: {group: big}\n    steps: [{run: echo}]\n")
+    assert cw.derive_ci_flags(tmp_path).flags[cw.FLAG_RUNNER] is None
+
+
+def test_odd_input_never_raises(tmp_path):
+    import chatbot.adapters.ci_workflows as cw
+    _put_wf(tmp_path, "odd.yml", "name: x\non: push\njobs: [a, b]\n")
+    res = cw.derive_ci_flags(tmp_path, {"branch_protection": {"required_pull_request_reviews": {"required_approving_review_count": "two"}}})
+    assert cw.FLAG_REVIEW in res.not_assessed

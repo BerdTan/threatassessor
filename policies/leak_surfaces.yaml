@@ -1,0 +1,46 @@
+# Output surfaces: every place TA sends text out of the process or onto disk for others (CR-4, Entry 330).
+# A surface file that is not listed here fails scripts/leakguard/surfaces.py: a new surface must ship with an entry.
+# status: probed (a canary row in scripts/leakguard/probe.py), guarded (a named guard, not yet a probe row),
+#         open (known gap, tracked by the roadmap id), unreviewed (not looked at yet; counts as a warning),
+#         exempt (looked at, carries no model or diagram text; reason required).
+discover:
+  - "chatbot/api/routes/*.py"
+  - "chatbot/harness/sinks.py"
+  - "chatbot/harness/event_broker.py"
+  - "chatbot/harness/er_telemetry.py"
+  - "chatbot/harness/decision_record.py"
+  - "chatbot/modules/ta_exporter.py"
+  - "chatbot/modules/embeddings.py"
+  - "chatbot/modules/jev_client.py"
+  - "chatbot/api/app.py"
+ignore: ["chatbot/api/routes/__init__.py"]
+surfaces:
+  chatbot/modules/ta_exporter.py: {status: probed, note: "probe rows 'ta-export, canary in ...' (redaction at build_export)"}
+  chatbot/modules/embeddings.py: {status: guarded, note: "redact_text before the OpenRouter embeddings call (code review 2026-12-20); no probe row yet"}
+  chatbot/modules/jev_client.py: {status: guarded, note: "redact_obj on the state sent to Jev (code review 2026-12-20); no probe row yet"}
+  chatbot/api/app.py: {status: probed, note: "routes_probe: /, /health, /dashboard called; middleware registered here"}
+  chatbot/api/routes/streaming.py: {status: open, ref: LG-5, note: "SSE is redacted chunk by chunk; a secret split across two chunks passes; run-critic needs a live run, not probed"}
+  chatbot/harness/sinks.py: {status: open, ref: LG-6, note: "SIEM and webhook sinks carry finding text"}
+  chatbot/harness/event_broker.py: {status: open, ref: LG-6, note: "publishes stage events to sinks"}
+  chatbot/harness/er_telemetry.py: {status: open, ref: LG-6, note: "telemetry carries critic output"}
+  chatbot/harness/decision_record.py: {status: open, ref: LG-6, note: "decisions.jsonl stores gate inputs"}
+  chatbot/api/routes/artifact.py: {status: guarded, note: "not called by the probe (spends tokens or starts a job); its response passes RedactResponseMiddleware and its model calls pass _call_litellm redaction; 1 route(s) skipped"}
+  chatbot/api/routes/bench.py: {status: probed, note: "routes_probe: 1 read route(s) called, 0 returned the canary raw and now return a marker; 0 spend-or-mutate route(s) skipped (reviewed by code); 1 not reachable with probe data; every response also passes RedactResponseMiddleware"}
+  chatbot/api/routes/boxing.py: {status: probed, note: "routes_probe: 1 read route(s) called, 0 returned the canary raw and now return a marker; 2 spend-or-mutate route(s) skipped (reviewed by code); 1 not reachable with probe data; every response also passes RedactResponseMiddleware"}
+  chatbot/api/routes/brain.py: {status: probed, note: "routes_probe: 6 read route(s) called, 0 returned the canary raw and now return a marker; 11 spend-or-mutate route(s) skipped (reviewed by code); 0 not reachable with probe data; every response also passes RedactResponseMiddleware"}
+  chatbot/api/routes/broker.py: {status: probed, note: "routes_probe: 2 read route(s) called, 0 returned the canary raw and now return a marker; 1 spend-or-mutate route(s) skipped (reviewed by code); 0 not reachable with probe data; every response also passes RedactResponseMiddleware"}
+  chatbot/api/routes/config.py: {status: probed, note: "routes_probe: 1 read route(s) called, 0 returned the canary raw and now return a marker; 2 spend-or-mutate route(s) skipped (reviewed by code); 0 not reachable with probe data; every response also passes RedactResponseMiddleware"}
+  chatbot/api/routes/enrich.py: {status: probed, note: "routes_probe: 1 read route(s) called, 0 returned the canary raw and now return a marker; 0 spend-or-mutate route(s) skipped (reviewed by code); 0 not reachable with probe data; every response also passes RedactResponseMiddleware"}
+  chatbot/api/routes/graph_search.py: {status: probed, note: "routes_probe: 1 read route(s) called, 0 returned the canary raw and now return a marker; 1 spend-or-mutate route(s) skipped (reviewed by code); 0 not reachable with probe data; every response also passes RedactResponseMiddleware"}
+  chatbot/api/routes/gym.py: {status: probed, note: "routes_probe: 1 read route(s) called, 0 returned the canary raw and now return a marker; 2 spend-or-mutate route(s) skipped (reviewed by code); 0 not reachable with probe data; every response also passes RedactResponseMiddleware"}
+  chatbot/api/routes/jobs.py: {status: probed, note: "routes_probe: 2 read route(s) called, 0 returned the canary raw and now return a marker; 1 spend-or-mutate route(s) skipped (reviewed by code); 1 not reachable with probe data; every response also passes RedactResponseMiddleware"}
+  chatbot/api/routes/mcp_sim.py: {status: probed, note: "routes_probe: 1 read route(s) called, 0 returned the canary raw and now return a marker; 1 spend-or-mutate route(s) skipped (reviewed by code); 0 not reachable with probe data; every response also passes RedactResponseMiddleware"}
+  chatbot/api/routes/perspective.py: {status: probed, note: "routes_probe: 1 read route(s) called, 1 returned the canary raw and now return a marker; 1 spend-or-mutate route(s) skipped (reviewed by code); 0 not reachable with probe data; every response also passes RedactResponseMiddleware"}
+  chatbot/api/routes/platform.py: {status: probed, note: "routes_probe: 4 read route(s) called, 0 returned the canary raw and now return a marker; 0 spend-or-mutate route(s) skipped (reviewed by code); 0 not reachable with probe data; every response also passes RedactResponseMiddleware"}
+  chatbot/api/routes/routing.py: {status: probed, note: "routes_probe: 2 read route(s) called, 0 returned the canary raw and now return a marker; 0 spend-or-mutate route(s) skipped (reviewed by code); 0 not reachable with probe data; every response also passes RedactResponseMiddleware"}
+  chatbot/api/routes/ta_wiz.py: {status: guarded, note: "not called by the probe (spends tokens or starts a job); its response passes RedactResponseMiddleware and its model calls pass _call_litellm redaction; 1 route(s) skipped"}
+  chatbot/api/routes/taco.py: {status: probed, note: "routes_probe: 3 read route(s) called, 0 returned the canary raw and now return a marker; 2 spend-or-mutate route(s) skipped (reviewed by code); 0 not reachable with probe data; every response also passes RedactResponseMiddleware"}
+  chatbot/api/routes/tawatch.py: {status: probed, note: "routes_probe: 10 read route(s) called, 0 returned the canary raw and now return a marker; 1 spend-or-mutate route(s) skipped (reviewed by code); 0 not reachable with probe data; every response also passes RedactResponseMiddleware"}
+  chatbot/api/routes/workspaces.py: {status: probed, note: "routes_probe: 1 read route(s) called, 0 returned the canary raw and now return a marker; 1 spend-or-mutate route(s) skipped (reviewed by code); 0 not reachable with probe data; every response also passes RedactResponseMiddleware"}
+  chatbot/api/routes/reports.py: {status: probed, note: "routes_probe: 18 read route(s) called, 4 returned the canary raw and now return a marker; 7 spend-or-mutate route(s) skipped (reviewed by code); 2 not reachable with probe data; every response also passes RedactResponseMiddleware"}
+  chatbot/api/routes/taclaw.py: {status: probed, note: "routes_probe: 1 read route(s) called, 0 returned the canary raw and now return a marker; 1 spend-or-mutate route(s) skipped (reviewed by code); 1 not reachable with probe data; every response also passes RedactResponseMiddleware"}

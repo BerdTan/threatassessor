@@ -143,3 +143,20 @@ def test_a_skip_does_not_count_as_a_failure():
     for _ in range(3):
         _run(a, harness=H.ManagedAgentHarness(breaker=br))
     assert not br.is_open("h13_probe")
+
+
+def test_a_crashing_run_counts_toward_the_breaker_and_emits_an_event(tmp_path):
+    # FL-R1 (code review 2026-12-20): an exception in the model call skipped the breaker and the event
+    seen = []
+    br = H.AgentCircuitBreaker(threshold=3, cooldown_s=60, clock=lambda: 0.0)
+    h = H.ManagedAgentHarness(report_dir=lambda: tmp_path, emit=seen.append, breaker=br)
+    boom = MagicMock()
+    boom.chat.side_effect = RuntimeError("provider 500")
+    for _ in range(3):
+        with pytest.raises(RuntimeError):
+            _run(_A(), client=boom, harness=h)
+    assert [e.event_type for e in seen].count("agent_failed") == 3
+    c = _client()
+    r = _run(_A(), client=c, harness=h)
+    assert r.skip_reason == "circuit_open:consecutive_failures"
+    c.chat.assert_not_called()

@@ -434,7 +434,7 @@ class ProxyServer:
             tunnel = method.upper() == "CONNECT"
             if tunnel:
                 host, port = _split_hostport(target, 443)
-                outgoing = rest.split(b"\r\n\r\n", 1)[1]            # bytes already sent after the head
+                outgoing = head.split(b"\r\n\r\n", 1)[1]            # bytes already sent after the head (a header-less CONNECT leaves rest == b"\r\n": SB-3)
             else:
                 u = urlsplit(target)
                 if u.scheme != "http" or not u.hostname:
@@ -568,8 +568,10 @@ def launch_check(policy: Policy) -> None:
     key = (policy.seccomp, policy.cgroup, _use_cgroup(policy), os.getuid())
     if _LAUNCH_OK.get(key):
         return
+    # cwd is reset: the probe mounts nothing, and a caller's cwd (a granted workdir) would not exist inside it, so bwrap's
+    # --chdir failed and every run with a granted cwd was refused as "not isolated" (code review 2026-12-20, SB-3)
     probe = dataclasses.replace(policy, network="deny", allowed_hosts=[], proxy_dir="", ro=[], rw=[],
-                                env={}, timeout_s=15)
+                                env={}, timeout_s=15, cwd="/tmp")
     rc, text, why = _execute(probe, ["/usr/bin/grep", "-E", "^(CapEff|CapPrm|CapAmb|NoNewPrivs|Seccomp):",
                                      "/proc/self/status"])
     got = {}

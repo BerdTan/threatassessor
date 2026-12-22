@@ -1,0 +1,198 @@
+{
+  "summary": {
+    "DETECTED": 21,
+    "WEAK": 0,
+    "ERROR": 0
+  },
+  "rows": [
+    {
+      "name": "redaction-off-at-export",
+      "file": "chatbot/modules/ta_exporter.py",
+      "tests": [
+        "tests/unit/test_redact.py"
+      ],
+      "verdict": "DETECTED",
+      "note": "1 failed, 10 passed, 2 warnings in 29.13s"
+    },
+    {
+      "name": "redaction-off-at-model-call",
+      "file": "agentic/llm_client.py",
+      "tests": [
+        "tests/unit/test_redact.py"
+      ],
+      "verdict": "DETECTED",
+      "note": "1 failed, 9 passed in 29.31s"
+    },
+    {
+      "name": "redaction-switched-off",
+      "file": "agentic/redact.py",
+      "tests": [
+        "tests/unit/test_redact.py"
+      ],
+      "verdict": "DETECTED",
+      "note": "1 failed in 2.45s"
+    },
+    {
+      "name": "scrub-misses-json-escaped-value",
+      "file": ".claude/skills/secret-scrub/scripts/secret_scrub.py",
+      "tests": [
+        "tests/unit/test_secret_scrub.py"
+      ],
+      "verdict": "DETECTED",
+      "note": "1 failed, 6 passed in 3.02s"
+    },
+    {
+      "name": "decoy-check-looks-nowhere-extra",
+      "file": "scripts/leakguard/decoy.py",
+      "tests": [
+        "tests/unit/test_decoy.py"
+      ],
+      "verdict": "DETECTED",
+      "note": "1 failed, 1 passed in 3.28s"
+    },
+    {
+      "name": "tracked-scan-ignores-key-shapes",
+      "file": ".claude/skills/secret-scrub/scripts/secret_scrub.py",
+      "tests": [
+        "tests/unit/test_secret_scrub.py"
+      ],
+      "verdict": "DETECTED",
+      "note": "1 failed, 13 passed in 3.28s"
+    },
+    {
+      "name": "embeddings-sent-unredacted",
+      "file": "chatbot/modules/embeddings.py",
+      "tests": [
+        "tests/unit/test_outbound_redaction.py"
+      ],
+      "verdict": "DETECTED",
+      "note": "1 failed in 9.57s"
+    },
+    {
+      "name": "jev-state-sent-unredacted",
+      "file": "chatbot/modules/jev_client.py",
+      "tests": [
+        "tests/unit/test_outbound_redaction.py"
+      ],
+      "verdict": "DETECTED",
+      "note": "1 failed, 1 passed in 9.15s"
+    },
+    {
+      "name": "failed-red-team-critic-read-as-verdict",
+      "file": "chatbot/modules/agents/orchestrators/moe_orchestrator.py",
+      "tests": [
+        "tests/unit/test_critic_isolation.py"
+      ],
+      "verdict": "DETECTED",
+      "note": "1 failed, 10 passed, 1 warning in 32.21s"
+    },
+    {
+      "name": "sandbox-launch-probe-keeps-callers-cwd",
+      "file": "chatbot/harness/sandbox.py",
+      "tests": [
+        "tests/test_sandbox.py"
+      ],
+      "verdict": "DETECTED",
+      "note": "1 failed, 26 passed in 20.39s"
+    },
+    {
+      "name": "sandbox-connect-split-on-remainder",
+      "file": "chatbot/harness/sandbox.py",
+      "tests": [
+        "tests/test_sandbox.py"
+      ],
+      "verdict": "DETECTED",
+      "note": "1 failed, 28 passed in 20.48s"
+    },
+    {
+      "name": "ci-deriver-clean-when-a-workflow-was-not-read",
+      "file": "chatbot/adapters/ci_workflows.py",
+      "tests": [
+        "tests/test_ci_workflows.py"
+      ],
+      "verdict": "DETECTED",
+      "note": "1 failed, 33 passed in 18.12s"
+    },
+    {
+      "name": "ci-deriver-clean-when-file-cap-hit",
+      "file": "chatbot/adapters/ci_workflows.py",
+      "tests": [
+        "tests/test_ci_workflows.py"
+      ],
+      "verdict": "DETECTED",
+      "note": "1 failed, 32 passed in 20.25s"
+    },
+    {
+      "name": "managed-crash-not-counted-by-breaker",
+      "file": "chatbot/agents/managed/harness.py",
+      "tests": [
+        "tests/unit/test_agent_harness.py"
+      ],
+      "verdict": "DETECTED",
+      "note": "1 failed, 11 passed in 32.97s"
+    },
+    {
+      "name": "response-middleware-lets-bodies-through",
+      "file": "chatbot/api/redact_middleware.py",
+      "tests": [
+        "tests/unit/test_redact_middleware.py"
+      ],
+      "verdict": "DETECTED",
+      "note": "1 failed, 6 warnings in 8.72s"
+    },
+    {
+      "name": "redaction-keeps-only-last-duplicate-name",
+      "file": "agentic/redact.py",
+      "tests": [
+        "tests/unit/test_redact.py"
+      ],
+      "verdict": "DETECTED",
+      "note": "1 failed, 1 passed in 2.63s"
+    },
+    {
+      "name": "scrub-keeps-only-last-duplicate-name",
+      "file": ".claude/skills/secret-scrub/scripts/secret_scrub.py",
+      "tests": [
+        "tests/unit/test_secret_scrub.py"
+      ],
+      "verdict": "DETECTED",
+      "note": "1 failed in 2.79s"
+    },
+    {
+      "name": "second-detector-ignores-a-registered-value-match",
+      "file": "scripts/leakguard/second_detector.py",
+      "tests": [
+        "tests/unit/test_second_detector.py"
+      ],
+      "verdict": "DETECTED",
+      "note": "1 failed in 3.81s"
+    },
+    {
+      "name": "second-detector-lets-allow-markers-hide-lines",
+      "file": "scripts/leakguard/second_detector.py",
+      "tests": [
+        "tests/unit/test_second_detector.py"
+      ],
+      "verdict": "DETECTED",
+      "note": "1 failed, 3 passed in 3.73s"
+    },
+    {
+      "name": "second-detector-skips-its-control",
+      "file": "scripts/leakguard/second_detector.py",
+      "tests": [
+        "tests/unit/test_second_detector.py"
+      ],
+      "verdict": "DETECTED",
+      "note": "1 failed, 2 passed in 3.58s"
+    },
+    {
+      "name": "zip-members-not-redacted",
+      "file": "chatbot/api/routes/reports.py",
+      "tests": [
+        "tests/unit/test_zip_redaction.py"
+      ],
+      "verdict": "DETECTED",
+      "note": "1 failed, 7 warnings in 9.00s"
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "summary": {
+    "DETECTED": 5,
+    "WEAK": 0,
+    "ERROR": 0
+  },
+  "rows": [
+    {
+      "name": "redaction-off-at-export",
+      "file": "chatbot/modules/ta_exporter.py",
+      "tests": [
+        "tests/unit/test_redact.py"
+      ],
+      "verdict": "DETECTED",
+      "note": "1 failed, 9 passed, 2 warnings in 33.09s"
+    },
+    {
+      "name": "redaction-off-at-model-call",
+      "file": "agentic/llm_client.py",
+      "tests": [
+        "tests/unit/test_redact.py"
+      ],
+      "verdict": "DETECTED",
+      "note": "1 failed, 8 passed in 31.82s"
+    },
+    {
+      "name": "redaction-switched-off",
+      "file": "agentic/redact.py",
+      "tests": [
+        "tests/unit/test_redact.py"
+      ],
+      "verdict": "DETECTED",
+      "note": "1 failed in 2.51s"
+    },
+    {
+      "name": "scrub-misses-json-escaped-value",
+      "file": ".claude/skills/secret-scrub/scripts/secret_scrub.py",
+      "tests": [
+        "tests/unit/test_secret_scrub.py"
+      ],
+      "verdict": "DETECTED",
+      "note": "1 failed, 5 passed in 3.40s"
+    },
+    {
+      "name": "decoy-check-looks-nowhere-extra",
+      "file": "scripts/leakguard/decoy.py",
+      "tests": [
+        "tests/unit/test_decoy.py"
+      ],
+      "verdict": "DETECTED",
+      "note": "1 failed, 1 passed in 3.32s"
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+name: TA leak guard and regime checks
+
+# CR-3 (Entry 330): the gates that live in one person's clone also run where every change passes.
+# Needs no secrets. The decoy check is skipped here (no .env); the fault check runs locally because the export
+# test needs report/ data that is not in the repository.
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+# The second detector must run here: a missing binary or namespace is a failure, and its tests may not skip.
+env:
+  LEAKGUARD_REQUIRE_SECOND: "1"
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Allow an empty network namespace (the scanner runs inside one so it cannot send anything out)
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+
+      - name: Install dependencies into venv
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install -r requirements.txt pytest
+
+      - name: Guard and regime unit tests
+        run: |
+          PYTHONPATH=. .venv/bin/python -m pytest -q \
+            tests/unit/test_secret_scrub.py tests/unit/test_redact.py tests/unit/test_suspicious.py \
+            tests/unit/test_decoy.py tests/unit/test_fault_check.py tests/unit/test_regime_check.py \
+            tests/unit/test_leak_surfaces.py tests/unit/test_llm_cost.py tests/unit/test_outbound_redaction.py tests/unit/test_second_detector.py
+
+      - name: Family check
+        run: PYTHONPATH=. .venv/bin/python .claude/skills/tafamily/scripts/tafamily.py
+
+      - name: Install the second detector (pinned, sha256 checked)
+        run: bash scripts/leakguard/install_betterleaks.sh
+
+      - name: Standing leak check (surfaces, probe, second detector, tracked files, key shapes)
+        env:
+          LEAKGUARD_REQUIRE_SECOND: "1"
+        run: bash scripts/leakguard/standing.sh

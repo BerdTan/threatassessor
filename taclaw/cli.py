@@ -13,7 +13,7 @@ Usage:
   ta gym status
   ta gym start --targets <path> [--max-iterations N]
   ta gym stop
-  ta tm run <path> [--model hetzner|claude|gpt4o|ta_full_moe] [--out output.json] [--no-score]
+  ta tm run <path> [--model nemotron_ultra|claude|gpt4o|ta_full_moe] [--out output.json] [--no-score]
   ta serve
   ta configure
 """
@@ -670,7 +670,7 @@ def gym_stop():
 @tm_app.command("run")
 def tm_run(
     path: Path = typer.Argument(..., help="Architecture input file (.mmd, .tf, .txt, or prose .md)."),
-    model: str = typer.Option("hetzner", "--model", "-m", help="Model: hetzner | claude | gpt4o | ta_full_moe | <openrouter-id>"),
+    model: str = typer.Option("nemotron_ultra", "--model", "-m", help="Model: nemotron_ultra | claude | gpt4o | ta_full_moe | <openrouter-id>"),
     arch_id: Optional[str] = typer.Option(None, "--arch-id", help="Architecture identifier (defaults to filename stem)."),
     out: Optional[Path] = typer.Option(None, "--out", "-o", help="Write TM JSON to this path."),
     no_score: bool = typer.Option(False, "--no-score", help="Skip tmbench-check scoring after generation."),

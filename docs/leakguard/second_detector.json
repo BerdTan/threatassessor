@@ -1,0 +1,39 @@
+{
+ "engine": "betterleaks",
+ "registered_values": 11,
+ "scopes": {
+  "agent folder": {
+   "findings": 284,
+   "real_values_found": [],
+   "by_rule": {
+    "aws-amazon-bedrock-api-key-long-lived": 30,
+    "generic-api-key": 114,
+    "generic-password": 118,
+    "generic-REDACTED": 6,
+    "posthog-personal-api-key": 10,
+    "generic-credential-uri": 4,
+    "aws-access-token": 2
+   }
+  },
+  "working tree": {
+   "findings": 16,
+   "real_values_found": [],
+   "by_rule": {
+    "generic-api-key": 9,
+    "generic-password": 1,
+    "generic-credential-uri": 4,
+    "hashicorp-tf-password": 2
+   }
+  },
+  "git history": {
+   "findings": 98,
+   "real_values_found": [],
+   "by_rule": {
+    "generic-password": 21,
+    "generic-api-key": 29,
+    "generic-credential-uri": 28,
+    "hashicorp-tf-password": 20
+   }
+  }
+ }
+}

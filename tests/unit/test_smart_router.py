@@ -511,8 +511,8 @@ class TestModelAlias:
         assert isinstance(d.model_alias, str)
         assert isinstance(d.model_id, str)
 
-    def test_real_policy_agentic_routes_to_hetzner(self):
-        """21_agentic_ai_system is boxed as full_moe/hetzner — verify via real files."""
+    def test_real_policy_agentic_routes_to_hetzner_qwen4(self):
+        """21_agentic_ai_system is boxed as full_moe; Hetzner retired 2026-12-19 (RT-1) — verify via real files."""
         from pathlib import Path
         try:
             from chatbot.config import get_settings
@@ -523,7 +523,7 @@ class TestModelAlias:
             pytest.skip("No boxing_results.json for 21_agentic_ai_system")
         d = select_mode("21_agentic_ai_system")
         assert d.mode == "full_moe"
-        assert d.model_alias == "hetzner"
+        assert d.model_alias == "hetzner_qwen4"
         assert d.model_id != ""
 
 

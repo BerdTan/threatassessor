@@ -1137,7 +1137,13 @@ async def download_reports_zip(architecture_name: str, pack: str = "full"):
                 continue
             if pack == 'reports' and file.suffix not in REPORTS_EXTS:
                 continue
-            zf.write(file, arcname=file.name)
+            if file.suffix in {'.md', '.json', '.mmd', '.txt', '.jsonl'}:
+                # LG-5 (Entry 330): the zip is compressed, so the response middleware cannot see inside it
+                from agentic.redact import redact_text
+                _clean, _ = redact_text(file.read_text(encoding='utf-8', errors='replace'))
+                zf.writestr(file.name, _clean)
+            else:
+                zf.write(file, arcname=file.name)
 
     buf.seek(0)
     filename = f"{architecture_name}_{pack}.zip"

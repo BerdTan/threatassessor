@@ -333,6 +333,10 @@ Run deterministic threat analysis (Team 1: ThreatAnalysisService).
     if static_dir.exists():
         app.mount("/static", StaticFiles(directory=str(static_dir), html=False), name="static")
 
+    # LG-5 (Entry 330): live secrets never leave in a response body; a route added later is covered too
+    from chatbot.api.redact_middleware import RedactResponseMiddleware
+    app.add_middleware(RedactResponseMiddleware)
+
     # Add cache control middleware for static files
     @app.middleware("http")
     async def add_cache_control_headers(request, call_next):

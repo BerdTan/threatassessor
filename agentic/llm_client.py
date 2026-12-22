@@ -23,6 +23,7 @@ Usage:
 import logging
 import os
 import time
+from pathlib import Path
 from typing import Optional, Dict, Any, List, Literal
 from dataclasses import dataclass, field
 from enum import Enum
@@ -129,6 +130,39 @@ class ProviderConfig:
         return self.api_key is not None
 
 
+_PRICE_PATH = Path(__file__).resolve().parents[1] / "policies" / "model_prices.yaml"
+_PRICE_PREFIXES = ("openrouter/", "openai/", "gemini/", "anthropic/", "hetzner/", "bedrock/", "vertex_ai/", "azure/")
+_PRICES: Optional[dict] = None
+
+
+def _norm_model(model: str) -> str:
+    m = (model or "").strip().lower()
+    for p in _PRICE_PREFIXES:
+        if m.startswith(p):
+            m = m[len(p):]
+            break
+    return m
+
+
+def _model_cost(model: str, prompt_tokens: int, completion_tokens: int):
+    """Return (usd, known). A model with no price is (0.0, False): unknown, never mistaken for free."""
+    global _PRICES
+    m = _norm_model(model)
+    if m.endswith(":free"):
+        return 0.0, True
+    if _PRICES is None:
+        try:
+            import yaml
+            _PRICES = (yaml.safe_load(_PRICE_PATH.read_text()) or {}).get("models", {}) or {}
+        except Exception:
+            _PRICES = {}
+    entry = _PRICES.get(m) or {}
+    pp, cp = entry.get("prompt"), entry.get("completion")
+    if pp is None or cp is None:
+        return 0.0, False
+    return (prompt_tokens * float(pp) + completion_tokens * float(cp)) / 1_000_000, True
+
+
 @dataclass
 class LLMResponse:
     """Structured response from LLM."""
@@ -140,6 +174,8 @@ class LLMResponse:
     latency_seconds: float
     prompt_tokens: int = 0
     completion_tokens: int = 0
+    reasoning_tokens: int = 0      # hidden reasoning inside completion_tokens, when the provider reports it
+    cost_known: bool = False       # False = no price on file (cost_usd 0.0 means unknown, not free)
     metadata: Dict[str, Any] = field(default_factory=dict)
 
 
@@ -479,7 +515,12 @@ class LLMClient:
                     tokens_used       = _usage.total_tokens      if _usage else 0
                     prompt_tokens     = getattr(_usage, 'prompt_tokens',     0) if _usage else 0
                     completion_tokens = getattr(_usage, 'completion_tokens', 0) if _usage else 0
-                    cost_usd = self._calculate_cost(tokens_used, attempt_config)
+                    cost_usd, cost_known = _model_cost(attempt_model, prompt_tokens, completion_tokens)
+                    if not cost_known:
+                        cost_usd = self._calculate_cost(tokens_used, attempt_config)   # flat per-1k price, 0.0 when unset
+                        cost_known = attempt_config.cost_per_1k_tokens is not None
+                    _det = getattr(_usage, 'completion_tokens_details', None) if _usage else None
+                    reasoning_tokens = int(getattr(_det, 'reasoning_tokens', 0) or 0) if _det else 0
 
                     # Track usage
                     if self.enable_cost_tracking:
@@ -497,6 +538,8 @@ class LLMClient:
                         completion_tokens=completion_tokens,
                         cost_usd=cost_usd,
                         latency_seconds=latency,
+                        reasoning_tokens=reasoning_tokens,
+                        cost_known=cost_known,
                         metadata={"response": response}
                     )
 
@@ -713,6 +756,14 @@ Be critical but constructive."""
 
         # Any extra static litellm kwargs declared in manifest
         extra_kwargs.update(m.get("litellm_kwargs", {}))
+
+        from agentic.redact import redact_messages   # LG-4: a secret in a prompt must not go to an outside model
+        messages = redact_messages(messages)
+        from agentic.redact import redact_obj, enabled as _redact_on
+        if _redact_on():   # other payload fields go out too (never api_key: it is the credential itself)
+            for _k in ("tools", "functions", "response_format", "extra_body", "metadata", "tool_choice", "stop", "user", "prompt"):
+                if _k in kwargs:
+                    kwargs[_k], _ = redact_obj(kwargs[_k])
 
         return litellm.completion(
             model=model,

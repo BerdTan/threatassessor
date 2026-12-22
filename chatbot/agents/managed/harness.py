@@ -394,16 +394,23 @@ class ManagedAgentHarness:
                 agent_id=agent.agent_id, success=False, output=blocked.output,
                 skip_reason=blocked.skip_reason, jev_gate_passed=blocked.jev_gate_passed)
 
-        from agentic.llm_client import LLMClient
-        client = LLMClient()
-        tools_schema = [t.to_openai_schema() for t in agent.tools]
-        messages: List[Dict[str, Any]] = [
-            {"role": "system", "content": agent.system_prompt},
-            {"role": "user", "content": agent.build_task(prep.context)},
-        ]
         execute = AgentExecuteStage()
         try:
+            from agentic.llm_client import LLMClient
+            client = LLMClient()
+            tools_schema = [t.to_openai_schema() for t in agent.tools]
+            messages: List[Dict[str, Any]] = [
+                {"role": "system", "content": agent.system_prompt},
+                {"role": "user", "content": agent.build_task(prep.context)},
+            ]
             outcome = execute.run(agent, client, messages, tools_schema)
+        except Exception as exc:
+            # A crash (provider 500, tool error, bad task) is the failure the breaker exists to count; before this it
+            # skipped the breaker and the event (code review 2026-12-20, FL-R1). Count it, say so, then re-raise.
+            self._breaker.record(agent.agent_id, False)
+            self._synth._signal("agent_failed", agent.agent_id, prep.run_id, self._synth._clock(),
+                                {"error": type(exc).__name__})
+            raise
         finally:
             # Charge what the loop spent, whatever the outcome, even when it raised
             # (Entry 311); credentials always end with the run.

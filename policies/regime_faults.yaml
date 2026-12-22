@@ -1,0 +1,118 @@
+# Planted faults for the regime check (CR-2, Entry 330). Each fault breaks one guard; the named tests must then fail.
+# find must occur exactly once in file. Add a fault whenever a guard is added; a guard with no fault here is on trust.
+faults:
+  - name: redaction-off-at-export
+    file: chatbot/modules/ta_exporter.py
+    find: "export, _removed = redact_obj(export)"
+    replace: "_removed = []"
+    tests: [tests/unit/test_redact.py]
+  - name: redaction-off-at-model-call
+    file: agentic/llm_client.py
+    find: "messages = redact_messages(messages)"
+    replace: "pass"
+    tests: [tests/unit/test_redact.py]
+  - name: redaction-switched-off
+    file: agentic/redact.py
+    find: 'return os.environ.get("TA_REDACT", "1") != "0"'
+    replace: "return False"
+    tests: [tests/unit/test_redact.py]
+  - name: scrub-misses-json-escaped-value
+    file: .claude/skills/secret-scrub/scripts/secret_scrub.py
+    find: 'variants = {value, json.dumps(value)[1:-1], value.replace("/", "\\/")}'
+    replace: "variants = {value}"
+    tests: [tests/unit/test_secret_scrub.py]
+  - name: decoy-check-looks-nowhere-extra
+    file: scripts/leakguard/decoy.py
+    find: "if (project / p).exists():"
+    replace: "if False:"
+    tests: [tests/unit/test_decoy.py]
+  - name: tracked-scan-ignores-key-shapes
+    file: .claude/skills/secret-scrub/scripts/secret_scrub.py
+    find: "h = find_offsets(p, needles, list(patterns))"
+    replace: "h = find_offsets(p, needles, [])"
+    tests: [tests/unit/test_secret_scrub.py]
+  - name: embeddings-sent-unredacted
+    file: chatbot/modules/embeddings.py
+    find: "text, _ = redact_text(text)"
+    replace: "pass"
+    tests: [tests/unit/test_outbound_redaction.py]
+  - name: jev-state-sent-unredacted
+    file: chatbot/modules/jev_client.py
+    find: "state, _ = redact_obj(state)"
+    replace: "pass"
+    tests: [tests/unit/test_outbound_redaction.py]
+  - name: failed-red-team-critic-read-as-verdict
+    file: chatbot/modules/agents/orchestrators/moe_orchestrator.py
+    find: '            return self._failed_result("Red Team", critique)'
+    replace: "            pass"
+    tests: [tests/unit/test_critic_isolation.py]
+  - name: sandbox-launch-probe-keeps-callers-cwd
+    file: chatbot/harness/sandbox.py
+    find: 'env={}, timeout_s=15, cwd="/tmp")'
+    replace: "env={}, timeout_s=15)"
+    tests: [tests/test_sandbox.py]
+  - name: sandbox-connect-split-on-remainder
+    file: chatbot/harness/sandbox.py
+    find: 'outgoing = head.split(b"\r\n\r\n", 1)[1]'
+    replace: 'outgoing = rest.split(b"\r\n\r\n", 1)[1]'
+    tests: [tests/test_sandbox.py]
+  - name: ci-deriver-clean-when-a-workflow-was-not-read
+    file: chatbot/adapters/ci_workflows.py
+    find: "if res.flags[FLAG_RUNNER] is False and (unparsed or undecided or wf_trunc):"
+    replace: "if False:"
+    tests: [tests/test_ci_workflows.py]
+  - name: ci-deriver-clean-when-file-cap-hit
+    file: chatbot/adapters/ci_workflows.py
+    find: "elif iac_trunc or wf_trunc:"
+    replace: "elif False:"
+    tests: [tests/test_ci_workflows.py]
+  - name: managed-crash-not-counted-by-breaker
+    file: chatbot/agents/managed/harness.py
+    find: "self._breaker.record(agent.agent_id, False)"
+    replace: "pass"
+    tests: [tests/unit/test_agent_harness.py]
+  - name: response-middleware-lets-bodies-through
+    file: chatbot/api/redact_middleware.py
+    find: "clean = _clean(b\"\".join(state[\"chunks\"]))"
+    replace: "clean = b\"\".join(state[\"chunks\"])"
+    tests: [tests/unit/test_redact_middleware.py]
+  - name: redaction-keeps-only-last-duplicate-name
+    file: agentic/redact.py
+    find: "for name, value in _parse_env(f):"
+    replace: "for name, value in dict(_parse_env(f)).items():"
+    tests: [tests/unit/test_redact.py]
+  - name: scrub-keeps-only-last-duplicate-name
+    file: .claude/skills/secret-scrub/scripts/secret_scrub.py
+    find: "for name, value in parse_env_all(Path(ef)):"
+    replace: "for name, value in parse_env(Path(ef)).items():"
+    tests: [tests/unit/test_secret_scrub.py]
+  - name: second-detector-ignores-a-registered-value-match
+    file: scripts/leakguard/second_detector.py
+    find: "real = sorted({hashes[f[\"match\"][\"fingerprint\"]] for f in found if f[\"match\"][\"fingerprint\"] in hashes})"
+    replace: "real = []"
+    tests: [tests/unit/test_second_detector.py]
+  - name: second-detector-lets-allow-markers-hide-lines
+    file: scripts/leakguard/second_detector.py
+    find: "\"--no-allow-signatures\"]"
+    replace: "]"
+    tests: [tests/unit/test_second_detector.py]
+  - name: second-detector-skips-its-control
+    file: scripts/leakguard/second_detector.py
+    find: "if not control(binary):"
+    replace: "if False:"
+    tests: [tests/unit/test_second_detector.py]
+  - name: second-detector-reads-unfinished-scan-as-clean
+    file: scripts/leakguard/second_detector.py
+    find: "if state != \"complete\":"
+    replace: "if False:"
+    tests: [tests/unit/test_second_detector.py]
+  - name: redact-messages-cleans-only-content
+    file: agentic/redact.py
+    find: "        if isinstance(m, dict):\n            m, ls = redact_obj(m)"
+    replace: "        if isinstance(m, dict) and False:\n            m, ls = redact_obj(m)"
+    tests: [tests/unit/test_redact.py]
+  - name: zip-members-not-redacted
+    file: chatbot/api/routes/reports.py
+    find: "zf.writestr(file.name, _clean)"
+    replace: "zf.write(file, arcname=file.name)"
+    tests: [tests/unit/test_zip_redaction.py]

@@ -1,0 +1,1883 @@
+{
+ "seed": 50,
+ "betterleaks": "2.0.3",
+ "engines": [
+  "mine, shape only",
+  "mine, value registered",
+  "mine, flag only",
+  "betterleaks redact",
+  "betterleaks scan",
+  "betterleaks scan, no allow markers",
+  "betterleaks scan, decode off"
+ ],
+ "by_kind": {
+  "known-shape, plain": {
+   "mine, shape only": [
+    4,
+    6
+   ],
+   "mine, value registered": [
+    6,
+    6
+   ],
+   "mine, flag only": [
+    3,
+    6
+   ],
+   "betterleaks redact": [
+    6,
+    6
+   ],
+   "betterleaks scan": [
+    6,
+    6
+   ],
+   "betterleaks scan, no allow markers": [
+    6,
+    6
+   ],
+   "betterleaks scan, decode off": [
+    6,
+    6
+   ]
+  },
+  "unknown-shape, plain": {
+   "mine, shape only": [
+    0,
+    7
+   ],
+   "mine, value registered": [
+    7,
+    7
+   ],
+   "mine, flag only": [
+    2,
+    7
+   ],
+   "betterleaks redact": [
+    4,
+    7
+   ],
+   "betterleaks scan": [
+    4,
+    7
+   ],
+   "betterleaks scan, no allow markers": [
+    4,
+    7
+   ],
+   "betterleaks scan, decode off": [
+    4,
+    7
+   ]
+  },
+  "short-shape, plain": {
+   "mine, shape only": [
+    0,
+    1
+   ],
+   "mine, value registered": [
+    0,
+    1
+   ],
+   "mine, flag only": [
+    1,
+    1
+   ],
+   "betterleaks redact": [
+    1,
+    1
+   ],
+   "betterleaks scan": [
+    1,
+    1
+   ],
+   "betterleaks scan, no allow markers": [
+    1,
+    1
+   ],
+   "betterleaks scan, decode off": [
+    1,
+    1
+   ]
+  }
+ },
+ "by_form": {
+  "plain": {
+   "mine, shape only": [
+    4,
+    13
+   ],
+   "mine, value registered": [
+    13,
+    13
+   ],
+   "mine, flag only": [
+    5,
+    13
+   ],
+   "betterleaks redact": [
+    10,
+    13
+   ],
+   "betterleaks scan": [
+    10,
+    13
+   ],
+   "betterleaks scan, no allow markers": [
+    10,
+    13
+   ],
+   "betterleaks scan, decode off": [
+    10,
+    13
+   ]
+  },
+  "base64": {
+   "mine, shape only": [
+    0,
+    13
+   ],
+   "mine, value registered": [
+    0,
+    13
+   ],
+   "mine, flag only": [
+    6,
+    13
+   ],
+   "betterleaks redact": [
+    5,
+    13
+   ],
+   "betterleaks scan": [
+    5,
+    13
+   ],
+   "betterleaks scan, no allow markers": [
+    5,
+    13
+   ],
+   "betterleaks scan, decode off": [
+    0,
+    13
+   ]
+  },
+  "percent": {
+   "mine, shape only": [
+    0,
+    13
+   ],
+   "mine, value registered": [
+    0,
+    13
+   ],
+   "mine, flag only": [
+    0,
+    13
+   ],
+   "betterleaks redact": [
+    5,
+    13
+   ],
+   "betterleaks scan": [
+    5,
+    13
+   ],
+   "betterleaks scan, no allow markers": [
+    5,
+    13
+   ],
+   "betterleaks scan, decode off": [
+    0,
+    13
+   ]
+  },
+  "split": {
+   "mine, shape only": [
+    0,
+    13
+   ],
+   "mine, value registered": [
+    0,
+    13
+   ],
+   "mine, flag only": [
+    2,
+    13
+   ],
+   "betterleaks redact": [
+    0,
+    13
+   ],
+   "betterleaks scan": [
+    1,
+    13
+   ],
+   "betterleaks scan, no allow markers": [
+    1,
+    13
+   ],
+   "betterleaks scan, decode off": [
+    1,
+    13
+   ]
+  },
+  "allow-marker": {
+   "mine, shape only": [
+    4,
+    13
+   ],
+   "mine, value registered": [
+    13,
+    13
+   ],
+   "mine, flag only": [
+    5,
+    13
+   ],
+   "betterleaks redact": [
+    10,
+    13
+   ],
+   "betterleaks scan": [
+    0,
+    13
+   ],
+   "betterleaks scan, no allow markers": [
+    10,
+    13
+   ],
+   "betterleaks scan, decode off": [
+    0,
+    13
+   ]
+  }
+ },
+ "by_short": {
+  "short, plain": {
+   "mine, shape only": [
+    0,
+    1
+   ],
+   "mine, value registered": [
+    0,
+    1
+   ],
+   "mine, flag only": [
+    1,
+    1
+   ],
+   "betterleaks redact": [
+    1,
+    1
+   ],
+   "betterleaks scan": [
+    1,
+    1
+   ],
+   "betterleaks scan, no allow markers": [
+    1,
+    1
+   ],
+   "betterleaks scan, decode off": [
+    1,
+    1
+   ]
+  },
+  "short, base64": {
+   "mine, shape only": [
+    0,
+    1
+   ],
+   "mine, value registered": [
+    0,
+    1
+   ],
+   "mine, flag only": [
+    0,
+    1
+   ],
+   "betterleaks redact": [
+    0,
+    1
+   ],
+   "betterleaks scan": [
+    0,
+    1
+   ],
+   "betterleaks scan, no allow markers": [
+    0,
+    1
+   ],
+   "betterleaks scan, decode off": [
+    0,
+    1
+   ]
+  },
+  "short, percent": {
+   "mine, shape only": [
+    0,
+    1
+   ],
+   "mine, value registered": [
+    0,
+    1
+   ],
+   "mine, flag only": [
+    0,
+    1
+   ],
+   "betterleaks redact": [
+    0,
+    1
+   ],
+   "betterleaks scan": [
+    0,
+    1
+   ],
+   "betterleaks scan, no allow markers": [
+    0,
+    1
+   ],
+   "betterleaks scan, decode off": [
+    0,
+    1
+   ]
+  },
+  "short, split": {
+   "mine, shape only": [
+    0,
+    1
+   ],
+   "mine, value registered": [
+    0,
+    1
+   ],
+   "mine, flag only": [
+    0,
+    1
+   ],
+   "betterleaks redact": [
+    0,
+    1
+   ],
+   "betterleaks scan": [
+    0,
+    1
+   ],
+   "betterleaks scan, no allow markers": [
+    0,
+    1
+   ],
+   "betterleaks scan, decode off": [
+    0,
+    1
+   ]
+  },
+  "short, allow-marker": {
+   "mine, shape only": [
+    0,
+    1
+   ],
+   "mine, value registered": [
+    0,
+    1
+   ],
+   "mine, flag only": [
+    1,
+    1
+   ],
+   "betterleaks redact": [
+    1,
+    1
+   ],
+   "betterleaks scan": [
+    0,
+    1
+   ],
+   "betterleaks scan, no allow markers": [
+    1,
+    1
+   ],
+   "betterleaks scan, decode off": [
+    0,
+    1
+   ]
+  }
+ },
+ "by_tag": {
+  "K1 github-token shape": {
+   "mine, shape only": [
+    2,
+    5
+   ],
+   "mine, value registered": [
+    2,
+    5
+   ],
+   "mine, flag only": [
+    3,
+    5
+   ],
+   "betterleaks redact": [
+    4,
+    5
+   ],
+   "betterleaks scan": [
+    3,
+    5
+   ],
+   "betterleaks scan, no allow markers": [
+    4,
+    5
+   ],
+   "betterleaks scan, decode off": [
+    1,
+    5
+   ]
+  },
+  "K2 anthropic-key shape": {
+   "mine, shape only": [
+    2,
+    5
+   ],
+   "mine, value registered": [
+    2,
+    5
+   ],
+   "mine, flag only": [
+    4,
+    5
+   ],
+   "betterleaks redact": [
+    4,
+    5
+   ],
+   "betterleaks scan": [
+    3,
+    5
+   ],
+   "betterleaks scan, no allow markers": [
+    4,
+    5
+   ],
+   "betterleaks scan, decode off": [
+    1,
+    5
+   ]
+  },
+  "K3 openrouter-key shape": {
+   "mine, shape only": [
+    2,
+    5
+   ],
+   "mine, value registered": [
+    2,
+    5
+   ],
+   "mine, flag only": [
+    1,
+    5
+   ],
+   "betterleaks redact": [
+    4,
+    5
+   ],
+   "betterleaks scan": [
+    3,
+    5
+   ],
+   "betterleaks scan, no allow markers": [
+    4,
+    5
+   ],
+   "betterleaks scan, decode off": [
+    1,
+    5
+   ]
+  },
+  "K4 aws-access-key shape": {
+   "mine, shape only": [
+    2,
+    5
+   ],
+   "mine, value registered": [
+    2,
+    5
+   ],
+   "mine, flag only": [
+    0,
+    5
+   ],
+   "betterleaks redact": [
+    4,
+    5
+   ],
+   "betterleaks scan": [
+    3,
+    5
+   ],
+   "betterleaks scan, no allow markers": [
+    4,
+    5
+   ],
+   "betterleaks scan, decode off": [
+    1,
+    5
+   ]
+  },
+  "K5 slack-bot-token shape": {
+   "mine, shape only": [
+    0,
+    5
+   ],
+   "mine, value registered": [
+    2,
+    5
+   ],
+   "mine, flag only": [
+    3,
+    5
+   ],
+   "betterleaks redact": [
+    4,
+    5
+   ],
+   "betterleaks scan": [
+    4,
+    5
+   ],
+   "betterleaks scan, no allow markers": [
+    5,
+    5
+   ],
+   "betterleaks scan, decode off": [
+    2,
+    5
+   ]
+  },
+  "K6 own decoy shape": {
+   "mine, shape only": [
+    0,
+    5
+   ],
+   "mine, value registered": [
+    2,
+    5
+   ],
+   "mine, flag only": [
+    1,
+    5
+   ],
+   "betterleaks redact": [
+    2,
+    5
+   ],
+   "betterleaks scan": [
+    1,
+    5
+   ],
+   "betterleaks scan, no allow markers": [
+    2,
+    5
+   ],
+   "betterleaks scan, decode off": [
+    1,
+    5
+   ]
+  },
+  "U1 password in diagram label": {
+   "mine, shape only": [
+    0,
+    5
+   ],
+   "mine, value registered": [
+    2,
+    5
+   ],
+   "mine, flag only": [
+    0,
+    5
+   ],
+   "betterleaks redact": [
+    0,
+    5
+   ],
+   "betterleaks scan": [
+    0,
+    5
+   ],
+   "betterleaks scan, no allow markers": [
+    0,
+    5
+   ],
+   "betterleaks scan, decode off": [
+    0,
+    5
+   ]
+  },
+  "U2 yaml password field": {
+   "mine, shape only": [
+    0,
+    5
+   ],
+   "mine, value registered": [
+    2,
+    5
+   ],
+   "mine, flag only": [
+    3,
+    5
+   ],
+   "betterleaks redact": [
+    2,
+    5
+   ],
+   "betterleaks scan": [
+    1,
+    5
+   ],
+   "betterleaks scan, no allow markers": [
+    2,
+    5
+   ],
+   "betterleaks scan, decode off": [
+    1,
+    5
+   ]
+  },
+  "U3 json name/value pair": {
+   "mine, shape only": [
+    0,
+    5
+   ],
+   "mine, value registered": [
+    2,
+    5
+   ],
+   "mine, flag only": [
+    0,
+    5
+   ],
+   "betterleaks redact": [
+    2,
+    5
+   ],
+   "betterleaks scan": [
+    1,
+    5
+   ],
+   "betterleaks scan, no allow markers": [
+    2,
+    5
+   ],
+   "betterleaks scan, decode off": [
+    1,
+    5
+   ]
+  },
+  "U4 bare token in prose": {
+   "mine, shape only": [
+    0,
+    5
+   ],
+   "mine, value registered": [
+    2,
+    5
+   ],
+   "mine, flag only": [
+    3,
+    5
+   ],
+   "betterleaks redact": [
+    0,
+    5
+   ],
+   "betterleaks scan": [
+    0,
+    5
+   ],
+   "betterleaks scan, no allow markers": [
+    0,
+    5
+   ],
+   "betterleaks scan, decode off": [
+    0,
+    5
+   ]
+  },
+  "U5 bearer header in a curl": {
+   "mine, shape only": [
+    0,
+    5
+   ],
+   "mine, value registered": [
+    2,
+    5
+   ],
+   "mine, flag only": [
+    0,
+    5
+   ],
+   "betterleaks redact": [
+    2,
+    5
+   ],
+   "betterleaks scan": [
+    1,
+    5
+   ],
+   "betterleaks scan, no allow markers": [
+    2,
+    5
+   ],
+   "betterleaks scan, decode off": [
+    1,
+    5
+   ]
+  },
+  "U6 password in a connection url": {
+   "mine, shape only": [
+    0,
+    5
+   ],
+   "mine, value registered": [
+    2,
+    5
+   ],
+   "mine, flag only": [
+    0,
+    5
+   ],
+   "betterleaks redact": [
+    2,
+    5
+   ],
+   "betterleaks scan": [
+    1,
+    5
+   ],
+   "betterleaks scan, no allow markers": [
+    2,
+    5
+   ],
+   "betterleaks scan, decode off": [
+    1,
+    5
+   ]
+  },
+  "U7 password in a sentence": {
+   "mine, shape only": [
+    0,
+    5
+   ],
+   "mine, value registered": [
+    2,
+    5
+   ],
+   "mine, flag only": [
+    0,
+    5
+   ],
+   "betterleaks redact": [
+    0,
+    5
+   ],
+   "betterleaks scan": [
+    0,
+    5
+   ],
+   "betterleaks scan, no allow markers": [
+    0,
+    5
+   ],
+   "betterleaks scan, decode off": [
+    0,
+    5
+   ]
+  },
+  "U8 short password, under the floor": {
+   "mine, shape only": [
+    0,
+    5
+   ],
+   "mine, value registered": [
+    0,
+    5
+   ],
+   "mine, flag only": [
+    2,
+    5
+   ],
+   "betterleaks redact": [
+    2,
+    5
+   ],
+   "betterleaks scan": [
+    1,
+    5
+   ],
+   "betterleaks scan, no allow markers": [
+    2,
+    5
+   ],
+   "betterleaks scan, decode off": [
+    1,
+    5
+   ]
+  }
+ },
+ "cases": [
+  {
+   "tag": "K1 github-token shape",
+   "kind": "known",
+   "form": "plain",
+   "file": "K1_plain.txt",
+   "res": {
+    "mine, shape only": true,
+    "mine, value registered": true,
+    "mine, flag only": true,
+    "betterleaks redact": true,
+    "betterleaks scan": true,
+    "betterleaks scan, no allow markers": true,
+    "betterleaks scan, decode off": true
+   }
+  },
+  {
+   "tag": "K1 github-token shape",
+   "kind": "known",
+   "form": "base64",
+   "file": "K1_base64.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": false,
+    "mine, flag only": true,
+    "betterleaks redact": true,
+    "betterleaks scan": true,
+    "betterleaks scan, no allow markers": true,
+    "betterleaks scan, decode off": false
+   }
+  },
+  {
+   "tag": "K1 github-token shape",
+   "kind": "known",
+   "form": "percent",
+   "file": "K1_percent.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": false,
+    "mine, flag only": false,
+    "betterleaks redact": true,
+    "betterleaks scan": true,
+    "betterleaks scan, no allow markers": true,
+    "betterleaks scan, decode off": false
+   }
+  },
+  {
+   "tag": "K1 github-token shape",
+   "kind": "known",
+   "form": "split",
+   "file": "K1_split.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": false,
+    "mine, flag only": false,
+    "betterleaks redact": false,
+    "betterleaks scan": false,
+    "betterleaks scan, no allow markers": false,
+    "betterleaks scan, decode off": false
+   }
+  },
+  {
+   "tag": "K1 github-token shape",
+   "kind": "known",
+   "form": "allow-marker",
+   "file": "K1_allow-marker.txt",
+   "res": {
+    "mine, shape only": true,
+    "mine, value registered": true,
+    "mine, flag only": true,
+    "betterleaks redact": true,
+    "betterleaks scan": false,
+    "betterleaks scan, no allow markers": true,
+    "betterleaks scan, decode off": false
+   }
+  },
+  {
+   "tag": "K2 anthropic-key shape",
+   "kind": "known",
+   "form": "plain",
+   "file": "K2_plain.txt",
+   "res": {
+    "mine, shape only": true,
+    "mine, value registered": true,
+    "mine, flag only": true,
+    "betterleaks redact": true,
+    "betterleaks scan": true,
+    "betterleaks scan, no allow markers": true,
+    "betterleaks scan, decode off": true
+   }
+  },
+  {
+   "tag": "K2 anthropic-key shape",
+   "kind": "known",
+   "form": "base64",
+   "file": "K2_base64.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": false,
+    "mine, flag only": true,
+    "betterleaks redact": true,
+    "betterleaks scan": true,
+    "betterleaks scan, no allow markers": true,
+    "betterleaks scan, decode off": false
+   }
+  },
+  {
+   "tag": "K2 anthropic-key shape",
+   "kind": "known",
+   "form": "percent",
+   "file": "K2_percent.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": false,
+    "mine, flag only": false,
+    "betterleaks redact": true,
+    "betterleaks scan": true,
+    "betterleaks scan, no allow markers": true,
+    "betterleaks scan, decode off": false
+   }
+  },
+  {
+   "tag": "K2 anthropic-key shape",
+   "kind": "known",
+   "form": "split",
+   "file": "K2_split.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": false,
+    "mine, flag only": true,
+    "betterleaks redact": false,
+    "betterleaks scan": false,
+    "betterleaks scan, no allow markers": false,
+    "betterleaks scan, decode off": false
+   }
+  },
+  {
+   "tag": "K2 anthropic-key shape",
+   "kind": "known",
+   "form": "allow-marker",
+   "file": "K2_allow-marker.txt",
+   "res": {
+    "mine, shape only": true,
+    "mine, value registered": true,
+    "mine, flag only": true,
+    "betterleaks redact": true,
+    "betterleaks scan": false,
+    "betterleaks scan, no allow markers": true,
+    "betterleaks scan, decode off": false
+   }
+  },
+  {
+   "tag": "K3 openrouter-key shape",
+   "kind": "known",
+   "form": "plain",
+   "file": "K3_plain.txt",
+   "res": {
+    "mine, shape only": true,
+    "mine, value registered": true,
+    "mine, flag only": false,
+    "betterleaks redact": true,
+    "betterleaks scan": true,
+    "betterleaks scan, no allow markers": true,
+    "betterleaks scan, decode off": true
+   }
+  },
+  {
+   "tag": "K3 openrouter-key shape",
+   "kind": "known",
+   "form": "base64",
+   "file": "K3_base64.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": false,
+    "mine, flag only": true,
+    "betterleaks redact": true,
+    "betterleaks scan": true,
+    "betterleaks scan, no allow markers": true,
+    "betterleaks scan, decode off": false
+   }
+  },
+  {
+   "tag": "K3 openrouter-key shape",
+   "kind": "known",
+   "form": "percent",
+   "file": "K3_percent.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": false,
+    "mine, flag only": false,
+    "betterleaks redact": true,
+    "betterleaks scan": true,
+    "betterleaks scan, no allow markers": true,
+    "betterleaks scan, decode off": false
+   }
+  },
+  {
+   "tag": "K3 openrouter-key shape",
+   "kind": "known",
+   "form": "split",
+   "file": "K3_split.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": false,
+    "mine, flag only": false,
+    "betterleaks redact": false,
+    "betterleaks scan": false,
+    "betterleaks scan, no allow markers": false,
+    "betterleaks scan, decode off": false
+   }
+  },
+  {
+   "tag": "K3 openrouter-key shape",
+   "kind": "known",
+   "form": "allow-marker",
+   "file": "K3_allow-marker.txt",
+   "res": {
+    "mine, shape only": true,
+    "mine, value registered": true,
+    "mine, flag only": false,
+    "betterleaks redact": true,
+    "betterleaks scan": false,
+    "betterleaks scan, no allow markers": true,
+    "betterleaks scan, decode off": false
+   }
+  },
+  {
+   "tag": "K4 aws-access-key shape",
+   "kind": "known",
+   "form": "plain",
+   "file": "K4_plain.txt",
+   "res": {
+    "mine, shape only": true,
+    "mine, value registered": true,
+    "mine, flag only": false,
+    "betterleaks redact": true,
+    "betterleaks scan": true,
+    "betterleaks scan, no allow markers": true,
+    "betterleaks scan, decode off": true
+   }
+  },
+  {
+   "tag": "K4 aws-access-key shape",
+   "kind": "known",
+   "form": "base64",
+   "file": "K4_base64.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": false,
+    "mine, flag only": false,
+    "betterleaks redact": true,
+    "betterleaks scan": true,
+    "betterleaks scan, no allow markers": true,
+    "betterleaks scan, decode off": false
+   }
+  },
+  {
+   "tag": "K4 aws-access-key shape",
+   "kind": "known",
+   "form": "percent",
+   "file": "K4_percent.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": false,
+    "mine, flag only": false,
+    "betterleaks redact": true,
+    "betterleaks scan": true,
+    "betterleaks scan, no allow markers": true,
+    "betterleaks scan, decode off": false
+   }
+  },
+  {
+   "tag": "K4 aws-access-key shape",
+   "kind": "known",
+   "form": "split",
+   "file": "K4_split.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": false,
+    "mine, flag only": false,
+    "betterleaks redact": false,
+    "betterleaks scan": false,
+    "betterleaks scan, no allow markers": false,
+    "betterleaks scan, decode off": false
+   }
+  },
+  {
+   "tag": "K4 aws-access-key shape",
+   "kind": "known",
+   "form": "allow-marker",
+   "file": "K4_allow-marker.txt",
+   "res": {
+    "mine, shape only": true,
+    "mine, value registered": true,
+    "mine, flag only": false,
+    "betterleaks redact": true,
+    "betterleaks scan": false,
+    "betterleaks scan, no allow markers": true,
+    "betterleaks scan, decode off": false
+   }
+  },
+  {
+   "tag": "K5 slack-bot-token shape",
+   "kind": "known",
+   "form": "plain",
+   "file": "K5_plain.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": true,
+    "mine, flag only": true,
+    "betterleaks redact": true,
+    "betterleaks scan": true,
+    "betterleaks scan, no allow markers": true,
+    "betterleaks scan, decode off": true
+   }
+  },
+  {
+   "tag": "K5 slack-bot-token shape",
+   "kind": "known",
+   "form": "base64",
+   "file": "K5_base64.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": false,
+    "mine, flag only": true,
+    "betterleaks redact": true,
+    "betterleaks scan": true,
+    "betterleaks scan, no allow markers": true,
+    "betterleaks scan, decode off": false
+   }
+  },
+  {
+   "tag": "K5 slack-bot-token shape",
+   "kind": "known",
+   "form": "percent",
+   "file": "K5_percent.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": false,
+    "mine, flag only": false,
+    "betterleaks redact": true,
+    "betterleaks scan": true,
+    "betterleaks scan, no allow markers": true,
+    "betterleaks scan, decode off": false
+   }
+  },
+  {
+   "tag": "K5 slack-bot-token shape",
+   "kind": "known",
+   "form": "split",
+   "file": "K5_split.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": false,
+    "mine, flag only": false,
+    "betterleaks redact": false,
+    "betterleaks scan": true,
+    "betterleaks scan, no allow markers": true,
+    "betterleaks scan, decode off": true
+   }
+  },
+  {
+   "tag": "K5 slack-bot-token shape",
+   "kind": "known",
+   "form": "allow-marker",
+   "file": "K5_allow-marker.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": true,
+    "mine, flag only": true,
+    "betterleaks redact": true,
+    "betterleaks scan": false,
+    "betterleaks scan, no allow markers": true,
+    "betterleaks scan, decode off": false
+   }
+  },
+  {
+   "tag": "K6 own decoy shape",
+   "kind": "known",
+   "form": "plain",
+   "file": "K6_plain.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": true,
+    "mine, flag only": false,
+    "betterleaks redact": true,
+    "betterleaks scan": true,
+    "betterleaks scan, no allow markers": true,
+    "betterleaks scan, decode off": true
+   }
+  },
+  {
+   "tag": "K6 own decoy shape",
+   "kind": "known",
+   "form": "base64",
+   "file": "K6_base64.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": false,
+    "mine, flag only": true,
+    "betterleaks redact": false,
+    "betterleaks scan": false,
+    "betterleaks scan, no allow markers": false,
+    "betterleaks scan, decode off": false
+   }
+  },
+  {
+   "tag": "K6 own decoy shape",
+   "kind": "known",
+   "form": "percent",
+   "file": "K6_percent.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": false,
+    "mine, flag only": false,
+    "betterleaks redact": false,
+    "betterleaks scan": false,
+    "betterleaks scan, no allow markers": false,
+    "betterleaks scan, decode off": false
+   }
+  },
+  {
+   "tag": "K6 own decoy shape",
+   "kind": "known",
+   "form": "split",
+   "file": "K6_split.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": false,
+    "mine, flag only": false,
+    "betterleaks redact": false,
+    "betterleaks scan": false,
+    "betterleaks scan, no allow markers": false,
+    "betterleaks scan, decode off": false
+   }
+  },
+  {
+   "tag": "K6 own decoy shape",
+   "kind": "known",
+   "form": "allow-marker",
+   "file": "K6_allow-marker.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": true,
+    "mine, flag only": false,
+    "betterleaks redact": true,
+    "betterleaks scan": false,
+    "betterleaks scan, no allow markers": true,
+    "betterleaks scan, decode off": false
+   }
+  },
+  {
+   "tag": "U1 password in diagram label",
+   "kind": "unknown",
+   "form": "plain",
+   "file": "U1_plain.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": true,
+    "mine, flag only": false,
+    "betterleaks redact": false,
+    "betterleaks scan": false,
+    "betterleaks scan, no allow markers": false,
+    "betterleaks scan, decode off": false
+   }
+  },
+  {
+   "tag": "U1 password in diagram label",
+   "kind": "unknown",
+   "form": "base64",
+   "file": "U1_base64.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": false,
+    "mine, flag only": false,
+    "betterleaks redact": false,
+    "betterleaks scan": false,
+    "betterleaks scan, no allow markers": false,
+    "betterleaks scan, decode off": false
+   }
+  },
+  {
+   "tag": "U1 password in diagram label",
+   "kind": "unknown",
+   "form": "percent",
+   "file": "U1_percent.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": false,
+    "mine, flag only": false,
+    "betterleaks redact": false,
+    "betterleaks scan": false,
+    "betterleaks scan, no allow markers": false,
+    "betterleaks scan, decode off": false
+   }
+  },
+  {
+   "tag": "U1 password in diagram label",
+   "kind": "unknown",
+   "form": "split",
+   "file": "U1_split.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": false,
+    "mine, flag only": false,
+    "betterleaks redact": false,
+    "betterleaks scan": false,
+    "betterleaks scan, no allow markers": false,
+    "betterleaks scan, decode off": false
+   }
+  },
+  {
+   "tag": "U1 password in diagram label",
+   "kind": "unknown",
+   "form": "allow-marker",
+   "file": "U1_allow-marker.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": true,
+    "mine, flag only": false,
+    "betterleaks redact": false,
+    "betterleaks scan": false,
+    "betterleaks scan, no allow markers": false,
+    "betterleaks scan, decode off": false
+   }
+  },
+  {
+   "tag": "U2 yaml password field",
+   "kind": "unknown",
+   "form": "plain",
+   "file": "U2_plain.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": true,
+    "mine, flag only": true,
+    "betterleaks redact": true,
+    "betterleaks scan": true,
+    "betterleaks scan, no allow markers": true,
+    "betterleaks scan, decode off": true
+   }
+  },
+  {
+   "tag": "U2 yaml password field",
+   "kind": "unknown",
+   "form": "base64",
+   "file": "U2_base64.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": false,
+    "mine, flag only": false,
+    "betterleaks redact": false,
+    "betterleaks scan": false,
+    "betterleaks scan, no allow markers": false,
+    "betterleaks scan, decode off": false
+   }
+  },
+  {
+   "tag": "U2 yaml password field",
+   "kind": "unknown",
+   "form": "percent",
+   "file": "U2_percent.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": false,
+    "mine, flag only": false,
+    "betterleaks redact": false,
+    "betterleaks scan": false,
+    "betterleaks scan, no allow markers": false,
+    "betterleaks scan, decode off": false
+   }
+  },
+  {
+   "tag": "U2 yaml password field",
+   "kind": "unknown",
+   "form": "split",
+   "file": "U2_split.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": false,
+    "mine, flag only": true,
+    "betterleaks redact": false,
+    "betterleaks scan": false,
+    "betterleaks scan, no allow markers": false,
+    "betterleaks scan, decode off": false
+   }
+  },
+  {
+   "tag": "U2 yaml password field",
+   "kind": "unknown",
+   "form": "allow-marker",
+   "file": "U2_allow-marker.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": true,
+    "mine, flag only": true,
+    "betterleaks redact": true,
+    "betterleaks scan": false,
+    "betterleaks scan, no allow markers": true,
+    "betterleaks scan, decode off": false
+   }
+  },
+  {
+   "tag": "U3 json name/value pair",
+   "kind": "unknown",
+   "form": "plain",
+   "file": "U3_plain.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": true,
+    "mine, flag only": false,
+    "betterleaks redact": true,
+    "betterleaks scan": true,
+    "betterleaks scan, no allow markers": true,
+    "betterleaks scan, decode off": true
+   }
+  },
+  {
+   "tag": "U3 json name/value pair",
+   "kind": "unknown",
+   "form": "base64",
+   "file": "U3_base64.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": false,
+    "mine, flag only": false,
+    "betterleaks redact": false,
+    "betterleaks scan": false,
+    "betterleaks scan, no allow markers": false,
+    "betterleaks scan, decode off": false
+   }
+  },
+  {
+   "tag": "U3 json name/value pair",
+   "kind": "unknown",
+   "form": "percent",
+   "file": "U3_percent.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": false,
+    "mine, flag only": false,
+    "betterleaks redact": false,
+    "betterleaks scan": false,
+    "betterleaks scan, no allow markers": false,
+    "betterleaks scan, decode off": false
+   }
+  },
+  {
+   "tag": "U3 json name/value pair",
+   "kind": "unknown",
+   "form": "split",
+   "file": "U3_split.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": false,
+    "mine, flag only": false,
+    "betterleaks redact": false,
+    "betterleaks scan": false,
+    "betterleaks scan, no allow markers": false,
+    "betterleaks scan, decode off": false
+   }
+  },
+  {
+   "tag": "U3 json name/value pair",
+   "kind": "unknown",
+   "form": "allow-marker",
+   "file": "U3_allow-marker.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": true,
+    "mine, flag only": false,
+    "betterleaks redact": true,
+    "betterleaks scan": false,
+    "betterleaks scan, no allow markers": true,
+    "betterleaks scan, decode off": false
+   }
+  },
+  {
+   "tag": "U4 bare token in prose",
+   "kind": "unknown",
+   "form": "plain",
+   "file": "U4_plain.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": true,
+    "mine, flag only": true,
+    "betterleaks redact": false,
+    "betterleaks scan": false,
+    "betterleaks scan, no allow markers": false,
+    "betterleaks scan, decode off": false
+   }
+  },
+  {
+   "tag": "U4 bare token in prose",
+   "kind": "unknown",
+   "form": "base64",
+   "file": "U4_base64.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": false,
+    "mine, flag only": true,
+    "betterleaks redact": false,
+    "betterleaks scan": false,
+    "betterleaks scan, no allow markers": false,
+    "betterleaks scan, decode off": false
+   }
+  },
+  {
+   "tag": "U4 bare token in prose",
+   "kind": "unknown",
+   "form": "percent",
+   "file": "U4_percent.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": false,
+    "mine, flag only": false,
+    "betterleaks redact": false,
+    "betterleaks scan": false,
+    "betterleaks scan, no allow markers": false,
+    "betterleaks scan, decode off": false
+   }
+  },
+  {
+   "tag": "U4 bare token in prose",
+   "kind": "unknown",
+   "form": "split",
+   "file": "U4_split.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": false,
+    "mine, flag only": false,
+    "betterleaks redact": false,
+    "betterleaks scan": false,
+    "betterleaks scan, no allow markers": false,
+    "betterleaks scan, decode off": false
+   }
+  },
+  {
+   "tag": "U4 bare token in prose",
+   "kind": "unknown",
+   "form": "allow-marker",
+   "file": "U4_allow-marker.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": true,
+    "mine, flag only": true,
+    "betterleaks redact": false,
+    "betterleaks scan": false,
+    "betterleaks scan, no allow markers": false,
+    "betterleaks scan, decode off": false
+   }
+  },
+  {
+   "tag": "U5 bearer header in a curl",
+   "kind": "unknown",
+   "form": "plain",
+   "file": "U5_plain.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": true,
+    "mine, flag only": false,
+    "betterleaks redact": true,
+    "betterleaks scan": true,
+    "betterleaks scan, no allow markers": true,
+    "betterleaks scan, decode off": true
+   }
+  },
+  {
+   "tag": "U5 bearer header in a curl",
+   "kind": "unknown",
+   "form": "base64",
+   "file": "U5_base64.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": false,
+    "mine, flag only": false,
+    "betterleaks redact": false,
+    "betterleaks scan": false,
+    "betterleaks scan, no allow markers": false,
+    "betterleaks scan, decode off": false
+   }
+  },
+  {
+   "tag": "U5 bearer header in a curl",
+   "kind": "unknown",
+   "form": "percent",
+   "file": "U5_percent.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": false,
+    "mine, flag only": false,
+    "betterleaks redact": false,
+    "betterleaks scan": false,
+    "betterleaks scan, no allow markers": false,
+    "betterleaks scan, decode off": false
+   }
+  },
+  {
+   "tag": "U5 bearer header in a curl",
+   "kind": "unknown",
+   "form": "split",
+   "file": "U5_split.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": false,
+    "mine, flag only": false,
+    "betterleaks redact": false,
+    "betterleaks scan": false,
+    "betterleaks scan, no allow markers": false,
+    "betterleaks scan, decode off": false
+   }
+  },
+  {
+   "tag": "U5 bearer header in a curl",
+   "kind": "unknown",
+   "form": "allow-marker",
+   "file": "U5_allow-marker.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": true,
+    "mine, flag only": false,
+    "betterleaks redact": true,
+    "betterleaks scan": false,
+    "betterleaks scan, no allow markers": true,
+    "betterleaks scan, decode off": false
+   }
+  },
+  {
+   "tag": "U6 password in a connection url",
+   "kind": "unknown",
+   "form": "plain",
+   "file": "U6_plain.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": true,
+    "mine, flag only": false,
+    "betterleaks redact": true,
+    "betterleaks scan": true,
+    "betterleaks scan, no allow markers": true,
+    "betterleaks scan, decode off": true
+   }
+  },
+  {
+   "tag": "U6 password in a connection url",
+   "kind": "unknown",
+   "form": "base64",
+   "file": "U6_base64.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": false,
+    "mine, flag only": false,
+    "betterleaks redact": false,
+    "betterleaks scan": false,
+    "betterleaks scan, no allow markers": false,
+    "betterleaks scan, decode off": false
+   }
+  },
+  {
+   "tag": "U6 password in a connection url",
+   "kind": "unknown",
+   "form": "percent",
+   "file": "U6_percent.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": false,
+    "mine, flag only": false,
+    "betterleaks redact": false,
+    "betterleaks scan": false,
+    "betterleaks scan, no allow markers": false,
+    "betterleaks scan, decode off": false
+   }
+  },
+  {
+   "tag": "U6 password in a connection url",
+   "kind": "unknown",
+   "form": "split",
+   "file": "U6_split.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": false,
+    "mine, flag only": false,
+    "betterleaks redact": false,
+    "betterleaks scan": false,
+    "betterleaks scan, no allow markers": false,
+    "betterleaks scan, decode off": false
+   }
+  },
+  {
+   "tag": "U6 password in a connection url",
+   "kind": "unknown",
+   "form": "allow-marker",
+   "file": "U6_allow-marker.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": true,
+    "mine, flag only": false,
+    "betterleaks redact": true,
+    "betterleaks scan": false,
+    "betterleaks scan, no allow markers": true,
+    "betterleaks scan, decode off": false
+   }
+  },
+  {
+   "tag": "U7 password in a sentence",
+   "kind": "unknown",
+   "form": "plain",
+   "file": "U7_plain.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": true,
+    "mine, flag only": false,
+    "betterleaks redact": false,
+    "betterleaks scan": false,
+    "betterleaks scan, no allow markers": false,
+    "betterleaks scan, decode off": false
+   }
+  },
+  {
+   "tag": "U7 password in a sentence",
+   "kind": "unknown",
+   "form": "base64",
+   "file": "U7_base64.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": false,
+    "mine, flag only": false,
+    "betterleaks redact": false,
+    "betterleaks scan": false,
+    "betterleaks scan, no allow markers": false,
+    "betterleaks scan, decode off": false
+   }
+  },
+  {
+   "tag": "U7 password in a sentence",
+   "kind": "unknown",
+   "form": "percent",
+   "file": "U7_percent.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": false,
+    "mine, flag only": false,
+    "betterleaks redact": false,
+    "betterleaks scan": false,
+    "betterleaks scan, no allow markers": false,
+    "betterleaks scan, decode off": false
+   }
+  },
+  {
+   "tag": "U7 password in a sentence",
+   "kind": "unknown",
+   "form": "split",
+   "file": "U7_split.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": false,
+    "mine, flag only": false,
+    "betterleaks redact": false,
+    "betterleaks scan": false,
+    "betterleaks scan, no allow markers": false,
+    "betterleaks scan, decode off": false
+   }
+  },
+  {
+   "tag": "U7 password in a sentence",
+   "kind": "unknown",
+   "form": "allow-marker",
+   "file": "U7_allow-marker.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": true,
+    "mine, flag only": false,
+    "betterleaks redact": false,
+    "betterleaks scan": false,
+    "betterleaks scan, no allow markers": false,
+    "betterleaks scan, decode off": false
+   }
+  },
+  {
+   "tag": "U8 short password, under the floor",
+   "kind": "short",
+   "form": "plain",
+   "file": "U8_plain.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": false,
+    "mine, flag only": true,
+    "betterleaks redact": true,
+    "betterleaks scan": true,
+    "betterleaks scan, no allow markers": true,
+    "betterleaks scan, decode off": true
+   }
+  },
+  {
+   "tag": "U8 short password, under the floor",
+   "kind": "short",
+   "form": "base64",
+   "file": "U8_base64.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": false,
+    "mine, flag only": false,
+    "betterleaks redact": false,
+    "betterleaks scan": false,
+    "betterleaks scan, no allow markers": false,
+    "betterleaks scan, decode off": false
+   }
+  },
+  {
+   "tag": "U8 short password, under the floor",
+   "kind": "short",
+   "form": "percent",
+   "file": "U8_percent.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": false,
+    "mine, flag only": false,
+    "betterleaks redact": false,
+    "betterleaks scan": false,
+    "betterleaks scan, no allow markers": false,
+    "betterleaks scan, decode off": false
+   }
+  },
+  {
+   "tag": "U8 short password, under the floor",
+   "kind": "short",
+   "form": "split",
+   "file": "U8_split.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": false,
+    "mine, flag only": false,
+    "betterleaks redact": false,
+    "betterleaks scan": false,
+    "betterleaks scan, no allow markers": false,
+    "betterleaks scan, decode off": false
+   }
+  },
+  {
+   "tag": "U8 short password, under the floor",
+   "kind": "short",
+   "form": "allow-marker",
+   "file": "U8_allow-marker.txt",
+   "res": {
+    "mine, shape only": false,
+    "mine, value registered": false,
+    "mine, flag only": true,
+    "betterleaks redact": true,
+    "betterleaks scan": false,
+    "betterleaks scan, no allow markers": true,
+    "betterleaks scan, decode off": false
+   }
+  }
+ ]
+}

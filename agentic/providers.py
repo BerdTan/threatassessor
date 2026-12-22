@@ -163,17 +163,18 @@ PROVIDER_MANIFEST: Dict[str, Dict[str, Any]] = {
         "litellm_kwargs": {},
         "models": {
             # HETZNER_MODEL overrides default/fast; high_quality stays pinned
-            # NOTE: Qwen models are NOT in Hetzner's official product — replace once new models are announced
-            "default":      os.getenv("HETZNER_MODEL", "openai/Qwen/Qwen3.6-35B-A3B-FP8"),
-            "high_quality": "openai/Qwen3.8-27B",
-            "fast":         os.getenv("HETZNER_MODEL", "openai/Qwen/Qwen3.6-35B-A3B-FP8"),
+            # 2026-12-19: new key; Hetzner Inference serves Qwen/Qwen4-35B-A3B, Aleph-Alpha/Bienenelfe-1 and Kolibri-1.
+            # Old Qwen3.6 / Qwen3.8 ids are gone from the product.
+            "default":      os.getenv("HETZNER_MODEL", "openai/Qwen/Qwen4-35B-A3B"),
+            "high_quality": "openai/Qwen/Qwen4-35B-A3B",
+            "fast":         os.getenv("HETZNER_MODEL", "openai/Qwen/Qwen4-35B-A3B"),
         },
         "cost_per_1k": None,
         "active": True,
         "env_example": (
             "# Hetzner Inference — https://inference.hetzner.com/v1\n"
             "HETZNER_API_KEY=your-key-here\n"
-            "# Models: TBD — Qwen models not in official product; set HETZNER_MODEL when known\n"
+            "# Models (2026-12-19): Qwen/Qwen4-35B-A3B, Aleph-Alpha/Bienenelfe-1, Aleph-Alpha/Kolibri-1; set HETZNER_MODEL to pick\n"
         ),
     },
 

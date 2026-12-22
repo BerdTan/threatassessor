@@ -68,6 +68,12 @@ class CIFlags:
 
 
 def _files(root: Path, suffixes: Optional[set] = None) -> list[Path]:
+    return _files_cap(root, suffixes)[0]
+
+
+def _files_cap(root: Path, suffixes: Optional[set] = None) -> "tuple[list[Path], bool]":
+    """(files, truncated). truncated is True when the MAX_FILES cap stopped the walk with directories left unread:
+    a result drawn from a truncated walk cannot say 'not found' (code review 2026-12-20, CI-3)."""
     out: list[Path] = []
     root_r = root.resolve()
     stack = [root]
@@ -89,7 +95,13 @@ def _files(root: Path, suffixes: Optional[set] = None) -> list[Path]:
                         out.append(e)
                 except OSError:
                     continue
-    return out
+    return out, bool(stack) and len(out) >= MAX_FILES
+
+
+def _jobs(doc: Any) -> dict:
+    """The jobs mapping, or {} when the workflow has none or something else (never raises on odd input)."""
+    jobs = doc.get("jobs") if isinstance(doc, dict) else None
+    return jobs if isinstance(jobs, dict) else {}
 
 
 def _read(p: Path) -> str:
@@ -151,6 +163,9 @@ def derive_ci_flags(root: Path, settings: Optional[dict] = None) -> CIFlags:
     wfs = _workflows(root)
     res.workflows = len(wfs)
     rel = lambda p: str(p.relative_to(root))                 # noqa: E731
+    wf_trunc = _files_cap(root / ".github" / "workflows", {".yml", ".yaml"})[1] if (root / ".github" / "workflows").is_dir() else False
+    unparsed = [rel(p) for p, _t, d in wfs if not d]         # YAML error or not a mapping: its jobs were not read
+    undecided: list[str] = []                                # runs-on given as an expression or a group: not resolvable here
     if not wfs:
         for f in FLAGS:
             res.not_assessed[f] = "no GitHub workflows found in .github/workflows"
@@ -163,10 +178,13 @@ def derive_ci_flags(root: Path, settings: Optional[dict] = None) -> CIFlags:
         if not doc:
             continue
         trig = _triggers(doc)
-        for jname, job in (doc.get("jobs") or {}).items():
+        for jname, job in _jobs(doc).items():
             if not isinstance(job, dict):
                 continue
             labs = [l.lower() for l in _labels(job.get("runs-on"))]
+            _ro = job.get("runs-on")
+            if (isinstance(_ro, str) and "${{" in _ro) or (isinstance(_ro, dict) and "group" in _ro):
+                undecided.append(rel(p))
             if "self-hosted" in labs:
                 used.append((p, text))
                 untrusted = untrusted or bool(trig & _UNTRUSTED_TRIGGERS)
@@ -185,11 +203,15 @@ def derive_ci_flags(root: Path, settings: Optional[dict] = None) -> CIFlags:
         res.flags[FLAG_RUNNER] = False
     else:
         res.not_assessed[FLAG_RUNNER] = "self-hosted runner in use; runner group scope and repository visibility are not in the repo (supply settings)"
+    if res.flags[FLAG_RUNNER] is False and (unparsed or undecided or wf_trunc):
+        res.flags[FLAG_RUNNER] = None                        # "no self-hosted runner" is not provable when a workflow was not read
+        res.not_assessed[FLAG_RUNNER] = ("a workflow could not be read or its runs-on is an expression or group, or the workflow "
+                                         "file cap was reached: " + ", ".join(sorted(set(unparsed + undecided))[:5]))
 
     # ── SCT-009 workflow can reach all secrets ─────────────────────────────────
     hit = False
     for p, text, doc in wfs:
-        for jname, job in ((doc or {}).get("jobs") or {}).items():
+        for jname, job in _jobs(doc).items():
             if isinstance(job, dict) and str(job.get("secrets", "")).strip().lower() == "inherit":
                 hit = True
                 res.evidence.append({"flag": FLAG_SECRETS, "file": rel(p), "line": _line_of(text, re.compile(r"secrets:\s*inherit", re.I)),
@@ -199,6 +221,9 @@ def derive_ci_flags(root: Path, settings: Optional[dict] = None) -> CIFlags:
             res.evidence.append({"flag": FLAG_SECRETS, "file": rel(p), "line": _line_of(text, _TOJSON),
                                  "detail": "workflow serialises the whole secrets context"})
     res.flags[FLAG_SECRETS] = hit
+    if not hit and (unparsed or wf_trunc):
+        res.flags[FLAG_SECRETS] = None
+        res.not_assessed[FLAG_SECRETS] = "a workflow could not be parsed or the workflow file cap was reached: " + ", ".join(unparsed[:5])
 
     # ── SCT-010 OIDC trust scope ───────────────────────────────────────────────
     uses_oidc = False
@@ -208,7 +233,8 @@ def derive_ci_flags(root: Path, settings: Optional[dict] = None) -> CIFlags:
             res.evidence.append({"flag": FLAG_OIDC, "file": rel(p), "line": _line_of(text, re.compile(r"id-token\s*:\s*write", re.I)),
                                  "detail": "workflow requests an OIDC token (id-token: write)"})
     subjects: list[tuple[str, int, str]] = []
-    for p in _files(root, _IAC_SUFFIXES):
+    iac_files, iac_trunc = _files_cap(root, _IAC_SUFFIXES)
+    for p in iac_files:
         if ".github" in p.relative_to(root).parts:
             continue
         text = _read(p)
@@ -225,6 +251,8 @@ def derive_ci_flags(root: Path, settings: Optional[dict] = None) -> CIFlags:
         res.evidence.append({"flag": FLAG_OIDC, "file": f, "line": line, "detail": f"trust subject {v!r} is not one repository plus one branch or environment"})
     if bad:
         res.flags[FLAG_OIDC] = True
+    elif iac_trunc or wf_trunc:
+        res.not_assessed[FLAG_OIDC] = f"file cap ({MAX_FILES}) reached before every file was read: absence of a wildcard trust policy is not proven"
     elif subjects:
         res.flags[FLAG_OIDC] = False
     elif uses_oidc:
@@ -236,8 +264,13 @@ def derive_ci_flags(root: Path, settings: Optional[dict] = None) -> CIFlags:
     if "branch_protection" in settings:
         bp = settings["branch_protection"] or {}
         rv = bp.get("required_pull_request_reviews") if isinstance(bp, dict) else None
-        n = int((rv or {}).get("required_approving_review_count", 0)) if isinstance(rv, dict) else 0
-        if rv and n >= 1:
+        try:
+            n = int((rv or {}).get("required_approving_review_count", 0)) if isinstance(rv, dict) else 0
+        except (TypeError, ValueError):
+            n = None
+        if n is None:
+            res.not_assessed[FLAG_REVIEW] = "required_approving_review_count is not a number"
+        elif rv and n >= 1:
             res.flags[FLAG_REVIEW] = False
         else:
             res.flags[FLAG_REVIEW] = True

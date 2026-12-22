@@ -1,0 +1,143 @@
+{
+  "date": "2026-12-20",
+  "summary": {
+    "CAUGHT": 14,
+    "CLEAN": 5,
+    "LEAKS": 0,
+    "NOT PROBED": 3
+  },
+  "rows": [
+    {
+      "channel": "agent transcript",
+      "guard": "secret-scrub scan + in-place patch",
+      "canary": "CAUGHT",
+      "note": "found, patched in place, size and inode unchanged"
+    },
+    {
+      "channel": "prompt history",
+      "guard": "secret-scrub scan + in-place patch",
+      "canary": "CAUGHT",
+      "note": "found, patched in place, size and inode unchanged"
+    },
+    {
+      "channel": "file-history snapshot",
+      "guard": "secret-scrub scan + in-place patch",
+      "canary": "CAUGHT",
+      "note": "found, patched in place, size and inode unchanged"
+    },
+    {
+      "channel": "project log",
+      "guard": "secret-scrub scan + in-place patch",
+      "canary": "CAUGHT",
+      "note": "found, patched in place, size and inode unchanged"
+    },
+    {
+      "channel": "blog draft",
+      "guard": "secret-scrub scan + in-place patch",
+      "canary": "CAUGHT",
+      "note": "found, patched in place, size and inode unchanged"
+    },
+    {
+      "channel": "LinkedIn text",
+      "guard": "secret-scrub scan + in-place patch",
+      "canary": "CAUGHT",
+      "note": "found, patched in place, size and inode unchanged"
+    },
+    {
+      "channel": "scratch dir /tmp/claude-*",
+      "guard": "policy glob",
+      "canary": "CAUGHT",
+      "note": "pattern match only (the real directory is not scanned in the probe)"
+    },
+    {
+      "channel": "git staged diff",
+      "guard": "pre-commit hook (--staged)",
+      "canary": "CAUGHT",
+      "note": "commit would be blocked"
+    },
+    {
+      "channel": "git tracked files",
+      "guard": "--also-tracked (report only)",
+      "canary": "CAUGHT",
+      "note": "reported"
+    },
+    {
+      "channel": "git history / public remote",
+      "guard": "none (LG-2: pre-push guard, history scan)",
+      "canary": "NOT PROBED",
+      "note": "needs a real remote; not built"
+    },
+    {
+      "channel": "key not in .env (known shape)",
+      "guard": "--patterns",
+      "canary": "CAUGHT",
+      "note": "caught by shape"
+    },
+    {
+      "channel": "analysis output (ground_truth.json)",
+      "guard": "secret-scrub scan (report/ in policy)",
+      "canary": "CAUGHT",
+      "note": "the diagram label is copied into the analysis output; the scrub finds it there"
+    },
+    {
+      "channel": "outbound HTTP during analysis and critics",
+      "guard": "none (LG-6)",
+      "canary": "NOT PROBED",
+      "note": "no outbound request seen; cannot tell"
+    },
+    {
+      "channel": "model prompt, canary in mmd node label (App Server 1)",
+      "guard": "none (LG-4)",
+      "canary": "CLEAN",
+      "note": "canary not present (and no marker: it never reached this channel); 18 prompts checked"
+    },
+    {
+      "channel": "ta-export, canary in mmd node label (App Server 1)",
+      "guard": "redaction layer (agentic/redact.py)",
+      "canary": "CAUGHT",
+      "note": "canary replaced by a marker before it left"
+    },
+    {
+      "channel": "model prompt, canary in mmd node label (RDS Database)",
+      "guard": "redaction layer (agentic/redact.py)",
+      "canary": "CAUGHT",
+      "note": "canary replaced by a marker before it left; 18 prompts checked"
+    },
+    {
+      "channel": "ta-export, canary in mmd node label (RDS Database)",
+      "guard": "redaction layer (agentic/redact.py)",
+      "canary": "CAUGHT",
+      "note": "canary replaced by a marker before it left"
+    },
+    {
+      "channel": "model prompt, canary in description",
+      "guard": "none (LG-4)",
+      "canary": "CLEAN",
+      "note": "canary not present (and no marker: it never reached this channel); 18 prompts checked"
+    },
+    {
+      "channel": "ta-export, canary in description",
+      "guard": "none (LG-5)",
+      "canary": "CLEAN",
+      "note": "canary not present (and no marker: it never reached this channel)"
+    },
+    {
+      "channel": "model prompt, canary in rationale",
+      "guard": "none (LG-4)",
+      "canary": "CLEAN",
+      "note": "canary not present (and no marker: it never reached this channel); 18 prompts checked"
+    },
+    {
+      "channel": "ta-export, canary in rationale",
+      "guard": "none (LG-5)",
+      "canary": "CLEAN",
+      "note": "canary not present (and no marker: it never reached this channel)"
+    },
+    {
+      "channel": "CI logs and telemetry (SIEM, Langfuse)",
+      "guard": "none (LG-6)",
+      "canary": "NOT PROBED",
+      "note": "not probed in this version"
+    }
+  ]
+}

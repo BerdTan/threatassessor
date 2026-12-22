@@ -1,0 +1,17 @@
+# USD per million tokens, used by agentic/llm_client.py to record real cost per call (Entry 327, RT-8).
+# null = price not looked up: the call is recorded as cost UNKNOWN, never as free. Any model id ending in ":free" is free.
+# Ids are lower-cased with the provider prefix (openrouter/, openai/, gemini/, anthropic/, hetzner/) removed.
+as_of: "2026-12-20"
+source: "OpenRouter /api/v1/models for OpenRouter ids. Direct-provider prices (Gemini API, Hetzner, Anthropic) can differ and are not looked up yet."
+models:
+  "google/gemini-3.6-flash":  {prompt: 0.75, completion: 3.75}
+  "gemini-3.6-flash":         {prompt: 0.75, completion: 3.75}     # OpenRouter price used as a stand-in for the direct API
+  "google/gemini-3.8-flash":  {prompt: 0.825, completion: 4.125}
+  "nvidia/nemotron-3-super-120b-a12b":   {prompt: 0.075, completion: 0.40}
+  "nvidia/nemotron-3.5-lightning":       {prompt: 0.02, completion: 0.096}
+  "nvidia/nemotron-3-ultra-550b-a55b":   {prompt: 0.30, completion: 1.20}
+  "qwen/qwen4-35b-a3b":       {prompt: null, completion: null}     # Hetzner Inference: price not looked up
+  "aleph-alpha/bienenelfe-1": {prompt: null, completion: null}
+  "aleph-alpha/kolibri-1":    {prompt: null, completion: null}
+  "claude-haiku-5-5":         {prompt: null, completion: null}     # Anthropic: look up on the pricing page
+  "claude-sonnet-5-5":        {prompt: null, completion: null}

@@ -14,7 +14,7 @@ fi
 RESPONSE=$(curl -s -o /tmp/gov_response.json -w "%{http_code} %{time_total}s" \
   -X POST "http://localhost:8000/api/v1/governance/check" \
   -H "Content-Type: application/json" \
-  -H "TM-API-KEY: 05e5b65b88cfa5c30bcbba1b416c5c523da6d8253df66e7848af4c75648f22d2" \
+  -H "TM-API-KEY: ${TM_API_KEY:?set TM_API_KEY (export TM_API_KEY=\$(grep ^API_KEY= .env | cut -d= -f2-))}" \
   -d "$PAYLOAD")
 
 echo "HTTP $RESPONSE"

@@ -63,6 +63,35 @@ python3 .claude/skills/check-sip/scripts/check-sip.py --live  # + REST API check
 
 ---
 
+## Leak guard (Entry 329, 330)
+
+```bash
+# Per-channel canary probe: plants random canaries in a sandbox, prints caught / clean / leaks / not probed. --deep adds analysis output, model prompts and the export. Exit shows no failure yet (CR-4 makes LEAKS fail)
+PYTHONPATH=. .venv/bin/python scripts/leakguard/probe.py --deep --out docs/leakguard/probe_latest.json
+# Decoy secret: create once with --ensure; the check exits 1 and lists files if the decoy appears anywhere watched
+PYTHONPATH=. .venv/bin/python scripts/leakguard/decoy.py --ensure
+PYTHONPATH=. .venv/bin/python scripts/leakguard/decoy.py
+# Route probe: calls the API's read routes in-process with a canary in a diagram label; default = raw state, --redact = guarded state (needs report/03_aws_3tier)
+PYTHONPATH=. .venv/bin/python scripts/leakguard/routes_probe.py --redact
+# Secret scrub dry run (then --apply at the end of a session that touched keys)
+python3 .claude/skills/secret-scrub/scripts/secret_scrub.py --patterns --also-tracked
+```
+
+## Change regime (Entry 330)
+
+```bash
+# Planted faults: break each guard, its tests must fail (exit 1 on a WEAK test). Local only (needs report/ data)
+PYTHONPATH=. .venv/bin/python scripts/regime/fault_check.py
+# Review record: what changed, what is unexplained or untested, is there a review for exactly this content
+python3 scripts/regime/check.py            # --strict exits 1 without a record; --record KIND "note" writes one
+# Standing leak check at session end (LEAKGUARD_APPLY=1 patches traces first); surfaces registry is in policies/leak_surfaces.yaml
+LEAKGUARD_APPLY=1 bash scripts/leakguard/standing.sh
+# Second detector (Betterleaks, pinned, no network, scan only; part of the standing check). Install once, then run alone if needed
+bash scripts/leakguard/install_betterleaks.sh && PYTHONPATH=. .venv/bin/python scripts/leakguard/second_detector.py
+# Bake-off of my detector against it on a seeded fake corpus (re-run after any detector change)
+env -i PATH="$PATH" HOME="$HOME" PYTHONPATH=. .venv/bin/python scripts/leakguard/bakeoff.py --bl ~/.cache/ta/betterleaks/2.0.3/betterleaks
+```
+
 ## Occasional checks
 
 ```bash
