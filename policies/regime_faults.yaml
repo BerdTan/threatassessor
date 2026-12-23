@@ -17,9 +17,9 @@ faults:
     replace: "return False"
     tests: [tests/unit/test_redact.py]
   - name: scrub-misses-json-escaped-value
-    file: .claude/skills/secret-scrub/scripts/secret_scrub.py
-    find: 'variants = {value, json.dumps(value)[1:-1], value.replace("/", "\\/")}'
-    replace: "variants = {value}"
+    file: agentic/redact.py
+    find: 'out = {value, json.dumps(value)[1:-1], value.replace("/", "\\/")}'
+    replace: "out = {value}"
     tests: [tests/unit/test_secret_scrub.py]
   - name: decoy-check-looks-nowhere-extra
     file: scripts/leakguard/decoy.py
@@ -171,3 +171,53 @@ faults:
     find: 'elif r.returncode == 1 and re.search(r"\b\d+ failed\b", tail):'
     replace: 'elif r.returncode != 5:'
     tests: [tests/unit/test_fault_check.py]
+  - name: ci-oidc-ignores-terraform-condition-block
+    file: chatbot/adapters/ci_workflows.py
+    find: "for block in _CONDITION.finditer(text):"
+    replace: "for block in ():"
+    tests: [tests/test_ci_workflows.py]
+  - name: ci-oidc-unreadable-subject-read-as-scoped
+    file: chatbot/adapters/ci_workflows.py
+    find: "    elif unresolved:\n"
+    replace: "    elif False:\n"
+    tests: [tests/test_ci_workflows.py]
+  - name: ci-runner-custom-label-read-as-hosted
+    file: chatbot/adapters/ci_workflows.py
+    find: "(_group or not _hosted_only(_ro))"
+    replace: "_group"
+    tests: [tests/test_ci_workflows.py]
+  - name: ci-empty-labels-crash
+    file: chatbot/adapters/ci_workflows.py
+    find: "return [] if lab is None else [str(lab)]"
+    replace: "return [str(x) for x in lab]"
+    tests: [tests/test_ci_workflows.py]
+  - name: taclaw-report-keeps-old-block-reason
+    file: chatbot/api/routes/taclaw.py
+    find: "if k not in (\"bouncer_reason\", \"investigation\")}"
+    replace: "}"
+    tests: [tests/unit/test_taclaw_report.py]
+  - name: agent-failed-event-undeclared
+    file: chatbot/harness/event_broker.py
+    find: '    "agent_failed",'
+    replace: ''
+    tests: [tests/test_harness_event_broker.py]
+  - name: redaction-short-password-unregistered
+    file: agentic/redact.py
+    find: "    if len(value) >= int(pol.get(\"min_secret_length\", 16)):\n        return True\n"
+    replace: "    if len(value) >= int(pol.get(\"min_secret_length\", 16)):\n        return True\n    return False\n"
+    tests: [tests/unit/test_redact_gaps.py]
+  - name: redaction-misses-base64-copy
+    file: agentic/redact.py
+    find: "for skew in (0, 1, 2):"
+    replace: "for skew in ():"
+    tests: [tests/unit/test_redact_gaps.py]
+  - name: redaction-misses-percent-copy
+    file: agentic/redact.py
+    find: "out |= {quote(value, safe=\"\"), quote(value), every, every.lower()}"
+    replace: "out |= set()"
+    tests: [tests/unit/test_redact_gaps.py]
+  - name: redaction-misses-split-value
+    file: agentic/redact.py
+    find: "if value in joined:"
+    replace: "if False:"
+    tests: [tests/unit/test_redact_gaps.py]

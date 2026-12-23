@@ -36,6 +36,7 @@ EVENT_TYPES = frozenset({
     "gate_verdict",
     "agent_complete",   # ManagedAgentHarness: one agent run finished (H12)
     "agent_blocked",    # ManagedAgentHarness: a control stopped an agent run before the loop
+    "agent_failed",     # ManagedAgentHarness: an agent run raised (counted by the circuit breaker)
 })
 
 

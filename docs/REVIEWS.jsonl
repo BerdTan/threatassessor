@@ -8,3 +8,4 @@
 {"date": "2026-12-23", "kind": "manual", "note": "Entry 333: /code-review high run on the SB-4 change; its four sandbox findings fixed afterwards and NOT re-reviewed (tests + planted faults only)", "files": 9, "hash": "d62b0271858b7556"}
 {"date": "2026-12-23", "kind": "manual", "note": "Entry 333: /code-review high run on the SB-4 change; its four sandbox findings fixed afterwards and NOT re-reviewed (tests + planted faults only)", "files": 9, "hash": "dd35713b3c80eb17"}
 {"date": "2026-12-23", "kind": "manual", "note": "Entry 334: Range leak and fault-checker fixes (from the Entry 333 code review); NOT independently reviewed (tests, 34 planted faults, real-app Range check)", "files": 13, "hash": "3337be164ba99ed6"}
+{"date": "2026-12-23", "kind": "manual", "note": "Entry 336: review findings and redaction gaps; NOT independently reviewed (tests, planted faults, bake-off, clean-copy CI rehearsal)", "files": 17, "hash": "5a0172463031d742"}

@@ -205,3 +205,40 @@ def test_odd_input_never_raises(tmp_path):
     _put_wf(tmp_path, "odd.yml", "name: x\non: push\njobs: [a, b]\n")
     res = cw.derive_ci_flags(tmp_path, {"branch_protection": {"required_pull_request_reviews": {"required_approving_review_count": "two"}}})
     assert cw.FLAG_REVIEW in res.not_assessed
+
+
+def _tf(tmp_path, values):
+    """An OIDC workflow plus a trust policy written as an aws_iam_policy_document condition block."""
+    _wf(tmp_path, "on: push\npermissions:\n  id-token: write\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps: []\n")
+    (tmp_path / "trust.tf").write_text(
+        'data "aws_iam_policy_document" "t" {\n  statement {\n    condition {\n      test     = "StringLike"\n'
+        '      variable = "token.actions.githubusercontent.com:sub"\n      values   = ' + values + '\n    }\n  }\n}\n')
+    return derive_ci_flags(tmp_path)
+
+
+@pytest.mark.parametrize("values,expected", [
+    ('["repo:org/*"]', True),
+    ('["*"]', True),
+    ('["repo:org/app:ref:refs/heads/main"]', False),
+    ('var.subjects', None),                                                      # cannot be read: not "scoped"
+    ('["repo:org/app:ref:refs/heads/main", var.extra]', None),
+    ('["repo:${var.org}/app:ref:refs/heads/main"]', None),
+])
+def test_oidc_subject_in_a_terraform_condition_block(tmp_path, values, expected):
+    assert _tf(tmp_path, values).flags["ci_oidc_trust_unscoped"] is expected
+
+
+@pytest.mark.parametrize("runs_on", [
+    "my-build-box", "[linux, x64, gpu]", "[ubuntu-latest, '" + DOLLAR + "{{ matrix.pool }}']", "{labels: }", "{labels: 5}",
+])
+def test_runner_that_cannot_be_identified_as_hosted_is_not_assessed(tmp_path, runs_on):
+    root = _wf(tmp_path, "on: push\njobs:\n  a:\n    runs-on: " + runs_on + "\n    steps:\n      - run: echo ok\n")
+    res = derive_ci_flags(root)
+    assert res.flags["ci_self_hosted_runner_unscoped"] is None
+    assert res.flags["ci_workflow_secret_exposure"] is False                     # the other flags survive odd input
+
+
+@pytest.mark.parametrize("runs_on", ["ubuntu-24.04", "ubuntu-24.04-arm", "windows-2022", "macos-15-xlarge", "[macos-latest]"])
+def test_github_hosted_labels_are_false(tmp_path, runs_on):
+    root = _wf(tmp_path, "on: push\njobs:\n  a:\n    runs-on: " + runs_on + "\n    steps: []\n")
+    assert derive_ci_flags(root).flags["ci_self_hosted_runner_unscoped"] is False

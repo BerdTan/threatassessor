@@ -64,6 +64,14 @@ class TAClawJobStatus(BaseModel):
 
 # ── job executor ──────────────────────────────────────────────────────────────
 
+def _merge_agent_report(prev, new: dict) -> dict:
+    """Keep what another writer put in the report file (the harness synth stage), but not an earlier run's verdict."""
+    if not isinstance(prev, dict):
+        return new
+    kept = {k: v for k, v in prev.items() if k not in ("bouncer_reason", "investigation")}
+    return {**kept, **new}
+
+
 async def _run_taclaw_job(
     job: Job,
     target_type: str,
@@ -481,9 +489,7 @@ async def _run_taclaw_job(
             # keep those keys and add the route's.
             try:
                 _prev = _json_mod.loads(_tr_path.read_text()) if _tr_path.exists() else {}
-                if isinstance(_prev, dict):
-                    _prev.update(_tr_data)
-                    _tr_data = _prev
+                _tr_data = _merge_agent_report(_prev, _tr_data)
             except Exception:
                 pass
             _tr_path.write_text(_json_mod.dumps(_tr_data, indent=2))

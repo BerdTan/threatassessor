@@ -40,7 +40,8 @@ jobs:
           PYTHONPATH=. .venv/bin/python -m pytest -q \
             tests/unit/test_secret_scrub.py tests/unit/test_redact.py tests/unit/test_suspicious.py \
             tests/unit/test_decoy.py tests/unit/test_fault_check.py tests/unit/test_regime_check.py \
-            tests/unit/test_leak_surfaces.py tests/unit/test_llm_cost.py tests/unit/test_outbound_redaction.py tests/unit/test_second_detector.py
+            tests/unit/test_leak_surfaces.py tests/unit/test_llm_cost.py tests/unit/test_outbound_redaction.py tests/unit/test_second_detector.py \
+            tests/unit/test_redact_gaps.py tests/test_ci_workflows.py
 
       - name: Family check
         run: PYTHONPATH=. .venv/bin/python .claude/skills/tafamily/scripts/tafamily.py

@@ -45,6 +45,12 @@ _TOJSON = re.compile(r"tojson\s*\(\s*secrets\s*\)", re.I)
 _SUB_KEY = re.compile(r"githubusercontent\.com:sub[\"']?\s*[:=]\s*(\[[^\]]*\]|\"[^\"\n]*\"|'[^'\n]*'|[^\s,]+)", re.I)
 _SUB_VAL = re.compile(r"repo:[^\"'\s,\]]+|(?<![\w*])\*(?![\w*])")
 _SCOPED_SUB = re.compile(r"^repo:[^/*:\s]+/[^/*:\s]+:(ref:refs/(heads|tags)/[^*\s]+|environment:[^*\s]+)$")
+_SUB_REF = re.compile(r"githubusercontent\.com:sub(?![A-Za-z0-9_])", re.I)
+# aws_iam_policy_document form: condition { variable = "...:sub"  values = [...] }, in either order
+_CONDITION = re.compile(r"\bcondition\s*\{((?:[^{}]|\$\{[^{}]*\})*)\}")
+_COND_VALUES = re.compile(r"\bvalues\s*=\s*(\[[^\]]*\]|[^\n]+)")
+_LITERAL = re.compile(r"\"[^\"\n]*\"|'[^'\n]*'")
+_HOSTED = re.compile(r"(ubuntu|windows|macos)-(latest|slim|\d+(\.\d+)?)(-(arm|large|xlarge|intel|vs\d+))?")
 _SAFE_TEXT = re.compile(r"[^A-Za-z0-9:/*_.\-]")
 
 
@@ -151,9 +157,52 @@ def _labels(runs_on: Any) -> list[str]:
     if isinstance(runs_on, list):
         return [str(x) for x in runs_on]
     if isinstance(runs_on, dict):
-        lab = runs_on.get("labels", [])
-        return [lab] if isinstance(lab, str) else [str(x) for x in lab]
+        lab = runs_on.get("labels")
+        if isinstance(lab, list):
+            return [str(x) for x in lab]
+        return [] if lab is None else [str(lab)]
     return []
+
+
+def _hosted_only(runs_on: Any) -> bool:
+    """True only when every label is a GitHub-hosted image name: a custom label or an expression may be anyone's machine."""
+    labs = _labels(runs_on)
+    return bool(labs) and all(_HOSTED.fullmatch(x.strip().lower()) for x in labs)
+
+
+def _subjects_in(text: str) -> "tuple[list[tuple[int, str]], bool]":
+    """([(line, subject)], unresolved). unresolved: the file constrains :sub somewhere this reader cannot fully read."""
+    found: list[tuple[int, str]] = []
+    read_at: set[int] = set()                                   # offsets of :sub references that were understood
+    unresolved = False
+
+    def take(value: str, at: int) -> None:
+        nonlocal unresolved
+        line = text.count("\n", 0, at) + 1
+        subs = _SUB_VAL.findall(value)
+        rest = _LITERAL.sub("", value) if value[:1] in "[\"'" else value
+        if not subs or "${" in value or (value[:1] == "[" and re.search(r"[A-Za-z_]", rest)):
+            unresolved = True                                   # a variable, or a value built at apply time
+        found.extend((line, _SAFE_TEXT.sub("", v)[:120]) for v in subs)
+
+    for block in _CONDITION.finditer(text):
+        ref = _SUB_REF.search(block.group(1))
+        if not ref:
+            continue
+        read_at.add(block.start(1) + ref.start())
+        values = _COND_VALUES.search(block.group(1))
+        if values:
+            take(values.group(1).strip(), block.start())
+        else:
+            unresolved = True
+    for m in _SUB_KEY.finditer(text):
+        read_at.add(m.start())
+        take(m.group(1), m.start())
+    for ref in _SUB_REF.finditer(text):
+        start = text.rfind("\n", 0, ref.start()) + 1
+        if ref.start() not in read_at and not text[start:ref.start()].lstrip().startswith(("#", "//")):
+            unresolved = True
+    return found, unresolved
 
 
 def derive_ci_flags(root: Path, settings: Optional[dict] = None) -> CIFlags:
@@ -183,7 +232,8 @@ def derive_ci_flags(root: Path, settings: Optional[dict] = None) -> CIFlags:
                 continue
             labs = [l.lower() for l in _labels(job.get("runs-on"))]
             _ro = job.get("runs-on")
-            if (isinstance(_ro, str) and "${{" in _ro) or (isinstance(_ro, dict) and "group" in _ro):
+            _group = isinstance(_ro, dict) and "group" in _ro
+            if "runs-on" in job and "self-hosted" not in labs and (_group or not _hosted_only(_ro)):
                 undecided.append(rel(p))
             if "self-hosted" in labs:
                 used.append((p, text))
@@ -205,8 +255,8 @@ def derive_ci_flags(root: Path, settings: Optional[dict] = None) -> CIFlags:
         res.not_assessed[FLAG_RUNNER] = "self-hosted runner in use; runner group scope and repository visibility are not in the repo (supply settings)"
     if res.flags[FLAG_RUNNER] is False and (unparsed or undecided or wf_trunc):
         res.flags[FLAG_RUNNER] = None                        # "no self-hosted runner" is not provable when a workflow was not read
-        res.not_assessed[FLAG_RUNNER] = ("a workflow could not be read or its runs-on is an expression or group, or the workflow "
-                                         "file cap was reached: " + ", ".join(sorted(set(unparsed + undecided))[:5]))
+        res.not_assessed[FLAG_RUNNER] = ("a workflow could not be read, or its runs-on is not a GitHub-hosted image name (custom label, "
+                                         "expression or group), or the workflow file cap was reached: " + ", ".join(sorted(set(unparsed + undecided))[:5]))
 
     # ── SCT-009 workflow can reach all secrets ─────────────────────────────────
     hit = False
@@ -233,6 +283,7 @@ def derive_ci_flags(root: Path, settings: Optional[dict] = None) -> CIFlags:
             res.evidence.append({"flag": FLAG_OIDC, "file": rel(p), "line": _line_of(text, re.compile(r"id-token\s*:\s*write", re.I)),
                                  "detail": "workflow requests an OIDC token (id-token: write)"})
     subjects: list[tuple[str, int, str]] = []
+    unresolved: list[str] = []
     iac_files, iac_trunc = _files_cap(root, _IAC_SUFFIXES)
     for p in iac_files:
         if ".github" in p.relative_to(root).parts:
@@ -240,10 +291,10 @@ def derive_ci_flags(root: Path, settings: Optional[dict] = None) -> CIFlags:
         text = _read(p)
         if "githubusercontent.com" not in text:
             continue
-        for m in _SUB_KEY.finditer(text):
-            line = text.count("\n", 0, m.start()) + 1
-            for v in _SUB_VAL.findall(m.group(1)):
-                subjects.append((rel(p), line, _SAFE_TEXT.sub("", v)[:120]))
+        found, unclear = _subjects_in(text)
+        subjects.extend((rel(p), line, v) for line, v in found)
+        if unclear:
+            unresolved.append(rel(p))
     for s in settings.get("oidc_subjects") or []:
         subjects.append(("settings", 0, _SAFE_TEXT.sub("", str(s))[:120]))
     bad = [s for s in subjects if not _SCOPED_SUB.match(s[2])]
@@ -253,6 +304,8 @@ def derive_ci_flags(root: Path, settings: Optional[dict] = None) -> CIFlags:
         res.flags[FLAG_OIDC] = True
     elif iac_trunc or wf_trunc:
         res.not_assessed[FLAG_OIDC] = f"file cap ({MAX_FILES}) reached before every file was read: absence of a wildcard trust policy is not proven"
+    elif unresolved:
+        res.not_assessed[FLAG_OIDC] = "a trust subject could not be read (variable, interpolation or unknown form): " + ", ".join(unresolved[:5])
     elif subjects:
         res.flags[FLAG_OIDC] = False
     elif uses_oidc:

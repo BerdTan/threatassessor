@@ -181,9 +181,9 @@ def main(argv=None):
         if real:
             rc = 1
     if a.out:
-        Path(a.out).write_text(json.dumps({"engine": "betterleaks", "registered_values": len(hashes), "scopes": report}, indent=1))
+        Path(a.out).write_text(json.dumps({"engine": "betterleaks", "registered_values": len(set(hashes.values())), "forms_compared": len(hashes), "scopes": report}, indent=1))
     verdict = "FAIL (a real value found, or a scan did not finish)" if rc else ("PASS" if hashes else "NO VALUES COMPARED (no .env here: only the control and the counts ran)")
-    print("second detector: %s (%d registered values compared by sha256; other findings need review, not all are secrets)" % (verdict, len(hashes)))
+    print("second detector: %s (%d registered variables, %d plain and encoded forms, compared by sha256; other findings need review, not all are secrets)" % (verdict, len(set(hashes.values())), len(hashes)))
     return rc
 
 

@@ -66,6 +66,7 @@ def main():
         add("error", "docs/FAMILY.yaml", f"registry does not parse: {str(e).splitlines()[0]}")
         return finish(as_json, {})
     members = reg.get("members") or []
+    local_only = set(reg.get("local_only") or [])  # skills kept out of git on purpose: absent in a clean clone
     recall = load_recall()
     items = recall.parse_roadmap(recall.read_file(ROOT / "docs/ROADMAP.md"))
     decisions = recall.read_file(ROOT / "docs/DECISIONS.md")
@@ -117,7 +118,7 @@ def main():
                 add("warn", where, f"{label} {u!r} claimed by several members: {o}")
         for m in members:  # stale patterns
             for p in m.get(field) or []:
-                if not any(fnmatch.fnmatchcase(u, p) for u in universe):
+                if p not in local_only and not any(fnmatch.fnmatchcase(u, p) for u in universe):
                     add("error", m["name"], f"{field} pattern {p!r} matches nothing (stale registry)")
 
     orphan_scan("skill", skills, "skills", "skills")

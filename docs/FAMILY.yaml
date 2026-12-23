@@ -26,6 +26,9 @@
 #   3. Give a direction sentence that could be proven wrong.
 #   4. The author approves. Until then the member sits on branch `candidate`
 #      (allowed, warned, counted) so a real idea is captured, not forced to fit.
+# Skills that exist on the author's machine but are kept out of git (.gitignore): not stale when a clone lacks them.
+local_only: [gen-blog]
+
 branches:
   - {name: Assess, entry: 307, direction: "What TA says about an architecture: analysis, review, reference conformance."}
   - {name: Guard, entry: 307, direction: "Keep TA and its agents inside limits: detection, spend gate, tripwires, data access."}
@@ -59,8 +62,8 @@ members:
   - {name: TAclaw, branch: Act, kind: agent, status: built, roadmap: [CV-*], needs: [TAsip, TAengine, TAfirewall, TAchannel],
      skills: [taclaw, taclaw-swarm, check-jev],
      modules: [taclaw_investigator.py]}
-  - {name: TAgym, branch: Prove, kind: gym, status: built, roadmap: [FW-A, FW-B, FW-C, FW-D], needs: [TAclaw, TAbrain, TAfleet],
-     skills: [tagym, bench-loop, ta-boxing, tatb-corpus, tatb-score, tatb-loop, skill-stress-test], entries: [227]}
+  - {name: TAgym, branch: Prove, kind: gym, status: built, roadmap: [FW-A, FW-B, FW-C, FW-D, FW-J], needs: [TAclaw, TAbrain, TAfleet],
+     skills: [tagym, bench-loop, ta-boxing, tatb-corpus, tatb-score, tatb-loop, skill-stress-test], entries: [227, 335]}
   - {name: TAagentbench, branch: Prove, kind: bench, status: planned, roadmap: [AB-*], entries: [233], needs: [TAfleet]}
   - {name: TMbench, branch: Prove, kind: bench, status: building, roadmap: [TM-*, SQ-1, EV-1], entries: [231, 234, 243, 244, 257], needs: [TAexport, TAgym],
      skills: [tmbench-check, tmleaderboard]}

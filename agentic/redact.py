@@ -10,6 +10,7 @@ TA_REDACT=0 switches it off (for the probe's "before" run and for debugging only
 """
 from __future__ import annotations
 
+import base64
 import fnmatch
 import json
 import logging
@@ -17,6 +18,7 @@ import os
 import re
 from pathlib import Path
 from typing import Any, Iterable, List, Optional, Tuple
+from urllib.parse import quote
 
 import yaml
 
@@ -80,6 +82,38 @@ def _parse_env(path: Path) -> list:
     return out
 
 
+_BREAK = r"(?:\\?\r?\n[ \t]*)?"               # a line break inside a value, with or without a shell continuation
+_BREAKS = re.compile(r"\\?\r?\n[ \t]*")
+_PASSWORD_NAMES = ("*_PASSWORD", "*_PASSPHRASE")
+
+
+def registrable(name: str, value: str, pol: dict) -> bool:
+    """Long enough to redact without shredding ordinary text. A password may be shorter than other secrets, but then it
+    must mix at least two kinds of character, so that a value like "password" is not blanked everywhere (LG-10)."""
+    if len(value) >= int(pol.get("min_secret_length", 16)):
+        return True
+    if not any(fnmatch.fnmatch(name.upper(), g) for g in _PASSWORD_NAMES):
+        return False
+    kinds = sum(bool(re.search(rx, value)) for rx in (r"[a-z]", r"[A-Z]", r"[0-9]", r"[^A-Za-z0-9]"))
+    return len(value) >= int(pol.get("min_password_length", 8)) and kinds >= 2
+
+
+def variants(value: str) -> set:
+    """The forms a known value is matched in: plain, JSON and slash escaped, percent-encoded and base64."""
+    raw = value.encode()
+    out = {value, json.dumps(value)[1:-1], value.replace("/", "\\/")}
+    if len(raw) < 8:
+        return out
+    every = "".join("%%%02X" % b for b in raw)
+    out |= {quote(value, safe=""), quote(value), every, every.lower()}
+    out |= {re.sub(r"%[0-9A-F]{2}", lambda m: m.group(0).lower(), v) for v in (quote(value, safe=""), quote(value))}
+    for encode in (base64.b64encode, base64.urlsafe_b64encode):
+        for skew in (0, 1, 2):                    # the value may start anywhere inside the encoded bytes
+            text = encode(b"\0" * skew + raw).decode()
+            out.add(text[(skew * 8 + 5) // 6:(skew + len(raw)) * 8 // 6])   # only the characters the value alone decides
+    return out
+
+
 def _signature(files: List[Path]) -> tuple:
     sig = []
     for f in files:
@@ -100,12 +134,11 @@ def _load() -> None:
     if sig == _state["sig"]:
         return
     globs = list(pol.get("secret_name_globs", []))
-    min_len = int(pol.get("min_secret_length", 16))
     placeholders = [re.compile(p, re.I) for p in pol.get("placeholder_regexes", [])]
     found: dict = {}
 
     def take(name: str, value: str) -> None:
-        if len(value) >= min_len and not any(p.search(value) for p in placeholders):
+        if registrable(name, value, pol) and not any(p.search(value) for p in placeholders):
             found.setdefault(value, name)
 
     for f in files:
@@ -119,7 +152,7 @@ def _load() -> None:
         take(name, value)
     values = []
     for value, name in found.items():
-        for v in {value, json.dumps(value)[1:-1], value.replace("/", "\\/")}:
+        for v in variants(value):
             values.append((v, name))
     values.sort(key=lambda t: -len(t[0]))
     try:
@@ -140,6 +173,14 @@ def redact_text(text: str) -> Tuple[str, List[str]]:
             if value in text:
                 text = text.replace(value, MARK.format(name))
                 labels.append(name)
+        if "\n" in text:                          # the same values again, broken over two or more lines
+            joined = _BREAKS.sub("", text)
+            for value, name in _state["values"]:
+                if value in joined:
+                    text, n = re.subn(_BREAK.join(map(re.escape, value)), lambda _m, mark=MARK.format(name): mark, text)
+                    if n:
+                        labels.append(name)
+                        joined = _BREAKS.sub("", text)
         for rx, label in _state["shapes"]:
             text, n = rx.subn(MARK.format(label), text)
             if n:

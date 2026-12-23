@@ -811,3 +811,11 @@ def _allow_mocked_langfuse(monkeypatch):
     """These tests mock the Langfuse client; the global LANGFUSE_SKIP guard (tests/conftest.py)
     would stop the sink creating it. Nothing real is sent because the client is mocked."""
     monkeypatch.delenv("LANGFUSE_SKIP", raising=False)
+
+
+def test_every_event_name_the_managed_harness_emits_is_declared():
+    import re
+    from pathlib import Path
+    src = (Path(__file__).resolve().parents[1] / "chatbot/agents/managed/harness.py").read_text()
+    emitted = set(re.findall(r'_signal\(\s*"([a-z_]+)"', src))
+    assert "agent_failed" in emitted and emitted <= EVENT_TYPES

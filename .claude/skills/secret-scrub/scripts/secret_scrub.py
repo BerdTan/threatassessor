@@ -66,23 +66,31 @@ def parse_env_all(path: Path) -> list:
     return out
 
 
+def _redact_rules():
+    """agentic/redact.py, loaded by path so that the agentic package (and what it imports) is not pulled into a git hook."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("ta_redact_rules", Path(__file__).resolve().parents[4] / "agentic" / "redact.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def collect_secrets(policy: dict, env_files: list, extra_names: list) -> list:
     """Return [(label, value_bytes)]. Label is the variable NAME, never the value."""
     globs = list(policy.get("secret_name_globs", []))
-    min_len = int(policy.get("min_secret_length", 16))
+    rules = _redact_rules()                # one definition of "long enough" and of the encoded forms, shared with redaction
     placeholders = [re.compile(p, re.I) for p in policy.get("placeholder_regexes", [])]
     found: dict = {}
     for ef in env_files:
         for name, value in parse_env_all(Path(ef)):
             if not (any(fnmatch.fnmatch(name, g) for g in globs) or name in extra_names):
                 continue
-            if len(value) < min_len or any(p.search(value) for p in placeholders):
+            if not rules.registrable(name, value, policy) or any(p.search(value) for p in placeholders):
                 continue
             found.setdefault(value, name)
     secrets = []
     for value, name in found.items():
-        variants = {value, json.dumps(value)[1:-1], value.replace("/", "\\/")}
-        for v in variants:
+        for v in rules.variants(value):
             secrets.append((name, v.encode()))
     return secrets
 

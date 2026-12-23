@@ -4,6 +4,36 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 336 — Fix before publishing: the open review findings and the redaction gaps (2026-12-23)
+
+**Date:** 2026-12-23
+**Status:** Built and tested; not reviewed independently. Extends Entries 323, 329, 332, 334.
+
+**Why.** The unpushed history documents open weaknesses. The author chose to fix them before the public push.
+
+**Review findings (were CR-6).** A trust subject in a Terraform `condition` block is now read, and one that cannot be read (variable, interpolation) is *not assessed*, never "scoped". A runner label that is not a GitHub-hosted image name is *not assessed*; an empty `labels:` no longer crashes the deriver. A later TAclaw run drops the earlier block reason. `agent_failed` is declared.
+
+**Redaction (part of LG-10).** A registered value is also matched base64-encoded at any alignment, percent-encoded and split over lines. `*_PASSWORD` values of 8 to 15 characters are registered if they mix two kinds of character. Slack token and decoy shapes added. The scrub skill uses the same two functions. Bake-off, fake secrets, seed 50, value registered: base64, percent and split each 0 of 13 before, 13 of 13 after; known shapes without the value 4 of 6 to 6 of 6; values nobody registered in a label or sentence are still not found.
+
+**CI rehearsal.** The CI job run in a clean copy failed the family check: `gen-blog` is kept out of git but named in the registry. `docs/FAMILY.yaml` now lists it under `local_only`.
+
+**Known, not caused here.** `tests/test_architecture_corpus.py::test_no_missing_from_registry` (two fixtures unregistered) and `tests/test_database_coverage.py::test_safeentry_database_coverage` (needs report data) fail the same way at `f9c2614`.
+
+---
+
+### Entry 335 — Judge first: no self-improvement loop until the score fails bad output (FW-J) (2026-12-23)
+
+**Date:** 2026-12-23
+**Status:** Design decision, author approved; nothing built. Extends Entry 227.
+
+**Why.** The author asked whether HarnessMM (arXiv 2610.32813) offers a recursive route to better correctness, completeness, contextual fit and sharpness. It optimises token cost at held quality, not quality. Its one trial of improving the improver accepted no update (partial read, mostly appendices; code not run).
+
+**Measured.** TATB Plan-Actionable in `tatb-score.py`: replacing action-plan text with meaningless filler that carries its keywords (and varied effort and priority) scored 100 on average against 95.2 for the real plans, at least as high on all 28 reports. Other rubrics and the dashboard's copy not tested. A loop optimising this would learn filler.
+
+**Decided.** Fix the judge first (FW-J), ahead of FW-D. Borrow from HarnessMM: keep-the-old-version acceptance, a proposer that never sees validation data, edits limited to named slots, full cost accounting. Recursion only after a single loop shows a gain on unseen architectures. Rejected: adopting its code (different goal).
+
+---
+
 ### Entry 334 — A Range request read files around redaction; the fault checker counted unrun tests as detections (2026-12-23)
 
 **Date:** 2026-12-23
