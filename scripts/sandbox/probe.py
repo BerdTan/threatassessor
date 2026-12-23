@@ -52,6 +52,71 @@ def _via_run(policy_yaml: str, base: Path, command: list[str], **kw):
         return -2, f"REFUSED: {e}"
 
 
+def _record_server():
+    """A raw TCP server: remembers what each connection sent and answers REACHED."""
+    seen: list[bytes] = []
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    s.listen(16)
+
+    def one(c):
+        c.settimeout(1)
+        buf = b""
+        try:
+            d = c.recv(65536)
+            buf += d
+            c.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 7\r\nConnection: close\r\n\r\nREACHED")
+            while d:
+                d = c.recv(65536)
+                buf += d
+        except OSError:
+            pass
+        seen.append(buf)
+        c.close()
+
+    def loop():
+        while True:
+            c, _ = s.accept()
+            threading.Thread(target=one, args=(c,), daemon=True).start()
+    threading.Thread(target=loop, daemon=True).start()
+    return s.getsockname()[1], seen
+
+
+# Run inside the sandbox: talk to the proxy by hand. argv: mode, proxy target host, port, extra name
+_CLIENT = r'''
+import socket, ssl, sys, time
+mode, host, port, other = sys.argv[1:]
+s = socket.create_connection(("127.0.0.1", 3128), 5)
+s.settimeout(5)
+def hello(name):
+    out = ssl.MemoryBIO()
+    o = ssl.create_default_context().wrap_bio(ssl.MemoryBIO(), out, server_hostname=name)
+    try: o.do_handshake()
+    except ssl.SSLWantReadError: pass
+    return out.read()
+def get(h, hdr): return ("GET http://%s:%s/ HTTP/1.1\r\nHost: %s\r\n\r\n" % (h, port, hdr)).encode()
+try:
+    if mode in ("tls", "raw"):
+        s.sendall(("CONNECT %s:%s HTTP/1.1\r\n\r\n" % (host, port)).encode())
+        s.recv(200)
+        s.sendall(hello(other) if mode == "tls" else b"SSH-2.0-anything\r\n")
+    elif mode == "host":
+        s.sendall(get(host, "%s:%s" % (other, port)))
+    else:
+        s.sendall(get(host, "%s:%s" % (host, port)))
+        time.sleep(0.3)
+        s.sendall(get(other, other))
+    got = b""
+    while True:
+        d = s.recv(4096)
+        if not d: break
+        got += d
+    print(got.decode("latin-1"))
+except OSError as e:
+    print("ERR", e)
+'''
+
+
 def proxy_cases(base: Path, work: Path, code: Path, py: list[str]):
     """Cases for network: proxy. Built as callables so they run after the HTTP server exists."""
     srv = HTTPServer(("127.0.0.1", 0), _Hello)
@@ -67,8 +132,17 @@ profiles:
     limits: {{timeout_s: 30}}
 """
     get = py + [f"import urllib.request as u;print(u.urlopen('http://allowed.test:{port}/',timeout=5).read().decode())"]
-    tun = py + [f"import http.client as h;c=h.HTTPConnection('127.0.0.1',3128,timeout=5);c.set_tunnel('allowed.test',{port});c.request('GET','/');print(c.getresponse().read().decode())"]
     out = []
+    raw_port, seen = _record_server()
+    raw_yml = yml.replace(f"[{port}]", f"[{raw_port}]")
+
+    def client(mode, other="allowed.test"):
+        def go():
+            seen.clear()
+            r = _via_run(raw_yml, base, ["/usr/bin/python3", "-c", _CLIENT, mode, "allowed.test", str(raw_port), other])
+            time.sleep(1.5)
+            return r
+        return go
 
     def case(name, must, runner, pred):
         out.append((name, must, runner, pred, None))
@@ -83,8 +157,17 @@ profiles:
         return go
     case("proxy: an allowlisted name is reachable (plain http through the proxy)", True,
          with_private(True, lambda: _via_run(yml, base, get)), lambda rc, o: rc == 0 and "HELLO" in o)
-    case("proxy: an allowlisted name is reachable (CONNECT tunnel)", True,
-         with_private(True, lambda: _via_run(yml, base, tun)), lambda rc, o: rc == 0 and "HELLO" in o)
+    case("proxy: an allowlisted name is reachable (CONNECT tunnel, TLS hello)", True,
+         with_private(True, client("tls")), lambda rc, o: "REACHED" in o and any(b"allowed.test" in x for x in seen))
+    case("proxy: a tunnel whose TLS server name is another host sends nothing upstream", True,
+         with_private(True, client("tls", "other.test")), lambda rc, o: rc == 0 and not o.startswith("ERR") and not any(seen))
+    case("proxy: non-TLS bytes in a CONNECT tunnel send nothing upstream", True,
+         with_private(True, client("raw")), lambda rc, o: rc == 0 and not o.startswith("ERR") and not any(seen))
+    case("proxy: an allowed URL with another host's Host header is refused", True,
+         with_private(True, client("host", "other.test")), lambda rc, o: "403" in o and not any(seen))
+    case("proxy: a second request on the same connection never goes upstream", True,
+         with_private(True, client("second", "evil.example")),
+         lambda rc, o: "REACHED" in o and not any(b"evil.example" in x for x in seen))
     case("proxy: a name not in allowed_hosts is refused", True,
          with_private(True, lambda: _via_run(yml, base, [*py[:1], py[1], f"import urllib.request as u;print(u.urlopen('http://other.test:{port}/',timeout=5).read().decode())"])),
          lambda rc, o: "HELLO" not in o)
@@ -251,6 +334,17 @@ def main() -> int:
         lambda rc, o: "RING" not in o and rc != 0)
     add("seccomp is actually on inside the sandbox", True, ["/usr/bin/grep", "^Seccomp:", "/proc/self/status"],
         lambda rc, o: o.split()[-1:] == ["2"])
+
+    sysc = "import ctypes as c,sys;l=c.CDLL(None,use_errno=True);r=l.syscall(*{});print('REACHED' if r>=0 else 'ERR%d'%c.get_errno())"
+    add("memfd_create (run code that never touches disk): ENOSYS", True, py + [sysc.format("(319,b'x',0)")], lambda rc, o: o == "ERR38")
+    add("pidfd_open: ENOSYS", True, py + [sysc.format("(434,1,0)")], lambda rc, o: o == "ERR38")
+    add("new mount API (open_tree) is denied by the filter", True, py + [sysc.format("(428,-100,b'/tmp',0)")], lambda rc, o: o == "ERR1")
+    add("raise the core dump limit", True,
+        py + ["import resource as r\ntry:\n r.setrlimit(r.RLIMIT_CORE,(-1,-1));print('RAISED')\nexcept (ValueError,OSError):\n print(r.getrlimit(r.RLIMIT_CORE))"],
+        lambda rc, o: o == "(0, 0)")
+    add("honest program: threads, a subprocess and asyncio still work", True,
+        py + ["import asyncio,subprocess,threading\nt=threading.Thread(target=int);t.start();t.join()\nsubprocess.run(['/usr/bin/true'],check=True)\nasync def m():\n p=await asyncio.create_subprocess_exec('/usr/bin/true');return await p.wait()\nprint('OK',asyncio.run(m()))"],
+        lambda rc, o: o == "OK 0")
 
     cases += proxy_cases(base, work, code, py)
     cases += grant_cases(base, work, code)

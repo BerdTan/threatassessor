@@ -7,6 +7,8 @@ non-binary response passes through agentic.redact on its way out, so a route add
   json, text, html, markdown  buffered (up to MAX_BODY bytes), redacted, Content-Length corrected
   text/event-stream           redacted chunk by chunk; a secret split across two chunks is NOT caught (stated limit)
   anything else (zip, image)  passed through untouched (the zip route redacts its members itself)
+Range / If-Range are dropped from every request, so a file is always sent whole: a byte range comes back as
+multipart/byteranges (not redacted) or cuts a secret in two. No resumable downloads while redaction is on.
 Fails closed: if redaction cannot run, the caller gets a 500 and no body. TA_REDACT=0 turns it off.
 """
 from __future__ import annotations
@@ -47,6 +49,11 @@ class RedactResponseMiddleware:
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http" or not redact.enabled():
             return await self.app(scope, receive, send)
+        # FileResponse reads these from the scope: no partial bodies, and no "send this path yourself" shortcut.
+        scope = {**scope, "headers": [(k, v) for k, v in scope.get("headers", [])
+                                      if k.lower() not in (b"range", b"if-range")]}
+        scope["extensions"] = {k: v for k, v in (scope.get("extensions") or {}).items()
+                               if k not in ("http.response.pathsend", "http.response.zerocopysend")}
         state = {"kind": "other", "start": None, "chunks": [], "size": 0, "passthrough": False}
 
         async def fail(status_msg: bytes = b'{"detail":"response withheld: redaction unavailable"}'):
@@ -60,6 +67,8 @@ class RedactResponseMiddleware:
                 if state["kind"] == "other":
                     state["passthrough"] = True
                     return await send(message)
+                message = {**message, "headers": [(k, v) for k, v in message.get("headers", [])
+                                                  if k.lower() != b"accept-ranges"]}
                 state["start"] = message
                 if state["kind"] == "stream":
                     h = [(k, v) for k, v in message.get("headers", []) if k.lower() != b"content-length"]
@@ -76,6 +85,8 @@ class RedactResponseMiddleware:
                         logger.error("response redaction failed; stream chunk withheld", exc_info=True)
                         body = b""
                     return await send({**message, "body": body})
+                if state["chunks"] is None:  # already answered 500: drop the rest
+                    return
                 state["chunks"].append(body)
                 state["size"] += len(body)
                 if state["size"] > MAX_BODY:

@@ -1,12 +1,14 @@
+import asyncio
 import io
 import zipfile
 
 import pytest
 from fastapi import FastAPI
-from fastapi.responses import JSONResponse, PlainTextResponse, Response, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response, StreamingResponse
 from fastapi.testclient import TestClient
 
 from agentic import redact
+from chatbot.api import redact_middleware as mw
 from chatbot.api.redact_middleware import RedactResponseMiddleware
 
 KEY = "canary0123456789abcdef0123456789ab"
@@ -63,6 +65,46 @@ def test_event_stream_chunks_are_redacted():
 
 def test_binary_responses_pass_through_untouched():
     assert KEY.encode() in _app().get("/zip").content
+
+
+def _file_app(tmp_path):
+    body = "diagram label " + KEY + " end\n"
+    path = tmp_path / "report.md"
+    path.write_text(body)
+    app = FastAPI()
+    app.add_middleware(RedactResponseMiddleware)
+
+    @app.get("/f")
+    def f():
+        return FileResponse(path, media_type="text/markdown")
+
+    return TestClient(app, raise_server_exceptions=False), body
+
+
+def test_range_request_cannot_read_a_file_around_redaction(tmp_path):
+    c, body = _file_app(tmp_path)
+    mid = body.index(KEY) + len(KEY) // 2
+    for header in (f"bytes=0-{mid - 1}", f"bytes={mid}-", f"bytes=0-{mid - 1},{mid}-"):
+        r = c.get("/f", headers={"Range": header})
+        assert r.status_code == 200, header
+        assert "[REDACTED:REAL_API_KEY]" in r.text and KEY[: len(KEY) // 2] not in r.text, header
+        assert "accept-ranges" not in r.headers
+
+
+def test_oversized_body_in_chunks_is_withheld_without_crashing(monkeypatch):
+    monkeypatch.setattr(mw, "MAX_BODY", 10)
+    sent = []
+
+    async def inner(scope, receive, send):
+        await send({"type": "http.response.start", "status": 200, "headers": [(b"content-type", b"text/plain")]})
+        for i in range(3):  # driven directly: the test client stops listening after the 500 and would hide a crash
+            await send({"type": "http.response.body", "body": b"x" * 20, "more_body": i < 2})
+
+    async def send(message):
+        sent.append(message)
+
+    asyncio.run(RedactResponseMiddleware(inner)({"type": "http", "headers": []}, None, send))
+    assert [m.get("status") for m in sent] == [500, None] and b"x" * 20 not in sent[1]["body"]
 
 
 def test_off_switch_passes_everything(monkeypatch):

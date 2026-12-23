@@ -13,6 +13,7 @@ profiles:
     cgroup_limits: {mem_mb: 512, tasks: 64, cpu_pct: 100}
   # Hostname allowlist through TA's own proxy. Empty list = every host refused until an operator
   # adds one (same rule as policies/channels.yaml allowed_hosts). Names must be exact, lower case.
+  # https tunnels must name the host in the TLS hello. Browsers send Encrypted Client Hello and are refused.
   net-allowlist:
     network: proxy
     allowed_hosts: []

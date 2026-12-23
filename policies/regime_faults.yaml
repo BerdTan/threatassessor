@@ -53,8 +53,8 @@ faults:
     tests: [tests/test_sandbox.py]
   - name: sandbox-connect-split-on-remainder
     file: chatbot/harness/sandbox.py
-    find: 'outgoing = head.split(b"\r\n\r\n", 1)[1]'
-    replace: 'outgoing = rest.split(b"\r\n\r\n", 1)[1]'
+    find: 'after = head.split(b"\r\n\r\n", 1)[1]'
+    replace: 'after = rest.split(b"\r\n\r\n", 1)[1]'
     tests: [tests/test_sandbox.py]
   - name: ci-deriver-clean-when-a-workflow-was-not-read
     file: chatbot/adapters/ci_workflows.py
@@ -88,7 +88,7 @@ faults:
     tests: [tests/unit/test_secret_scrub.py]
   - name: second-detector-ignores-a-registered-value-match
     file: scripts/leakguard/second_detector.py
-    find: "real = sorted({hashes[f[\"match\"][\"fingerprint\"]] for f in found if f[\"match\"][\"fingerprint\"] in hashes})"
+    find: "real = sorted({hashes[_fp(f)] for f in found if _fp(f) in hashes})"
     replace: "real = []"
     tests: [tests/unit/test_second_detector.py]
   - name: second-detector-lets-allow-markers-hide-lines
@@ -98,7 +98,7 @@ faults:
     tests: [tests/unit/test_second_detector.py]
   - name: second-detector-skips-its-control
     file: scripts/leakguard/second_detector.py
-    find: "if not control(binary):"
+    find: "if not alive:"
     replace: "if False:"
     tests: [tests/unit/test_second_detector.py]
   - name: second-detector-reads-unfinished-scan-as-clean
@@ -108,11 +108,66 @@ faults:
     tests: [tests/unit/test_second_detector.py]
   - name: redact-messages-cleans-only-content
     file: agentic/redact.py
-    find: "        if isinstance(m, dict):\n            m, ls = redact_obj(m)"
-    replace: "        if isinstance(m, dict) and False:\n            m, ls = redact_obj(m)"
+    find: "        m, ls = redact_obj(m)\n"
+    replace: "        content, ls = redact_obj(m.get(\"content\"))\n        m = {**m, \"content\": content}\n"
     tests: [tests/unit/test_redact.py]
   - name: zip-members-not-redacted
     file: chatbot/api/routes/reports.py
     find: "zf.writestr(file.name, _clean)"
     replace: "zf.write(file, arcname=file.name)"
     tests: [tests/unit/test_zip_redaction.py]
+  - name: sandbox-proxy-host-header
+    file: chatbot/harness/sandbox.py
+    find: "if len(hosts) != 1 or hosts[0] not in allowed:"
+    replace: "if False:"
+    tests: [tests/test_sandbox.py]
+  - name: sandbox-proxy-late-body-cap
+    file: chatbot/harness/sandbox.py
+    find: "d, a_budget = d[:a_budget], max(0, a_budget - len(d))"
+    replace: "pass"
+    tests: [tests/test_sandbox.py]
+  - name: sandbox-proxy-sni-match
+    file: chatbot/harness/sandbox.py
+    find: "if name != host:"
+    replace: "if False:"
+    tests: [tests/test_sandbox.py]
+  - name: sandbox-core-limit
+    file: chatbot/harness/sandbox.py
+    find: "a += [\"--core=0:0\"]"
+    replace: "a += []"
+    tests: [tests/test_sandbox.py]
+  - name: sandbox-seccomp-memfd
+    file: chatbot/harness/sandbox.py
+    find: "_DENY_ENOSYS = {\"memfd_create\": 319, "
+    replace: "_DENY_ENOSYS = {"
+    tests: [tests/test_sandbox.py]
+  - name: sandbox-seccomp-mount-api
+    file: chatbot/harness/sandbox.py
+    find: "{\"open_tree\": 428, "
+    replace: "{"
+    tests: [tests/test_sandbox.py]
+  - name: sandbox-grant-over-repo-root
+    file: chatbot/harness/sandbox.py
+    find: "if gp == _ROOT or gp in _ROOT.parents:"
+    replace: "if False:"
+    tests: [tests/test_sandbox.py]
+  - name: sandbox-grant-exposes-env
+    file: chatbot/harness/sandbox.py
+    find: "if f.name.startswith(\".env\") and not f.name.endswith(\".example\"):"
+    replace: "if False:"
+    tests: [tests/test_sandbox.py]
+  - name: response-middleware-honours-range-requests
+    file: chatbot/api/redact_middleware.py
+    find: 'if k.lower() not in (b"range", b"if-range")]}'
+    replace: ']}'
+    tests: [tests/unit/test_redact_middleware.py]
+  - name: response-middleware-crashes-past-size-limit
+    file: chatbot/api/redact_middleware.py
+    find: 'if state["chunks"] is None:'
+    replace: 'if False:'
+    tests: [tests/unit/test_redact_middleware.py]
+  - name: fault-check-counts-unrun-tests-as-detected
+    file: scripts/regime/fault_check.py
+    find: 'elif r.returncode == 1 and re.search(r"\b\d+ failed\b", tail):'
+    replace: 'elif r.returncode != 5:'
+    tests: [tests/unit/test_fault_check.py]

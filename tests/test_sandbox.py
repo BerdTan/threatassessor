@@ -250,3 +250,109 @@ def test_headerless_connect_is_denied_with_a_verdict_not_dropped(tmp_path):
         srv.stop()
     assert reply.startswith(b"HTTP/1.1 403")
     assert any("host not in allowed_hosts" in d for d in srv.denied)
+
+
+def _hello(name):
+    import ssl
+    out = ssl.MemoryBIO()
+    obj = ssl.create_default_context().wrap_bio(ssl.MemoryBIO(), out, server_hostname=name)
+    with pytest.raises(ssl.SSLWantReadError):
+        obj.do_handshake()
+    return out.read()
+
+
+def test_client_hello_server_name():
+    hello = _hello("Allowed.Test")
+    assert sb._hello_sni(hello) == "allowed.test"
+    assert sb._hello_sni(hello[:3]) is None and sb._hello_sni(hello[:-1]) is None   # need more
+    # one handshake message split over two records is still read
+    body = hello[5:]
+    split = b"".join(hello[:3] + len(x).to_bytes(2, "big") + x for x in (body[:10], body[10:]))
+    assert sb._hello_sni(split) == "allowed.test"
+    for bad in (b"SSH-2.0-x\r\n", b"GET / HTTP/1.1\r\n", _hello(None) if False else b"\x16\x03\x01\x00\x00"):
+        with pytest.raises(ValueError):
+            sb._hello_sni(bad)
+    with pytest.raises(ValueError):                       # no server name at all
+        import ssl
+        ctx = ssl.create_default_context()
+        ctx.check_hostname = False
+        out = ssl.MemoryBIO()
+        obj = ctx.wrap_bio(ssl.MemoryBIO(), out)
+        with pytest.raises(ssl.SSLWantReadError):
+            obj.do_handshake()
+        sb._hello_sni(out.read())
+
+
+def test_client_hello_with_ech_refused(monkeypatch):
+    hello = _hello("a.test")
+    monkeypatch.setattr(sb, "_EXT_ECH", 0x002B)           # supported_versions stands in: OpenSSL sends no ECH
+    with pytest.raises(ValueError, match="Encrypted"):
+        sb._hello_sni(hello)
+
+
+def test_plain_request_is_one_checked_request():
+    def req(headers, port=80):
+        return sb._plain_request("POST", "/x", "HTTP/1.1", headers, "a.test", port)
+    head, n = req(b"Host: a.test\r\nContent-Length: 3\r\nConnection: keep-alive\r\nProxy-Authorization: z")
+    assert n == 3 and head.endswith(b"Connection: close\r\n\r\n") and b"keep-alive" not in head and b"Proxy-" not in head
+    assert req(b"Host: a.test:8080", 8080)[1] == 0
+    for bad in (b"", b"Host: evil.test", b"Host: a.test\r\nHost: a.test", b"Host: a.test\r\n folded: x",
+                b"Host: a.test\r\nTransfer-Encoding: chunked", b"Host: a.test\r\nContent-Length: 1\r\nContent-Length: 2",
+                b"Host: a.test\r\nContent-Length: -1", b"Host: a.test\nHost: evil.test"):
+        with pytest.raises(ValueError):
+            req(bad)
+    with pytest.raises(ValueError):
+        req(b"Host: a.test", 8080)                        # a non-default port must be in Host
+
+
+def test_late_body_is_forwarded_and_what_follows_it_is_not():
+    import socket
+    import threading
+    client, a = socket.socketpair()
+    b, upstream = socket.socketpair()
+    p = sb.ProxyServer("unused", [], [], deadline=sb.time.monotonic() + 10)
+    t = threading.Thread(target=p._relay, args=(a, b, 3), daemon=True)
+    t.start()
+    client.sendall(b"abcPOST http://evil.example/ HTTP/1.1\r\n\r\n")   # 3 body bytes, then a second request
+    upstream.settimeout(2)
+    got = upstream.recv(100)
+    upstream.sendall(b"ok")
+    client.settimeout(2)
+    assert got == b"abc" and client.recv(10) == b"ok"
+    upstream.close()
+    t.join(5)
+    client.close()
+
+
+def test_grant_over_repo_root_or_a_secrets_file_refused(tmp_path, monkeypatch):
+    repo = tmp_path / "outer" / "repo"                    # no .env here: only the root rule can refuse it
+    repo.mkdir(parents=True)
+    monkeypatch.setattr(sb, "_ROOT", repo.resolve())
+    for g in (repo, repo.parent):
+        with pytest.raises(sb.Refused, match="repo root"):
+            sb._check_grants(sb.Policy(ro=[str(g)]))
+    work = tmp_path / "work"
+    work.mkdir()
+    (work / ".env.example").write_text("x")
+    sb._check_grants(sb.Policy(ro=[str(work)]))
+    (work / ".env.local").write_text("x")
+    for g in (work, work / ".env.local"):
+        with pytest.raises(sb.Refused):
+            sb._check_grants(sb.Policy(ro=[str(g)]))
+
+
+def test_bad_port_is_a_recorded_denial():
+    import socket
+    for line in (b"GET http://a.test:99999/ HTTP/1.1", b"CONNECT [::1]:abc HTTP/1.1"):
+        client, served = socket.socketpair()
+        p = sb.ProxyServer("unused", ["a.test"], [80])
+        client.sendall(line + b"\r\n\r\n")
+        p._handle(served)
+        client.settimeout(2)
+        assert client.recv(64).startswith(b"HTTP/1.1 403") and len(p.denied) == 1
+        client.close()
+
+
+def test_ipv6_literal_host_header():
+    head, _ = sb._plain_request("GET", "/", "HTTP/1.1", b"Host: [2606:4700::1111]", "2606:4700::1111", 80)
+    assert head.startswith(b"GET / HTTP/1.1")

@@ -47,7 +47,7 @@ members:
   - {name: TAfirewall, branch: Guard, kind: guard, status: building, roadmap: [FW-H, DR-1], entries: [264, 304], needs: [TAbroker, TAdetect], soft: [TAdetect],  # the spend gate is fail-closed on its own
     
      skills: [aisurface-audit, tmeval, harden-audit, mcp-audit, skill-audit, check-skills, health-audit, check-deprecation]}
-  - {name: TAsandbox, branch: Guard, kind: guard, status: built, roadmap: ["SB-*"], entries: [321, 323], needs: [TAfirewall]}  # runs code TA did not write (chatbot/harness/sandbox.py); no caller until TT-1, AS-2 or FL-1 exists
+  - {name: TAsandbox, branch: Guard, kind: guard, status: built, roadmap: ["SB-*"], entries: [321, 323, 333], needs: [TAfirewall]}  # runs code TA did not write (chatbot/harness/sandbox.py); no caller until TT-1, AS-2 or FL-1 exists
   - {name: TAleakguard, branch: Guard, kind: guard, status: building, roadmap: [LG-*], entries: [329, 332], needs: [TAfirewall, TAchannel], soft: [TAchannel],  # every channel a secret can leave by: transcripts, git, publication, model prompts, exports, CI and telemetry
      skills: [secret-scrub]}
   - {name: TAregime, branch: Prove, kind: watch, status: building, roadmap: [CR-*], entries: [330], needs: [TAfamily, TAprover]}  # how a change earns trust: review leaves a record, tests are shown to fail when the fault is planted, gates travel with the clone

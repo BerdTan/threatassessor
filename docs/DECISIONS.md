@@ -4,6 +4,40 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 334 — A Range request read files around redaction; the fault checker counted unrun tests as detections (2026-12-23)
+
+**Date:** 2026-12-23
+**Status:** Fixed, tested; not reviewed independently. Extends Entry 330. Both found by the `/code-review high` in Entry 333.
+
+**Leak.** Report downloads are `FileResponse`, which honours `Range`. A multi-range reply is `multipart/byteranges` (passed through unredacted) and two single ranges cut a secret in half so neither matches. `chatbot/api/redact_middleware.py` now drops `Range` and `If-Range` from every request, removes `Accept-Ranges` from text replies, and hides the pathsend/zerocopysend extensions. Cost: no resumable downloads while redaction is on, binaries included. Rejected: redacting partial bodies (cannot see across the cut). Also fixed there: a chunked reply over the 32 MB limit crashed after the 500.
+
+**Checker.** `scripts/regime/fault_check.py` counted every pytest exit other than 0 and 5 as DETECTED. Now DETECTED needs exit 1 and a failed test; collection errors, setup errors and a fault that does not compile are ERROR.
+
+**Also.** Three faults in `policies/regime_faults.yaml` had pointed at code that moved before the Entry 330-332 commit, so three guards (two in the second detector, one in `redact_messages`) were unchecked. Repointed; all 34 faults are now DETECTED (the full list run, then the three rerun one by one). `tests/unit` 941 passed, 4 skipped.
+
+---
+
+### Entry 333 — TAsandbox compared with OpenShell; the proxy now checks who a connection is for (SB-4) (2026-12-23)
+
+**Date:** 2026-12-23  
+**Status:** Built and tested; not reviewed independently. Extends Entry 323.
+
+**Why.** The author asked where TAsandbox stands against OpenShell's sandboxes. I read their sandbox, policy and security documents (not installed, not run). They are a platform for whole agents; TAsandbox runs one command. They are ahead on request inspection, secret brokering and an optional microVM; we refuse where two of their defaults forward or skip.
+
+**Found, measured (one allowed host, local server).** The proxy forwarded a mismatched `Host` header, an unchecked second request on the same connection, and non-TLS bytes through `CONNECT`. Latent: `allowed_hosts` is empty and there is no caller. The 46/47 probe did not ask. Also: core hard limit unlimited; `memfd_create`, `pidfd_open`, `open_tree` reachable.
+
+**Decided.** Plain http: one request per connection, `Host` must match, chunked bodies and ambiguous headers refused. `CONNECT`: nothing goes upstream until a TLS ClientHello names the host; no SNI, two SNIs or ECH refused. No opt-out for non-TLS tunnels (no caller needs one). Core limit 0 hard; mount API, `pidfd_getfd`, `pidfd_send_signal` EPERM; `memfd_create`, `pidfd_open` ENOSYS.
+
+**Limits.** The `Host` header inside TLS is not seen. A host allowed by IP literal cannot use `CONNECT` (no SNI). Rejected: TLS interception (needs a CA in the sandbox; wait for a real need), Landlock (little on top of the mount namespace), their gateway, OPA engine and binary hash pinning.
+
+**Measured.** Probe 55 of 56 (the miss is the known Unix-socket limit); urllib and curl reach a public site over http and https through the proxy; six planted faults added to `policies/regime_faults.yaml`, all detected. A first run of the new probe cases had a garbled client, and two "nothing reaches upstream" cases passed anyway; they now require that the request was made.
+
+**After an independent `/code-review high` (same day).** Four sandbox findings, fixed: (1) a read-only grant of the repo root was accepted, exposing `.env`; grants at or above the root, or holding a `.env*` file at top level, are now refused (not searched in subfolders); (2) a bad port closed the socket with no record; (3) an IPv6 literal failed the new `Host` check; (4) ECH refusal of browser tunnels is now stated. These fixes were not re-reviewed. The review's other findings are in committed code outside the sandbox and are not fixed here.
+
+**Deferred (SB-2):** denied host to the approval queue (CB-3), key broker with placeholders, method and path rules. P49 draft updated to cover this.
+
+---
+
 ### Entry 332 — Betterleaks bake-off: a second detector found a bug in mine, and measured where both are blind (2026-12-21)
 
 **Date:** 2026-12-21  

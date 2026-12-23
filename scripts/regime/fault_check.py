@@ -5,7 +5,8 @@ For each fault in policies/regime_faults.yaml the script replaces one exact stri
 fault), runs the named tests, and restores the file byte for byte, always (try/finally). Verdict per fault:
   DETECTED  the tests failed with the fault in: the tests really depend on the guard
   WEAK      the tests still passed with the guard broken: the test proves nothing about that guard
-  ERROR     the fault string was not found exactly once (the source moved; the policy is stale)
+  ERROR     nothing was proved: the fault string was not found exactly once (the source moved; the policy is stale),
+            the fault does not compile, or pytest ended without a failed test (collection or setup error)
 Exit 1 on any WEAK or ERROR. No model, no network. Only files named in the policy are touched.
 
   fault_check.py                 run every fault
@@ -14,6 +15,7 @@ Exit 1 on any WEAK or ERROR. No model, no network. Only files named in the polic
 """
 import argparse
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -33,8 +35,15 @@ def run_fault(root: Path, fault: dict, python: str = sys.executable, timeout: in
     if n != 1:
         res.update(verdict="ERROR", note=f"fault string found {n} times, expected 1")
         return res
+    broken = text.replace(fault["find"], fault["replace"], 1)
+    if target.suffix == ".py":
+        try:
+            compile(broken, str(target), "exec")
+        except SyntaxError as e:
+            res.update(verdict="ERROR", note=f"fault does not compile: {e.msg} (line {e.lineno})")
+            return res
     try:
-        target.write_bytes(text.replace(fault["find"], fault["replace"], 1).encode())
+        target.write_bytes(broken.encode())
         r = subprocess.run([python, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider", *fault["tests"]], cwd=root,
                            capture_output=True, text=True, timeout=timeout, env={**__import__("os").environ, "PYTHONPATH": str(root)})
         tail = (r.stdout.strip().splitlines() or [""])[-1][:160]
@@ -42,10 +51,10 @@ def run_fault(root: Path, fault: dict, python: str = sys.executable, timeout: in
         target.write_bytes(original)
     if r.returncode == 0:
         res.update(verdict="WEAK", note="tests passed with the guard broken: " + tail)
-    elif r.returncode == 5:
-        res.update(verdict="ERROR", note="no tests collected")
-    else:
+    elif r.returncode == 1 and re.search(r"\b\d+ failed\b", tail):
         res.update(verdict="DETECTED", note=tail)
+    else:
+        res.update(verdict="ERROR", note=f"no failed test (pytest exit {r.returncode}): {tail}")
     return res
 
 

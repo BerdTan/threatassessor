@@ -24,6 +24,11 @@ What it does
 - Every run is a DR-1 verdict (gate `sandbox`; proxy connections use gate `sandbox_proxy`).
   Model spend is the caller's gate; this module spends no tokens.
 
+Proxy mode checks who a connection is for, not what is said on it: a tunnel must name the allowed host in
+its TLS ClientHello, a plain request must name it in Host and is the only request on its connection. The
+Host header inside TLS is not seen, so a shared server or CDN behind an allowed name can still route on it.
+Browsers (Chromium, Firefox) send a placeholder Encrypted Client Hello, so their https tunnels are refused.
+
 Limits stated plainly: software isolation on a shared kernel (not a VM); x86-64 seccomp only (other
 architectures refuse); a Unix socket inside a directory you grant is reachable (the one proxy socket
 directory is the only socket TA binds); cgroup limits need a systemd user manager (else prlimit only,
@@ -105,6 +110,11 @@ _DENY_EPERM = {"userfaultfd": 323,
                "ptrace": 101, "kexec_load": 246, "init_module": 175, "finit_module": 313, "delete_module": 176,
                "mount": 165, "umount2": 166, "pivot_root": 155, "swapon": 167, "swapoff": 168, "reboot": 169,
                "setns": 308, "open_by_handle_at": 304, "process_vm_readv": 310, "process_vm_writev": 311}
+# The new mount API and pidfd_getfd/send_signal (no honest caller here), and memfd_create/pidfd_open, which
+# answer ENOSYS so libraries that probe for them fall back (added after comparing with OpenShell, SB-4).
+_DENY_EPERM.update({"open_tree": 428, "move_mount": 429, "fsopen": 430, "fsconfig": 431, "fsmount": 432,
+                    "fspick": 433, "mount_setattr": 442, "pidfd_getfd": 438, "pidfd_send_signal": 424})
+_DENY_ENOSYS = {"memfd_create": 319, "pidfd_open": 434}
 _SYS_CLONE, _SYS_CLONE3, _SYS_UNSHARE, _SYS_SOCKET = 56, 435, 272, 41
 _ALLOWED_FAMILIES = (1, 2, 10)   # AF_UNIX, AF_INET, AF_INET6
 _LD, _JEQ, _JSET, _RET, _JGE = 0x20, 0x15, 0x45, 0x06, 0x35   # LD|W|ABS, JEQ|K, JSET|K, RET|K, JGE|K
@@ -132,7 +142,7 @@ def seccomp_program() -> bytes:
     ins(_JGE, X32_BIT, "kill")                     # x32 ABI: no honest program uses it, and it dodges the list
     for nr in _DENY_EPERM.values():
         ins(_JEQ, nr, "eperm")
-    for nr in _IO_URING:
+    for nr in (*_IO_URING, *_DENY_ENOSYS.values()):
         ins(_JEQ, nr, "enosys")
     ins(_JEQ, _SYS_CLONE3, "enosys")
     ins(_JEQ, _SYS_CLONE, "flags")
@@ -212,6 +222,13 @@ def _check_grants(policy: Policy) -> None:
         for f in _forbidden_roots():
             if gr == f or gr in f.parents:
                 raise Refused(f"grant {g} covers {f}, which holds host secrets or the host itself")
+    for g in [*policy.ro, *policy.rw]:
+        gp = Path(g).resolve()
+        if gp == _ROOT or gp in _ROOT.parents:
+            raise Refused(f"grant {g} covers TA's repo root, which holds its keys: grant a subfolder instead")
+        for f in [gp, *(gp.glob(".env*") if gp.is_dir() else [])]:
+            if f.name.startswith(".env") and not f.name.endswith(".example"):
+                raise Refused(f"grant {g} exposes {f.name}, a secrets file")
     for g in policy.rw:
         for p in policy.protect:
             if _covers(g, p):
@@ -285,6 +302,7 @@ def build_argv(policy: Policy, command: list[str]) -> list[str]:
     a += ["--", "/usr/bin/prlimit", f"--nproc={policy.nproc}"]
     if not cg:
         a += [f"--as={policy.mem_mb * 1024 * 1024}"]
+    a += ["--core=0:0"]                            # hard limit too, so the child cannot raise it
     a += [f"--cpu={policy.cpu_s}", f"--fsize={policy.fsize_mb * 1024 * 1024}", f"--nofile={policy.nofile}", "--"]
     if policy.network == "proxy":
         a += ["/usr/bin/python3", "-I", f"{PROXY_MOUNT}/fwd.py", f"{PROXY_MOUNT}/proxy.sock", str(PROXY_PORT)]
@@ -353,11 +371,101 @@ def _split_hostport(target: str, default_port: int) -> tuple[str, int]:
     return target, default_port
 
 
+_MAX_HELLO = 64 * 1024
+_EXT_SNI, _EXT_ECH = 0x0000, 0xFE0D
+
+
+def _hello_sni(data: bytes) -> Optional[str]:
+    """Server name in a TLS ClientHello. None = need more bytes. ValueError = not a ClientHello that
+    names exactly one host in the clear (not TLS, no SNI, two SNIs, or Encrypted Client Hello)."""
+    hs, i = b"", 0
+    while len(hs) < 4 or len(hs) < 4 + int.from_bytes(hs[1:4], "big"):   # may span several records
+        if data[i:i + 1] not in (b"", b"\x16"):
+            raise ValueError("not a TLS handshake")
+        if len(data) < i + 5:
+            return None
+        n = int.from_bytes(data[i + 3:i + 5], "big")
+        if len(data) < i + 5 + n:
+            return None
+        if not n:
+            raise ValueError("empty TLS record")
+        hs += data[i + 5:i + 5 + n]
+        i += 5 + n
+    if hs[0] != 1:
+        raise ValueError("not a ClientHello")
+    body = hs[4:4 + int.from_bytes(hs[1:4], "big")]
+    p = 34                                          # version + random
+
+    def take(width: int) -> bytes:
+        nonlocal p
+        n = int.from_bytes(body[p:p + width], "big")
+        chunk = body[p + width:p + width + n]
+        if p + width > len(body) or len(chunk) != n:
+            raise ValueError("truncated ClientHello")
+        p += width + n
+        return chunk
+
+    take(1), take(2), take(1)                       # session id, cipher suites, compression
+    ext, j, names = take(2), 0, []
+    while j + 4 <= len(ext):
+        kind, n = int.from_bytes(ext[j:j + 2], "big"), int.from_bytes(ext[j + 2:j + 4], "big")
+        val = ext[j + 4:j + 4 + n]
+        if kind == _EXT_ECH:
+            raise ValueError("Encrypted Client Hello hides the real name")
+        if kind == _EXT_SNI:
+            if len(val) < 5 or val[2] != 0 or int.from_bytes(val[3:5], "big") != len(val) - 5:
+                raise ValueError("SNI is not a single host name")
+            names.append(val[5:].decode("ascii").lower())
+        j += 4 + n
+    if len(names) != 1:
+        raise ValueError("no single server name")
+    return names[0]
+
+
+_TOKEN = re.compile(r"[!#$%&'*+.^_`|~0-9A-Za-z-]+")
+_HOP_HEADERS = {"connection", "proxy-connection", "proxy-authorization", "keep-alive", "upgrade", "te"}
+
+
+def _plain_request(method: str, path: str, ver: str, header_block: bytes, host: str, port: int) -> tuple[bytes, int]:
+    """(head to send upstream, body length). Exactly one request: the Host header must name the host
+    that was checked, the body is bounded by Content-Length, and anything ambiguous is a ValueError."""
+    if not _TOKEN.fullmatch(method) or ver not in ("HTTP/1.0", "HTTP/1.1"):
+        raise ValueError("malformed request line")
+    lines = header_block.split(b"\r\n") if header_block else []
+    out, hosts, lengths = [f"{method} {path} {ver}".encode("latin-1")], [], []
+    for line in lines:
+        if not line:
+            continue
+        name, sep, value = line.decode("latin-1").partition(":")
+        if not sep or not _TOKEN.fullmatch(name) or "\r" in value or "\n" in value or "\0" in value:
+            raise ValueError("malformed header")
+        low, value = name.lower(), value.strip()
+        if low == "transfer-encoding":
+            raise ValueError("chunked request bodies are not forwarded")
+        if low == "host":
+            hosts.append(value.lower())
+        if low == "content-length":
+            lengths.append(value)
+        if low not in _HOP_HEADERS:
+            out.append(line)
+    name = f"[{host}]" if ":" in host else host              # an IPv6 literal is bracketed in Host
+    allowed = {f"{name}:{port}"} | ({name} if port == 80 else set())
+    if len(hosts) != 1 or hosts[0] not in allowed:
+        raise ValueError("Host header does not match the requested host")
+    if len(lengths) > 1 or (lengths and not re.fullmatch(r"[0-9]{1,12}", lengths[0])):
+        raise ValueError("bad Content-Length")
+    out.append(b"Connection: close")
+    return b"\r\n".join(out) + b"\r\n\r\n", int(lengths[0]) if lengths else 0
+
+
 class ProxyServer:
     """Host-side proxy on a Unix socket. CONNECT and plain-http requests only. A host is reachable
     only when its exact lower-case name is in `allowed_hosts` (the TAchannel rule), its port is in
     `allowed_ports`, and every address it resolves to is public: so an allowed name cannot be
-    pointed at the host's own services or the LAN. Each denial is a DR-1 block verdict."""
+    pointed at the host's own services or the LAN. A CONNECT tunnel must open with a TLS ClientHello
+    naming that host; a plain-http connection carries one request whose Host header names it. Each
+    denial is a DR-1 block verdict. Not inspected: anything inside the TLS session, including the
+    Host header there."""
 
     def __init__(self, sock_path: str, allowed_hosts: list[str], allowed_ports: list[int],
                  caller: str = "", max_mb: int = 8, deadline: float = 0.0):
@@ -414,6 +522,12 @@ class ProxyServer:
             pass
         c.close()
 
+    def _drop(self, c: socket.socket, reason: str, host: str, port: int) -> None:
+        """Deny after the tunnel was already answered: an HTTP 403 would be read as TLS, so just close."""
+        self.denied.append(f"{host}:{port} {reason}")
+        self._record("block", reason, host, port)
+        c.close()
+
     def _handle(self, c: socket.socket) -> None:
         try:
             c.settimeout(10)
@@ -432,16 +546,21 @@ class ProxyServer:
                 return self._deny(c, "malformed request line")
             method, target, ver = parts
             tunnel = method.upper() == "CONNECT"
+            after = head.split(b"\r\n\r\n", 1)[1]            # bytes already sent after the head (a header-less CONNECT leaves rest == b"\r\n": SB-3)
             if tunnel:
-                host, port = _split_hostport(target, 443)
-                outgoing = head.split(b"\r\n\r\n", 1)[1]            # bytes already sent after the head (a header-less CONNECT leaves rest == b"\r\n": SB-3)
+                try:
+                    host, port = _split_hostport(target, 443)
+                except ValueError:
+                    return self._deny(c, "malformed request target")
             else:
-                u = urlsplit(target)
-                if u.scheme != "http" or not u.hostname:
+                try:
+                    u = urlsplit(target)
+                    host, port = u.hostname, u.port or 80       # .port raises on a bad port
+                except ValueError:
+                    return self._deny(c, "malformed request target")
+                if u.scheme != "http" or not host:
                     return self._deny(c, "only CONNECT and absolute http:// requests")
-                host, port = u.hostname, u.port or 80
                 path = (u.path or "/") + (f"?{u.query}" if u.query else "")
-                outgoing = f"{method} {path} {ver}\r\n".encode("latin-1") + rest
             host = host.lower()
             if port not in self.ports:
                 return self._deny(c, "port not allowed", host, port)
@@ -453,6 +572,29 @@ class ProxyServer:
                 return self._deny(c, "name did not resolve", host, port)
             if not _ALLOW_PRIVATE_FOR_TESTS and not all(_public(a) for a in addrs):
                 return self._deny(c, "name resolves to a non-public address", host, port)
+            body_len = None                             # tunnel: client bytes are not bounded
+            if tunnel:                                  # nothing goes upstream until the hello checks out
+                c.sendall(b"HTTP/1.1 200 Connection established\r\n\r\n")
+                outgoing = after
+                try:
+                    while (name := _hello_sni(outgoing)) is None:
+                        d = c.recv(4096)
+                        if not d or len(outgoing) + len(d) > _MAX_HELLO:
+                            raise ValueError("no complete ClientHello")
+                        outgoing += d
+                    if name != host:
+                        raise ValueError("TLS server name does not match the CONNECT host")
+                except (ValueError, OSError) as exc:
+                    reason = str(exc) if isinstance(exc, ValueError) else "no ClientHello"
+                    return self._drop(c, reason[:120], host, port)
+            else:
+                try:
+                    req, length = _plain_request(method, path, ver, rest.split(b"\r\n\r\n", 1)[0]
+                                                 if not rest.startswith(b"\r\n") else b"", host, port)
+                except ValueError as exc:
+                    return self._deny(c, str(exc)[:120], host, port)
+                body = after[:length]                   # anything past the body is a second request: dropped
+                outgoing, body_len = req + body, length - len(body)
             up = None
             for a in addrs:
                 try:
@@ -461,24 +603,25 @@ class ProxyServer:
                 except OSError:
                     continue
             if up is None:
-                return self._deny(c, "upstream connect failed", host, port)
+                return (self._drop if tunnel else self._deny)(c, "upstream connect failed", host, port)
             self._record("allow", "", host, port)
-            if tunnel:
-                c.sendall(b"HTTP/1.1 200 Connection established\r\n\r\n")
             if outgoing:
                 up.sendall(outgoing)
-            self._relay(c, up)
+            self._relay(c, up, body_len)
         except Exception:
             try:
                 c.close()
             except OSError:
                 pass
 
-    def _relay(self, a: socket.socket, b: socket.socket) -> None:
+    def _relay(self, a: socket.socket, b: socket.socket, a_budget: Optional[int] = None) -> None:
+        """Pipe both ways. `a_budget` caps what the client may still send (a plain request's body);
+        after that the client is no longer read, so only the answer flows."""
         sel = selectors.DefaultSelector()
         a.setblocking(False)
         b.setblocking(False)
-        sel.register(a, selectors.EVENT_READ, b)
+        if a_budget != 0:
+            sel.register(a, selectors.EVENT_READ, b)
         sel.register(b, selectors.EVENT_READ, a)
         total, idle = 0, time.monotonic()
         try:
@@ -494,6 +637,10 @@ class ProxyServer:
                     if not d:
                         return
                     idle = time.monotonic()
+                    if key.fileobj is a and a_budget is not None:
+                        d, a_budget = d[:a_budget], max(0, a_budget - len(d))
+                        if not a_budget:
+                            sel.unregister(a)
                     total += len(d)
                     if total > self.max_bytes:
                         return
