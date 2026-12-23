@@ -77,8 +77,8 @@ def _merge_agent_report(prev, new: dict, since: str) -> dict:
     return {**{k: v for k, v in prev.items() if k not in drop}, **new}
 
 
-def _supersede_incident(path: Path, job_id: str, gate: str, at: str) -> None:
-    """A later run with no investigation leaves the earlier incident report in place; mark it as no longer current."""
+def _supersede_report(path: Path, job_id: str, gate: str, at: str) -> None:
+    """A run writes one of the two report files; mark an earlier one in the other as no longer current."""
     if not path.exists():
         return
     old = _json_mod.loads(path.read_text())
@@ -509,9 +509,8 @@ async def _run_taclaw_job(
             except Exception:
                 pass
             _tr_path.write_text(_json_mod.dumps(_tr_data, indent=2))
-            if _agent_id == "taclaw":
-                _supersede_incident(_agent_dir.parent / "taclaw_investigator" / f"{arch_name}.json",
-                                    job.job_id, gate, _tr_data["generated_at"])
+            _other = "taclaw_investigator" if _agent_id == "taclaw" else "taclaw"
+            _supersede_report(_agent_dir.parent / _other / f"{arch_name}.json", job.job_id, gate, _tr_data["generated_at"])
         except Exception as _exc:
             logger.warning("TAclaw: agent report write failed (non-fatal): %s", _exc)
 

@@ -223,12 +223,12 @@ faults:
     tests: [tests/unit/test_redact_gaps.py]
   - name: ci-terraform-partly-unreadable-read-as-scoped
     file: chatbot/adapters/ci_workflows.py
-    find: " or not _ALL_LITERAL.fullmatch(value)"
-    replace: ""
+    find: " or not whole:"
+    replace: ":"
     tests: [tests/test_ci_workflows.py]
   - name: ci-terraform-comment-hides-live-values
     file: chatbot/adapters/ci_workflows.py
-    find: "text = _without_comments(text)"
+    find: "text = _without_comments(text, suffix)"
     replace: "text = text"
     tests: [tests/test_ci_workflows.py]
   - name: ci-interpolated-provider-missed
@@ -251,8 +251,23 @@ faults:
     find: "out |= {text[start:], text[start:].rstrip(\"=\")}"
     replace: "pass"
     tests: [tests/unit/test_redact_gaps.py]
-  - name: taclaw-incident-report-not-superseded
+  - name: taclaw-earlier-report-not-superseded
     file: chatbot/api/routes/taclaw.py
     find: "        old[\"superseded_by\"] = "
     replace: "        old[\"ignored\"] = "
     tests: [tests/unit/test_taclaw_report.py]
+  - name: ci-yaml-block-comment-hides-trust
+    file: chatbot/adapters/ci_workflows.py
+    find: "rx = _HCL_COMMENT if suffix in (\".tf\", \".hcl\") else _HASH_COMMENT"
+    replace: "rx = _HCL_COMMENT"
+    tests: [tests/test_ci_workflows.py]
+  - name: ci-other-provider-read-as-github
+    file: chatbot/adapters/ci_workflows.py
+    find: "if interpolated and whole and literals"
+    replace: "if False and literals"
+    tests: [tests/test_ci_workflows.py]
+  - name: redaction-random-case-password-unregistered
+    file: agentic/redact.py
+    find: "(kinds >= 2 or _random_case(value))"
+    replace: "kinds >= 2"
+    tests: [tests/unit/test_redact_gaps.py]

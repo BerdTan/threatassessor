@@ -94,3 +94,12 @@ def test_base64_of_exactly_the_value_leaves_no_tail():
         for extra in ("", "x", "xy"):
             out = clean("t=" + enc((VALUE + extra).encode()[:len(VALUE)]).decode())
             assert out == "t=[REDACTED:API_KEY_X_KEY]", out
+
+
+@pytest.mark.parametrize("pw,registered", [("kQzW" + "mPfHrTnb", True), ("xq-Vb." + "mT_rz", True),
+                                           ("PostgreSQL", False), ("MySecretWord", False)])
+def test_mixed_case_password_without_digits_or_symbols(tmp_path, pw, registered):
+    env = tmp_path / "c.env"
+    env.write_text(f"DB_PASSWORD={pw}\n")
+    redact.configure(env_files=[env])
+    assert (pw not in clean("x " + pw)) is registered

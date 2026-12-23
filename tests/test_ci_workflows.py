@@ -282,3 +282,16 @@ def test_oidc_concat_in_the_map_form_is_not_assessed(tmp_path):
     _wf(tmp_path, "on: push\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps: []\n")
     (tmp_path / "r.tf").write_text('x = { "token.actions.githubusercontent.com:sub" = concat([' + _OK + '], var.x) }\n')
     assert derive_ci_flags(tmp_path).flags["ci_oidc_trust_unscoped"] is None
+
+
+def test_oidc_yaml_slash_star_text_does_not_hide_a_trust(tmp_path):
+    _wf(tmp_path, "on: push\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps: []\n")
+    (tmp_path / "t.yaml").write_text('a: /*\ntoken.actions.githubusercontent.com:sub: "repo:org/*"\nb: "x/*/y"\n')
+    assert derive_ci_flags(tmp_path).flags["ci_oidc_trust_unscoped"] is True
+
+
+def test_oidc_other_provider_is_not_read_as_github(tmp_path):
+    _wf(tmp_path, "on: push\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps: []\n")
+    (tmp_path / "g.tf").write_text('# token.actions.githubusercontent.com\nx = { "' + DOLLAR +
+                                   '{local.gitlab}:sub" = "project_path:g/p:ref_type:branch:ref:*" }\n')
+    assert derive_ci_flags(tmp_path).flags["ci_oidc_trust_unscoped"] is False

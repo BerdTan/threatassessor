@@ -89,16 +89,24 @@ _SQUEEZE = re.compile(r"\\?\r?\n|[ \t]")
 _PASSWORD_NAMES = ("*_PASSWORD", "*_PASSPHRASE")
 
 
+def _random_case(value: str) -> bool:
+    """Both cases, in pieces too short to be words: "kQzWmPfHr" yes; "Password", "PostgreSQL", "MySecretWord" no."""
+    letters = re.sub(r"[^A-Za-z]", "", value)
+    if not (re.search(r"[a-z]", letters) and re.search(r"[A-Z]", letters)):
+        return False
+    return len(letters) / len(re.findall(r"[A-Z]?[a-z]+|[A-Z]+(?![a-z])", letters)) < 3
+
+
 def registrable(name: str, value: str, pol: dict) -> bool:
     """Long enough to redact without shredding ordinary text. A password may be shorter than other secrets, but then it
-    must mix two of letters, digits and symbols. Case and word separators (- _ . space) do not count, so that a value
-    like "Password" or "db_password" is not blanked everywhere (LG-10)."""
+    must mix two of letters, digits and symbols, or switch case in a way words do not. Word separators (- _ . space)
+    are not symbols, so that a value like "Password" or "db_password" is not blanked everywhere (LG-10)."""
     if len(value) >= int(pol.get("min_secret_length", 16)):
         return True
     if not any(fnmatch.fnmatch(name.upper(), g) for g in _PASSWORD_NAMES):
         return False
     kinds = sum(bool(re.search(rx, value)) for rx in (r"[A-Za-z]", r"[0-9]", r"[^A-Za-z0-9\s_.\-]"))
-    return len(value) >= int(pol.get("min_password_length", 8)) and kinds >= 2
+    return len(value) >= int(pol.get("min_password_length", 8)) and (kinds >= 2 or _random_case(value))
 
 
 def variants(value: str) -> set:
