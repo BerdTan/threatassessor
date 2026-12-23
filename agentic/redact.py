@@ -82,19 +82,22 @@ def _parse_env(path: Path) -> list:
     return out
 
 
-_BREAK = r"(?:\\?\r?\n[ \t]*)?"               # a line break inside a value, with or without a shell continuation
-_BREAKS = re.compile(r"\\?\r?\n[ \t]*")
+_WRAP = r"\\?\r?\n[ \t]*"                       # a line break, with or without a shell continuation
+_BREAK = rf"(?:{_WRAP})?"                     # ... inside a value
+_SPACE = rf"(?:[ \t]*{_WRAP}| )"              # a space in a value may be where the line was wrapped
+_SQUEEZE = re.compile(r"\\?\r?\n|[ \t]")
 _PASSWORD_NAMES = ("*_PASSWORD", "*_PASSPHRASE")
 
 
 def registrable(name: str, value: str, pol: dict) -> bool:
     """Long enough to redact without shredding ordinary text. A password may be shorter than other secrets, but then it
-    must mix at least two kinds of character, so that a value like "password" is not blanked everywhere (LG-10)."""
+    must mix two of letters, digits and symbols. Case and word separators (- _ . space) do not count, so that a value
+    like "Password" or "db_password" is not blanked everywhere (LG-10)."""
     if len(value) >= int(pol.get("min_secret_length", 16)):
         return True
     if not any(fnmatch.fnmatch(name.upper(), g) for g in _PASSWORD_NAMES):
         return False
-    kinds = sum(bool(re.search(rx, value)) for rx in (r"[a-z]", r"[A-Z]", r"[0-9]", r"[^A-Za-z0-9]"))
+    kinds = sum(bool(re.search(rx, value)) for rx in (r"[A-Za-z]", r"[0-9]", r"[^A-Za-z0-9\s_.\-]"))
     return len(value) >= int(pol.get("min_password_length", 8)) and kinds >= 2
 
 
@@ -110,7 +113,9 @@ def variants(value: str) -> set:
     for encode in (base64.b64encode, base64.urlsafe_b64encode):
         for skew in (0, 1, 2):                    # the value may start anywhere inside the encoded bytes
             text = encode(b"\0" * skew + raw).decode()
-            out.add(text[(skew * 8 + 5) // 6:(skew + len(raw)) * 8 // 6])   # only the characters the value alone decides
+            start = (skew * 8 + 5) // 6
+            out.add(text[start:(skew + len(raw)) * 8 // 6])   # only the characters the value alone decides
+            out |= {text[start:], text[start:].rstrip("=")}   # value at the end of the data: leave no tail behind
     return out
 
 
@@ -162,6 +167,10 @@ def _load() -> None:
     _state.update(values=values, shapes=shapes, sig=sig)
 
 
+def _split_pattern(value: str) -> str:
+    return _SPACE.join(_BREAK.join(map(re.escape, part)) for part in value.split(" "))
+
+
 def redact_text(text: str) -> Tuple[str, List[str]]:
     """Return (clean text, labels of what was replaced). Labels are variable names or shape names, never values."""
     if not isinstance(text, str) or not text or not enabled():
@@ -174,13 +183,13 @@ def redact_text(text: str) -> Tuple[str, List[str]]:
                 text = text.replace(value, MARK.format(name))
                 labels.append(name)
         if "\n" in text:                          # the same values again, broken over two or more lines
-            joined = _BREAKS.sub("", text)
+            squeezed = _SQUEEZE.sub("", text)
             for value, name in _state["values"]:
-                if value in joined:
-                    text, n = re.subn(_BREAK.join(map(re.escape, value)), lambda _m, mark=MARK.format(name): mark, text)
+                if _SQUEEZE.sub("", value) in squeezed:       # cheap test before building the pattern
+                    text, n = re.subn(_split_pattern(value), lambda _m, mark=MARK.format(name): mark, text)
                     if n:
                         labels.append(name)
-                        joined = _BREAKS.sub("", text)
+                        squeezed = _SQUEEZE.sub("", text)
         for rx, label in _state["shapes"]:
             text, n = rx.subn(MARK.format(label), text)
             if n:

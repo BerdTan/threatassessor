@@ -68,3 +68,29 @@ def test_scrub_skill_uses_the_same_rules(_cfg):
     needles = {v for _, v in ss.collect_secrets(ss.load_policy(), [_cfg], [])}
     assert PW.encode() in needles and b"password" not in needles
     assert quote(VALUE, safe="").encode() in needles
+
+
+@pytest.mark.parametrize("word", ["Password", "Postgres", "db_password", "My-Secret.Word"])
+def test_a_word_with_capitals_or_separators_is_not_a_password(tmp_path, word):
+    env = tmp_path / "w.env"
+    env.write_text(f"DB_PASSWORD={word}\n")
+    redact.configure(env_files=[env])
+    assert clean(f"the {word} field") == f"the {word} field"
+
+
+@pytest.mark.parametrize("sep", ["\n ", " \n", " \\\n  ", "\r\n"])
+def test_passphrase_wrapped_at_a_space(tmp_path, sep):
+    phrase = "Correct Horse " + "9 Battery Staple"
+    env = tmp_path / "p.env"
+    env.write_text(f'DB_PASSPHRASE="{phrase}"\n')
+    redact.configure(env_files=[env])
+    for i in (i for i, c in enumerate(phrase) if c == " "):
+        out = clean("a: " + phrase[:i] + sep + phrase[i + 1:])
+        assert out == "a: [REDACTED:DB_PASSPHRASE]", repr(out)
+
+
+def test_base64_of_exactly_the_value_leaves_no_tail():
+    for enc in (base64.b64encode, base64.urlsafe_b64encode):
+        for extra in ("", "x", "xy"):
+            out = clean("t=" + enc((VALUE + extra).encode()[:len(VALUE)]).decode())
+            assert out == "t=[REDACTED:API_KEY_X_KEY]", out

@@ -242,3 +242,43 @@ def test_runner_that_cannot_be_identified_as_hosted_is_not_assessed(tmp_path, ru
 def test_github_hosted_labels_are_false(tmp_path, runs_on):
     root = _wf(tmp_path, "on: push\njobs:\n  a:\n    runs-on: " + runs_on + "\n    steps: []\n")
     assert derive_ci_flags(root).flags["ci_self_hosted_runner_unscoped"] is False
+
+
+_OK = '"repo:org/app:ref:refs/heads/main"'
+
+
+@pytest.mark.parametrize("values,expected", [
+    ("concat([" + _OK + "], var.extra)", None),
+    ("var.p ? [" + _OK + "] : var.all", None),
+    ("[" + _OK + "] == var.x ? var.a : var.b", None),
+    ('[\n # values = [' + _OK + ']\n "repo:org/*"]', True),
+    ("[\n " + _OK + ", # main only\n ]", False),
+    ("[\n /* old: var.x */\n " + _OK + "\n ] // done", False),
+])
+def test_oidc_terraform_values_partly_unreadable_or_commented(tmp_path, values, expected):
+    assert _tf(tmp_path, values).flags["ci_oidc_trust_unscoped"] is expected
+
+
+def test_oidc_commented_out_values_line_does_not_hide_the_live_one(tmp_path):
+    res = _tf(tmp_path, '["repo:org/*"]')
+    p = tmp_path / "trust.tf"
+    p.write_text(p.read_text().replace("      values   =", "      # values = [" + _OK + "]\n      values   ="))
+    assert derive_ci_flags(tmp_path).flags["ci_oidc_trust_unscoped"] is True and res is not None
+
+
+@pytest.mark.parametrize("value,expected", [
+    ('["repo:org/*"]', True),
+    ('[' + _OK + ']', False),
+    ('["system:serviceaccount:ns:*"]', None),     # Kubernetes trust: not a wildcard GitHub one, and GitHub's is not in the repo
+])
+def test_oidc_interpolated_provider_variable(tmp_path, value, expected):
+    _tf(tmp_path, value)
+    p = tmp_path / "trust.tf"
+    p.write_text(p.read_text().replace("token.actions.githubusercontent.com:sub", DOLLAR + "{aws_iam_openid_connect_provider.gh.url}:sub"))
+    assert derive_ci_flags(tmp_path).flags["ci_oidc_trust_unscoped"] is expected
+
+
+def test_oidc_concat_in_the_map_form_is_not_assessed(tmp_path):
+    _wf(tmp_path, "on: push\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps: []\n")
+    (tmp_path / "r.tf").write_text('x = { "token.actions.githubusercontent.com:sub" = concat([' + _OK + '], var.x) }\n')
+    assert derive_ci_flags(tmp_path).flags["ci_oidc_trust_unscoped"] is None

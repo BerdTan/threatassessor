@@ -64,12 +64,27 @@ class TAClawJobStatus(BaseModel):
 
 # ── job executor ──────────────────────────────────────────────────────────────
 
-def _merge_agent_report(prev, new: dict) -> dict:
-    """Keep what another writer put in the report file (the harness synth stage), but not an earlier run's verdict."""
+_VERDICT_KEYS = ("bouncer_reason", "investigation", "superseded_by")
+_RUN_KEYS = ("run_id", "success", "status", "frozen", "tool_calls_made", "tokens_used", "output")  # harness synth stage
+
+
+def _merge_agent_report(prev, new: dict, since: str) -> dict:
+    """Keep what another writer put in the report file (the harness synth stage), but not an earlier run's verdict.
+    `since` is when this job started: run results stamped before it belong to an earlier run."""
     if not isinstance(prev, dict):
         return new
-    kept = {k: v for k, v in prev.items() if k not in ("bouncer_reason", "investigation")}
-    return {**kept, **new}
+    drop = _VERDICT_KEYS + (_RUN_KEYS if str(prev.get("generated_at", "")) < since else ())
+    return {**{k: v for k, v in prev.items() if k not in drop}, **new}
+
+
+def _supersede_incident(path: Path, job_id: str, gate: str, at: str) -> None:
+    """A later run with no investigation leaves the earlier incident report in place; mark it as no longer current."""
+    if not path.exists():
+        return
+    old = _json_mod.loads(path.read_text())
+    if isinstance(old, dict):
+        old["superseded_by"] = {"job_id": job_id, "gate": gate, "generated_at": at}
+        path.write_text(_json_mod.dumps(old, indent=2))
 
 
 async def _run_taclaw_job(
@@ -102,6 +117,7 @@ async def _run_taclaw_job(
         _passport_reason = "missing_token"
 
     try:
+        _started_at = datetime.now(timezone.utc).isoformat()
         store.update(job.job_id, status="running", progress=5, message="Preparing target")
 
         # 1. Resolve target directory
@@ -489,10 +505,13 @@ async def _run_taclaw_job(
             # keep those keys and add the route's.
             try:
                 _prev = _json_mod.loads(_tr_path.read_text()) if _tr_path.exists() else {}
-                _tr_data = _merge_agent_report(_prev, _tr_data)
+                _tr_data = _merge_agent_report(_prev, _tr_data, _started_at)
             except Exception:
                 pass
             _tr_path.write_text(_json_mod.dumps(_tr_data, indent=2))
+            if _agent_id == "taclaw":
+                _supersede_incident(_agent_dir.parent / "taclaw_investigator" / f"{arch_name}.json",
+                                    job.job_id, gate, _tr_data["generated_at"])
         except Exception as _exc:
             logger.warning("TAclaw: agent report write failed (non-fatal): %s", _exc)
 

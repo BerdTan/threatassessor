@@ -193,7 +193,7 @@ faults:
     tests: [tests/test_ci_workflows.py]
   - name: taclaw-report-keeps-old-block-reason
     file: chatbot/api/routes/taclaw.py
-    find: "if k not in (\"bouncer_reason\", \"investigation\")}"
+    find: "if k not in drop}"
     replace: "}"
     tests: [tests/unit/test_taclaw_report.py]
   - name: agent-failed-event-undeclared
@@ -218,6 +218,41 @@ faults:
     tests: [tests/unit/test_redact_gaps.py]
   - name: redaction-misses-split-value
     file: agentic/redact.py
-    find: "if value in joined:"
+    find: "if _SQUEEZE.sub(\"\", value) in squeezed:"
     replace: "if False:"
     tests: [tests/unit/test_redact_gaps.py]
+  - name: ci-terraform-partly-unreadable-read-as-scoped
+    file: chatbot/adapters/ci_workflows.py
+    find: " or not _ALL_LITERAL.fullmatch(value)"
+    replace: ""
+    tests: [tests/test_ci_workflows.py]
+  - name: ci-terraform-comment-hides-live-values
+    file: chatbot/adapters/ci_workflows.py
+    find: "text = _without_comments(text)"
+    replace: "text = text"
+    tests: [tests/test_ci_workflows.py]
+  - name: ci-interpolated-provider-missed
+    file: chatbot/adapters/ci_workflows.py
+    find: "|\\}:sub(?=[\\\"'])\", re.I)"
+    replace: "\", re.I)"
+    tests: [tests/test_ci_workflows.py]
+  - name: redaction-word-counts-as-password
+    file: agentic/redact.py
+    find: "r\"[^A-Za-z0-9\\s_.\\-]\""
+    replace: "r\"[^a-z0-9]\""
+    tests: [tests/unit/test_redact_gaps.py]
+  - name: redaction-misses-wrap-at-space
+    file: agentic/redact.py
+    find: "return _SPACE.join("
+    replace: "return \" \".join("
+    tests: [tests/unit/test_redact_gaps.py]
+  - name: redaction-leaves-base64-tail
+    file: agentic/redact.py
+    find: "out |= {text[start:], text[start:].rstrip(\"=\")}"
+    replace: "pass"
+    tests: [tests/unit/test_redact_gaps.py]
+  - name: taclaw-incident-report-not-superseded
+    file: chatbot/api/routes/taclaw.py
+    find: "        old[\"superseded_by\"] = "
+    replace: "        old[\"ignored\"] = "
+    tests: [tests/unit/test_taclaw_report.py]

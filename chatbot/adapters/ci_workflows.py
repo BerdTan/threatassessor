@@ -42,14 +42,20 @@ _UNTRUSTED_TRIGGERS = {"pull_request", "pull_request_target", "issue_comment", "
 _IAC_SUFFIXES = {".tf", ".hcl", ".json", ".yaml", ".yml", ".tpl"}
 _SKIP_DIRS = {".git", "node_modules", ".venv", "venv", "__pycache__", ".terraform", "dist", "build"}
 _TOJSON = re.compile(r"tojson\s*\(\s*secrets\s*\)", re.I)
-_SUB_KEY = re.compile(r"githubusercontent\.com:sub[\"']?\s*[:=]\s*(\[[^\]]*\]|\"[^\"\n]*\"|'[^'\n]*'|[^\s,]+)", re.I)
+_SUB_KEY = re.compile(r"(?:githubusercontent\.com:sub|\}:sub(?=[\"']))[\"']?\s*[:=]\s*(\[[^\]]*\]|\"[^\"\n]*\"|'[^'\n]*'|[^\s,]+)", re.I)
 _SUB_VAL = re.compile(r"repo:[^\"'\s,\]]+|(?<![\w*])\*(?![\w*])")
 _SCOPED_SUB = re.compile(r"^repo:[^/*:\s]+/[^/*:\s]+:(ref:refs/(heads|tags)/[^*\s]+|environment:[^*\s]+)$")
-_SUB_REF = re.compile(r"githubusercontent\.com:sub(?![A-Za-z0-9_])", re.I)
+# the second form is an interpolated provider url: "${...url}:sub"
+_SUB_REF = re.compile(r"githubusercontent\.com:sub(?![A-Za-z0-9_])|\}:sub(?=[\"'])", re.I)
 # aws_iam_policy_document form: condition { variable = "...:sub"  values = [...] }, in either order
 _CONDITION = re.compile(r"\bcondition\s*\{((?:[^{}]|\$\{[^{}]*\})*)\}")
 _COND_VALUES = re.compile(r"\bvalues\s*=\s*(\[[^\]]*\]|[^\n]+)")
-_LITERAL = re.compile(r"\"[^\"\n]*\"|'[^'\n]*'")
+_STR = r"(?:\"[^\"\n]*\"|'[^'\n]*')"
+_LITERAL = re.compile(_STR)
+# the only forms that can be read in full: a string, a list of strings, or a bare YAML scalar
+_ALL_LITERAL = re.compile(r"\[\s*(?:S\s*(?:,\s*S\s*)*,?\s*)?\]|S|(?:repo:|\*)[^\s,\[\]()?]*".replace("S", _STR))
+# comments, matched only outside strings; "org/*" is not one, so a marker must start a line or follow a separator
+_COMMENT = re.compile(r"(\"(?:\\.|[^\"\\\n])*\"|'[^'\n]*')|(?<![^\s,\[\]{}()])(?:(?:#|//)[^\n]*|/\*.*?\*/)", re.S)
 _HOSTED = re.compile(r"(ubuntu|windows|macos)-(latest|slim|\d+(\.\d+)?)(-(arm|large|xlarge|intel|vs\d+))?")
 _SAFE_TEXT = re.compile(r"[^A-Za-z0-9:/*_.\-]")
 
@@ -170,37 +176,50 @@ def _hosted_only(runs_on: Any) -> bool:
     return bool(labs) and all(_HOSTED.fullmatch(x.strip().lower()) for x in labs)
 
 
+def _without_comments(text: str) -> str:
+    """Comments blanked out; offsets and line numbers are unchanged."""
+    return _COMMENT.sub(lambda m: m.group(1) or re.sub(r"[^\n]", " ", m.group(0)), text)
+
+
 def _subjects_in(text: str) -> "tuple[list[tuple[int, str]], bool]":
     """([(line, subject)], unresolved). unresolved: the file constrains :sub somewhere this reader cannot fully read."""
+    text = _without_comments(text)
     found: list[tuple[int, str]] = []
     read_at: set[int] = set()                                   # offsets of :sub references that were understood
     unresolved = False
 
-    def take(value: str, at: int) -> None:
+    def take(value: str, at: int, tail: str) -> None:
         nonlocal unresolved
+        literals = _LITERAL.findall(value)
+        if literals and all(x[1:].startswith("system:serviceaccount:") for x in literals):
+            return                                              # a Kubernetes (IRSA) trust, not GitHub
         line = text.count("\n", 0, at) + 1
         subs = _SUB_VAL.findall(value)
-        rest = _LITERAL.sub("", value) if value[:1] in "[\"'" else value
-        if not subs or "${" in value or (value[:1] == "[" and re.search(r"[A-Za-z_]", rest)):
-            unresolved = True                                   # a variable, or a value built at apply time
+        # a variable, a function call, a conditional or a value built at apply time: part of it cannot be read
+        if not subs or "${" in value or not _ALL_LITERAL.fullmatch(value) or (tail and tail[0] not in ",}])"):
+            unresolved = True
         found.extend((line, _SAFE_TEXT.sub("", v)[:120]) for v in subs)
 
+    def rest_of_line(s: str, end: int) -> str:
+        return s[end:].split("\n", 1)[0].strip()
+
     for block in _CONDITION.finditer(text):
-        ref = _SUB_REF.search(block.group(1))
+        body = block.group(1)
+        ref = _SUB_REF.search(body)
         if not ref:
             continue
         read_at.add(block.start(1) + ref.start())
-        values = _COND_VALUES.search(block.group(1))
+        values = _COND_VALUES.search(body)
         if values:
-            take(values.group(1).strip(), block.start())
+            take(values.group(1).strip(), block.start(), rest_of_line(body, values.end(1)))
         else:
             unresolved = True
     for m in _SUB_KEY.finditer(text):
-        read_at.add(m.start())
-        take(m.group(1), m.start())
+        ref = _SUB_REF.search(text, m.start())
+        read_at.add(ref.start())
+        take(m.group(1), m.start(), rest_of_line(text, m.end(1)))
     for ref in _SUB_REF.finditer(text):
-        start = text.rfind("\n", 0, ref.start()) + 1
-        if ref.start() not in read_at and not text[start:ref.start()].lstrip().startswith(("#", "//")):
+        if ref.start() not in read_at:
             unresolved = True
     return found, unresolved
 
@@ -289,7 +308,7 @@ def derive_ci_flags(root: Path, settings: Optional[dict] = None) -> CIFlags:
         if ".github" in p.relative_to(root).parts:
             continue
         text = _read(p)
-        if "githubusercontent.com" not in text:
+        if "githubusercontent.com" not in text and not _SUB_REF.search(text):
             continue
         found, unclear = _subjects_in(text)
         subjects.extend((rel(p), line, v) for line, v in found)
