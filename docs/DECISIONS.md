@@ -17,6 +17,8 @@ Read this file at the start of every session. After any significant decision abo
 
 **Seen.** Many control-to-technique claims in real reports lack MITRE backing (13% over the corpus, up to 54% in one report).
 
+**After review** (`/code-review high`, 8 findings, all fixed; the fixes are not reviewed again). A missing ATT&CK file now reads as "not checked" and no longer rejects every report; `/tatb-corpus` had the same any-ID rule; TTP-Accurate was scored on path techniques only (16 of 88 local reports differed), now path and control techniques; a failing check no longer takes the scores with it; the export schema lists `integrity`. Also fixed: `gen-blog --since` ignored the date of every `### Entry`.
+
 **Alternatives rejected.** Blocking at the export gate now (false-positive rate known only on 28 reports the thresholds came from); an LLM judge (needs its own proof first).
 
 ---

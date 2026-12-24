@@ -33,6 +33,17 @@ def _mitigation(mid):
     return get_mitre_helper().find_mitigation(mid)
 
 
+def _missing_catalogues(ids):
+    """Catalogues the given IDs need that did not load. Both loaders swallow
+    errors and come back empty, which would make every ID look invented."""
+    missing = []
+    if any(not i.startswith(_ATLAS) for i in ids) and not get_mitre_helper().techniques:
+        missing.append("ATT&CK")
+    if any(i.startswith(_ATLAS) for i in ids) and not get_atlas_helper().techniques:
+        missing.append("ATLAS")
+    return missing
+
+
 def mitre_maps(tech_ids):
     """(technique -> mitigation IDs, mitigation ID -> name), read in process."""
     mits, names = {}, {}
@@ -71,13 +82,19 @@ def check(gt, moe=None, sm=None):
     else:
         not_checked.append("paths against the diagram (no parsed nodes and edges)")
 
+    def claimed(c):
+        return c.get("mitre_techniques") or c.get("techniques") or []
+
     path_tech = {t for p in paths for t in p.get("techniques") or []}
-    all_tech = path_tech | {t for c in controls for t in c.get("techniques") or []}
-    unknown = sorted(t for t in all_tech if not _technique_exists(t))
+    all_tech = path_tech | {t for c in controls for t in claimed(c)}
+    mids = {m for c in controls for m in c.get("mitigations") or []}
+    missing = _missing_catalogues(all_tech | mids)
+    if missing:
+        not_checked.append(f"IDs and control claims: {' and '.join(missing)} data did not load")
+    unknown = [] if missing else sorted(t for t in all_tech if not _technique_exists(t))
     if unknown:
         reject.append(f"{len(unknown)} technique ID(s) not in ATT&CK or ATLAS: {', '.join(unknown[:5])}")
-    mids = {m for c in controls for m in c.get("mitigations") or []}
-    unknown = sorted(m for m in mids if not _mitigation(m))
+    unknown = [] if missing else sorted(m for m in mids if not _mitigation(m))
     if unknown:
         reject.append(f"{len(unknown)} mitigation ID(s) not in ATT&CK or ATLAS: {', '.join(unknown[:5])}")
 
@@ -91,9 +108,9 @@ def check(gt, moe=None, sm=None):
         if lost:
             reject.append(f"action plan names {len(lost)} attack path(s) that do not exist")
 
-    mits, _ = mitre_maps(sorted(all_tech))
+    mits = {} if missing else mitre_maps(sorted(all_tech))[0]
     claims = [(t, set(c.get("mitigations") or []))
-              for c in controls for t in c.get("techniques") or [] if mits.get(t)]
+              for c in controls for t in claimed(c) if mits.get(t)]
     if claims:
         unbacked = sum(1 for t, have in claims if not have & set(mits[t]))
         facts["control_claims"] = len(claims)

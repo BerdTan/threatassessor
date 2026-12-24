@@ -23,6 +23,20 @@ def test_clean_report_is_not_called_good():
     assert "whether threats are missing" in result["not_checked"]
 
 
+def test_missing_catalogue_is_not_read_as_invented_ids(monkeypatch):
+    class Empty:
+        techniques = []
+    monkeypatch.setattr("chatbot.modules.report_integrity.get_mitre_helper", lambda: Empty())
+    result = check(CLEAN)
+    assert result["verdict"] == "no fault found"
+    assert any("did not load" in n for n in result["not_checked"])
+
+
+def test_invented_id_under_mitre_techniques_is_rejected():
+    r = _with(lambda g: g["control_recommendations"][0].update(mitre_techniques=["T9999"]))
+    assert r["verdict"] == "reject"
+
+
 def test_invented_technique_is_rejected():
     r = _with(lambda g: g["expected_attack_paths"][0]["techniques"].append("T9999"))
     assert r["verdict"] == "reject"

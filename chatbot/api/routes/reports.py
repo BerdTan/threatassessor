@@ -1764,11 +1764,10 @@ async def get_tatb_corpus():
       }
 
     Scoring is computed server-side using the same logic as /tatb-score CLI.
-    MITRE alignment requires API server to be running on localhost:8000 (self-call).
+    MITRE data is read in process.
     No auth required — read-only diagnostic data.
     """
     import sys as _sys
-    import urllib.request as _urllib_req
 
     report_base = get_report_dir()
     if not report_base.exists():
@@ -1796,8 +1795,7 @@ async def get_tatb_corpus():
         try:
             gt = json.loads((ad / "ground_truth.json").read_text())
             gt_cache[ad.name] = gt
-            for ap in gt.get("expected_attack_paths", []):
-                all_tech_ids.update(ap.get("techniques", []))
+            all_tech_ids.update(_mod.mitre_ids(gt))
         except Exception:
             pass
 

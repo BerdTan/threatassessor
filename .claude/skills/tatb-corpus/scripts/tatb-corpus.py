@@ -158,7 +158,7 @@ def score_ttp(gt: dict, moe: Optional[dict], mitre_mits: dict, mit_names: dict) 
                 aligned += 1
             else:
                 names = [mit_names.get(mid, '') for mid in mitre_mids_for_t]
-                if ctrl_mids or any(ctrl_matches(ctrl_name, n) for n in names if n):
+                if any(ctrl_matches(ctrl_name, n) for n in names if n):
                     aligned += 1
     mitre_pct = round(aligned / checked * 100) if checked else 50
 

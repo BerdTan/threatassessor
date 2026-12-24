@@ -12,11 +12,11 @@ import os
 import re
 import sys
 import argparse
-import urllib.request
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[4]
-sys.path.insert(0, str(REPO))
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
 
 # ─── Colour helpers ──────────────────────────────────────────────────────────
 
@@ -361,9 +361,27 @@ def fetch_mitre(tech_ids):
         return {}, {}
 
 
+def mitre_ids(gt):
+    """Every technique whose mitigations the alignment signal needs: those on
+    attack paths and those the controls claim."""
+    ids = {t for ap in gt.get("expected_attack_paths", []) for t in ap.get("techniques", [])}
+    ids |= {t for c in gt.get("control_recommendations", [])
+            for t in (c.get("mitre_techniques") or c.get("techniques") or [])}
+    return sorted(ids)
+
+
+def integrity(gt, moe, sm):
+    """The integrity verdict. A failure here must not take the scores with it."""
+    try:
+        from chatbot.modules.report_integrity import check
+        return check(gt, moe, sm)
+    except Exception as e:
+        return {"verdict": "not checked", "reject": [], "doubtful": [], "facts": {},
+                "not_checked": [f"everything: the check failed ({type(e).__name__})"]}
+
+
 def score_report(report_dir):
     """All four scores plus the integrity verdict for one report directory."""
-    from chatbot.modules.report_integrity import check
     report_dir = Path(report_dir)
 
     def _load(name):
@@ -374,14 +392,13 @@ def score_report(report_dir):
     gov = _load("governance_signals.json")
     moe = _load("07_moe_orchestrator.json")
     sm  = _load("08_scrum_master.json")
-    mits, names = fetch_mitre(list({t for ap in gt.get("expected_attack_paths", [])
-                                    for t in ap.get("techniques", [])}))
+    mits, names = fetch_mitre(mitre_ids(gt))
     subs = {"threat": score_threat(gt), "ttp": score_ttp(gt, moe, mits, names),
             "risk": score_risk(gt, gov), "plan": score_plan(gt, sm)}
     row = {k: v.get("score") for k, v in subs.items()}
     valid = [v for v in row.values() if v is not None]
     return {"name": report_dir.name, "overall": round(sum(valid) / len(valid)) if valid else None,
-            **row, "integrity": check(gt, moe, sm)}
+            **row, "integrity": integrity(gt, moe, sm)}
 
 
 # ─── Rendering ───────────────────────────────────────────────────────────────
@@ -447,16 +464,14 @@ def main():
     sm  = _load("08_scrum_master.json")
 
     # Fetch MITRE data
-    tech_ids = list({t for ap in gt.get("expected_attack_paths", []) for t in ap.get("techniques", [])})
-    mitre_mits, mit_names = fetch_mitre(tech_ids)
+    mitre_mits, mit_names = fetch_mitre(mitre_ids(gt))
 
     # Score
     t_s = score_threat(gt)
     ttp = score_ttp(gt, moe, mitre_mits, mit_names)
     r_s = score_risk(gt, gov)
     p_s = score_plan(gt, sm)
-    from chatbot.modules.report_integrity import check
-    integ = check(gt, moe, sm)
+    integ = integrity(gt, moe, sm)
     valid = [s["score"] for s in [t_s, ttp, r_s, p_s] if isinstance(s,dict) and s.get("score") is not None]
     overall = round(sum(valid)/len(valid)) if valid else None
 
