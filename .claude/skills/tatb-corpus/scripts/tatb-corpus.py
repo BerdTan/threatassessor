@@ -13,6 +13,7 @@ Sort options: threat, ttp, risk, plan, overall (default: overall)
 Exit codes: 0=ok, 1=no reports found
 """
 
+import importlib.util
 import json
 import os
 import re
@@ -23,286 +24,18 @@ from pathlib import Path
 from typing import Optional
 
 
-# ─── Rubric scoring (mirrors _computeTatbScores in dashboard.js) ─────────────
+# ─── Scoring ─────────────────────────────────────────────────────────────────
+# The rubrics live in tatb-score.py only. A second copy here drifted from it
+# (Plan-Actionable differed on 26 of 88 reports).
 
-def _adr_populated(v):
-    if v is None: return False
-    if isinstance(v, str): return len(v.strip()) > 20
-    if isinstance(v, list): return len(v) > 0
-    if isinstance(v, dict): return len(v) > 0
-    return False
+_spec = importlib.util.spec_from_file_location(
+    "tatb_score_skill", Path(__file__).resolve().parents[2] / "tatb-score/scripts/tatb-score.py")
+_tatb = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_tatb)
 
-
-def score_threat(gt: dict) -> dict:
-    aps     = gt.get('expected_attack_paths', [])
-    pn      = (gt.get('metadata') or {}).get('parsed_nodes', {})
-    pn_ids  = list(pn.keys())
-
-    bound, nodes_in, entry_nodes = 0, set(), set()
-    for ap in aps:
-        entry = ap.get('entry_node') or ap.get('entry') or (ap.get('path') or [None])[0]
-        if entry and entry in pn_ids:
-            bound += 1
-            entry_nodes.add(entry)
-        for n in (ap.get('path') or []):
-            if n in pn_ids: nodes_in.add(n)
-        if entry and entry in pn_ids: nodes_in.add(entry)
-
-    node_binding   = round(bound / len(aps) * 100) if aps else 0
-    node_coverage  = round(len(nodes_in) / len(pn_ids) * 100) if pn_ids else 50
-    all_techs      = set(t for ap in aps for t in ap.get('techniques', []))
-    tech_variety   = min(100, round(len(all_techs) / 12 * 100))
-    sigs           = [','.join(sorted(ap.get('techniques', []))) for ap in aps]
-    all_identical  = len(sigs) >= 2 and len(set(sigs)) == 1
-    penalty        = 20 if all_identical else 0
-
-    score = max(0, round(node_binding * 0.40 + node_coverage * 0.25 + tech_variety * 0.35 - penalty))
-    return {
-        'score': score,
-        'node_binding': node_binding,
-        'node_coverage': node_coverage,
-        'tech_variety': tech_variety,
-        'all_identical': all_identical,
-        'n_aps': len(aps),
-        'n_nodes': len(pn_ids),
-        'n_techs': len(all_techs),
-    }
-
-
-def score_ttp(gt: dict, moe: Optional[dict], mitre_mits: dict, mit_names: dict) -> dict:
-    tv = gt.get('technique_validation') or \
-         (gt.get('validation_report', {}).get('validations', {}).get('technique_relevance', []))
-
-    confirmed = sum(1 for v in tv if v.get('valid') is True
-                    and 'generic' not in (v.get('reason') or '').lower()
-                    and 'keyword' not in (v.get('reason') or '').lower())
-    plausible = sum(1 for v in tv if v.get('valid') is True
-                    and ('generic' in (v.get('reason') or '').lower()
-                         or 'keyword' in (v.get('reason') or '').lower()))
-    val_pct   = round((confirmed * 1.0 + plausible * 0.5) / len(tv) * 100) if tv else 50
-
-    # Cross-critic from MoE.
-    # Use technique_support counts when available (Phase 4+) — excludes mandatory=True
-    # (Blackhat/RedTeam-only chain findings never expected to appear in other critics).
-    # Falls back to blob regex for pre-Phase-4 reports.
-    cross_pct = 0
-    ts = (moe or {}).get('technique_support')
-    if ts:
-        eligible = {t: d for t, d in ts.items() if not d.get('mandatory', False)}
-        cross_v  = sum(1 for d in eligible.values() if d.get('count', 0) >= 2)
-        cross_pct = round(cross_v / len(eligible) * 100) if eligible else 0
-    else:
-        ev = (moe or {}).get('expert_validations', {})
-        if ev:
-            crit_techs = {}
-            for k in ['architect', 'tester', 'red_team', 'purple_team', 'blackhat']:
-                blob = json.dumps(ev.get(k, {}))
-                ids  = list(set(re.findall(r'T\d{4}(?:\.\d{3})?', blob)))
-                crit_techs[k] = set(ids)
-            all_t = set(t for s in crit_techs.values() for t in s)
-            cross_v = sum(1 for t in all_t if sum(1 for s in crit_techs.values() if t in s) >= 2)
-            cross_pct = round(cross_v / len(all_t) * 100) if all_t else 0
-
-    # MoE lift
-    moe_conf   = (moe or {}).get('confidence', {})
-    moe_lift   = ((moe_conf.get('final', 0) - moe_conf.get('base', 0)) / 100
-                  if moe_conf.get('final') is not None and moe_conf.get('base') is not None else 0)
-    moe_score  = max(0, min(100, 50 + moe_lift * 500))
-
-    # MITRE alignment
-    SYNONYMS = {
-        'mfa': ['multi-factor','authentication'],
-        'waf': ['filter network','web application firewall','application layer'],
-        'edr': ['endpoint detection','behavior prevention','endpoint'],
-        'dlp': ['data loss prevention'],
-        'backup': ['data backup','recovery','backup'],
-        'least privilege': ['privileged account','account management','restrict','limit access'],
-        'rate limiting': ['filter network traffic','limit access to resource','restrict'],
-        'input validation': ['exploit protection','application isolation','update software'],
-        'vulnerability scanning': ['update software','patch','vulnerability'],
-        'logging': ['audit','monitoring','log'],
-        'audit log': ['audit','monitoring','log'],
-        'patching': ['update software','patch'],
-        'user training': ['user training','security awareness'],
-        'network segmentation': ['network segmentation','segment'],
-        'api gateway': ['filter network','application layer','web application'],
-        'behavioral analysis': ['behavior prevention','restrict execution','audit'],
-        'web content filtering': ['restrict web-based','filter network'],
-    }
-
-    def ctrl_matches(ctrl, mit_name):
-        c, m = ctrl.lower(), mit_name.lower()
-        if c in m or m in c: return True
-        for abbrev, exps in SYNONYMS.items():
-            if abbrev in c or c in abbrev:
-                if any(e in m for e in exps): return True
-        cw = set(w for w in c.split() if len(w) > 4)
-        mw = set(w for w in m.split() if len(w) > 4)
-        return bool(cw & mw)
-
-    # MITRE alignment — primary: M-ID set intersection; fallback: name/synonym matching.
-    ctrls = gt.get('control_recommendations', [])
-    aligned, checked, seen = 0, 0, set()
-    for c in ctrls:
-        ctrl_name = (c.get('control') or '').lower()
-        ctrl_mids  = set(c.get('mitigations') or [])
-        for tid in (c.get('mitre_techniques') or c.get('techniques') or []):
-            if tid.startswith("AML."): continue
-            pair = f'{tid}::{ctrl_name}'
-            if pair in seen: continue
-            seen.add(pair)
-            mitre_mids_for_t = set(mitre_mits.get(tid, []))
-            if not mitre_mids_for_t: continue
-            checked += 1
-            if ctrl_mids & mitre_mids_for_t:
-                aligned += 1
-            else:
-                names = [mit_names.get(mid, '') for mid in mitre_mids_for_t]
-                if any(ctrl_matches(ctrl_name, n) for n in names if n):
-                    aligned += 1
-    mitre_pct = round(aligned / checked * 100) if checked else 50
-
-    score = round(val_pct * 0.30 + mitre_pct * 0.30 + cross_pct * 0.25 + moe_score * 0.15)
-    return {
-        'score': score,
-        'val_pct': val_pct,
-        'confirmed': confirmed, 'plausible': plausible,
-        'cross_pct': cross_pct,
-        'moe_lift_pp': round(moe_lift * 100, 1),
-        'mitre_pct': mitre_pct,
-        'mitre_checked': checked,
-        'has_moe': moe is not None,
-    }
-
-
-def score_risk(gt: dict, gov: Optional[dict]) -> dict:
-    aps   = gt.get('expected_attack_paths', [])
-    adrs  = gt.get('architecture_decision_records', [])
-    rr    = (gt.get('residual_risks') or {}).get('per_threat', {})
-    ctrls = gt.get('control_recommendations', [])
-
-    # A. Technique mitigation coverage (arch-wide)
-    ap_techs    = set(t for ap in aps for t in ap.get('techniques', []))
-    mit_techs   = set(t for c in ctrls for t in (c.get('mitre_techniques') or c.get('techniques') or []))
-    tech_cov    = round(len(ap_techs & mit_techs) / len(ap_techs) * 100) if ap_techs else 50
-
-    # A2. Per-(AP-index, technique) alignment — stronger than tech_cov
-    ap_tech_pairs = {(i, t) for i, ap in enumerate(aps) for t in ap.get('techniques', [])}
-    covered_pairs = set()
-    for c in ctrls:
-        c_aps   = set(c.get('attack_paths') or [])
-        c_techs = set(c.get('mitre_techniques') or c.get('techniques') or [])
-        for pair in ap_tech_pairs:
-            if pair[0] in c_aps and pair[1] in c_techs:
-                covered_pairs.add(pair)
-    ap_cov = round(len(covered_pairs) / len(ap_tech_pairs) * 100) if ap_tech_pairs else 50
-
-    # B. Hop layer completeness
-    all_hops    = [h for a in adrs for h in a.get('hops', [])]
-    full_hops   = sum(1 for h in all_hops
-                      if 'missing' not in (h.get('gap_note') or h.get('gap_type') or '').lower())
-    hop_pct     = round(full_hops / len(all_hops) * 100) if all_hops else 50
-
-    # C. Hard-to-defend residual
-    rr_vals     = list(rr.values())
-    hard_ct     = sum(1 for r in rr_vals if r.get('status') in ('MONITOR', 'MITIGATE'))
-    hard_pct    = round((len(rr_vals) - hard_ct) / len(rr_vals) * 100) if rr_vals else 50
-
-    score = round(tech_cov * 0.30 + ap_cov * 0.15 + hop_pct * 0.30 + hard_pct * 0.25)
-    return {
-        'score': score,
-        'tech_cov': tech_cov,
-        'ap_cov': ap_cov,
-        'hop_pct': hop_pct,
-        'hard_pct': hard_pct,
-        'n_hops': len(all_hops),
-        'full_hops': full_hops,
-        'hard_threats': hard_ct,
-        'total_threats': len(rr_vals),
-        'has_gov': gov is not None,
-    }
-
-
-def score_plan(gt: dict, sm: Optional[dict]) -> dict:
-    aps   = gt.get('expected_attack_paths', [])
-    adrs  = gt.get('architecture_decision_records', [])
-    items = (sm or {}).get('action_plan', [])
-
-    if not items:
-        return {'score': None, 'reason': 'no SM data'}
-
-    # A. Item completeness
-    complete = [it for it in items
-                if len((it.get('action') or '').strip()) > 10
-                and len((it.get('rationale') or '').strip()) > 10
-                and len((it.get('first_step') or '').strip()) > 10
-                and len((it.get('effort') or '').strip()) > 0]
-    comp_pct = round(len(complete) / len(items) * 100)
-
-    # B. Measurable outcomes
-    measurable = [it for it in items
-                  if float(it.get('confidence_gain') or 0) > 0
-                  or (it.get('risk_reduction_estimate') or '').lower() in ('high', 'medium')]
-    meas_pct = round(len(measurable) / len(items) * 100)
-
-    # C. Sprint spreadability
-    effort_set = set((it.get('effort') or '').lower() for it in items if it.get('effort'))
-    prio_set   = set((it.get('priority') or '').lower() for it in items if it.get('priority'))
-    all_crit_w = all(it.get('priority') == 'critical' and it.get('effort') == 'weeks' for it in items)
-    sprint_pct = 30 if all_crit_w else (100 if len(effort_set) >= 2 and len(prio_set) >= 2
-                                        else 65 if len(effort_set) >= 2 or len(prio_set) >= 2 else 40)
-
-    # D. Control specificity
-    SPEC = re.compile(
-        r'\b(install|deploy|configure|enable|enforce|integrate|add|block|scan|segment|monitor|'
-        r'firewall|WAF|ACL|IAM|MFA|RASP|DAM|SIEM|DLP|EDR|Snyk|Grype|OWASP|Docker|Redis|node|'
-        r'database|pipeline|CI.?CD|policy|rule|cert|token|AP-\d+|T\d{4})\b', re.I)
-    spec_ct = sum(1 for it in items if SPEC.search((it.get('first_step') or '') + ' ' + (it.get('action') or '')))
-    spec_pct = round(spec_ct / len(items) * 100)
-
-    # E. ADR alignment — high-priority items should reference ADR-mandated controls
-    adr_controls = set()
-    for adr in adrs:
-        for hop in (adr.get('hops') or []):
-            for ctrl in (hop.get('controls') or []):
-                name = (ctrl.get('name') or '').lower().strip()
-                if name:
-                    adr_controls.add(name)
-    if adr_controls:
-        high_items = [it for it in items if (it.get('priority') or '').lower() in ('critical', 'high')]
-        if high_items:
-            aligned = sum(1 for it in high_items
-                          if any(c in ((it.get('first_step') or '') + ' ' + (it.get('action') or '')).lower()
-                                 for c in adr_controls))
-            adr_align_pct = round(aligned / len(high_items) * 100)
-        else:
-            adr_align_pct = 50
-    else:
-        adr_align_pct = 50
-
-    # F. AP closure
-    crit_aps = [ap for ap in aps if ap.get('criticality_tier') == 'CRITICAL']
-    addr     = [ap for ap in crit_aps
-                if any(ap.get('id', '') in ((it.get('action') or '') + (it.get('rationale') or ''))
-                       for it in items)]
-    closure_pct = round(len(addr) / len(crit_aps) * 100) if crit_aps else 100
-    anti_bonus  = 5 if any(str(it.get('is_antipattern', '')).lower() == 'true' for it in items) else 0
-
-    score = min(100, round(comp_pct * 0.25 + meas_pct * 0.20 + sprint_pct * 0.15
-                           + spec_pct * 0.10 + adr_align_pct * 0.10 + closure_pct * 0.20 + anti_bonus))
-    return {
-        'score': score,
-        'comp_pct': comp_pct,
-        'meas_pct': meas_pct,
-        'sprint_pct': sprint_pct,
-        'spec_pct': spec_pct,
-        'adr_align_pct': adr_align_pct,
-        'closure_pct': closure_pct,
-        'n_items': len(items),
-        'n_crit_aps': len(crit_aps),
-        'n_addr': len(addr),
-        'n_adr_controls': len(adr_controls),
-    }
+score_threat, score_ttp = _tatb.score_threat, _tatb.score_ttp
+score_risk, score_plan = _tatb.score_risk, _tatb.score_plan
+fetch_mitre_data, mitre_ids = _tatb.fetch_mitre, _tatb.mitre_ids
 
 
 # ─── Loading ──────────────────────────────────────────────────────────────────
@@ -318,28 +51,6 @@ def load_arch(arch_dir: Path):
         _load('07_moe_orchestrator.json'),
         _load('08_scrum_master.json'),
     )
-
-
-def fetch_mitre_data(tech_ids: list) -> tuple[dict, dict]:
-    """Fetch technique→M-ID mappings and M-ID→name from the API in batches of 50."""
-    if not tech_ids:
-        return {}, {}
-    try:
-        mits: dict = {}
-        # API limit: max 50 technique IDs per request
-        for i in range(0, len(tech_ids), 50):
-            batch = tech_ids[i:i + 50]
-            url = f'http://localhost:8000/api/v1/technique-mitigations?technique_ids={",".join(batch)}'
-            batch_mits = json.loads(urllib.request.urlopen(url, timeout=10).read()).get('mappings', {})
-            mits.update(batch_mits)
-        all_mids = list({m for mlist in mits.values() for m in mlist})
-        if not all_mids:
-            return mits, {}
-        url2  = f'http://localhost:8000/api/v1/mitigations?mitigation_ids={",".join(all_mids)}'
-        names = json.loads(urllib.request.urlopen(url2, timeout=10).read()).get('mitigations', {})
-        return mits, names
-    except Exception:
-        return {}, {}
 
 
 # ─── Visual output ────────────────────────────────────────────────────────────
@@ -1020,8 +731,7 @@ def main():
         try:
             gt = json.load(open(d / 'ground_truth.json'))
             gt_cache[d.name] = gt
-            for ap in gt.get('expected_attack_paths', []):
-                all_tech_ids.update(ap.get('techniques', []))
+            all_tech_ids.update(mitre_ids(gt))
         except Exception:
             pass
 

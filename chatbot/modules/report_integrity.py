@@ -7,6 +7,7 @@ does not show a report is sound. This says what can be proven wrong:
   reject    something cannot be true (unknown ID, path step with no edge,
             reference to a path that does not exist)
   doubtful  most of what is claimed is not backed
+  not checked      a catalogue did not load, and nothing else was disproved
   no fault found   NOT "good": filler and missing threats pass these checks
 """
 import re
@@ -42,6 +43,10 @@ def _missing_catalogues(ids):
     if any(i.startswith(_ATLAS) for i in ids) and not get_atlas_helper().techniques:
         missing.append("ATLAS")
     return missing
+
+
+def _catalogue(identifier):
+    return "ATLAS" if identifier.startswith(_ATLAS) else "ATT&CK"
 
 
 def mitre_maps(tech_ids):
@@ -91,10 +96,11 @@ def check(gt, moe=None, sm=None):
     missing = _missing_catalogues(all_tech | mids)
     if missing:
         not_checked.append(f"IDs and control claims: {' and '.join(missing)} data did not load")
-    unknown = [] if missing else sorted(t for t in all_tech if not _technique_exists(t))
+    checkable = {i for i in all_tech | mids if _catalogue(i) not in missing}
+    unknown = sorted(t for t in all_tech & checkable if not _technique_exists(t))
     if unknown:
         reject.append(f"{len(unknown)} technique ID(s) not in ATT&CK or ATLAS: {', '.join(unknown[:5])}")
-    unknown = [] if missing else sorted(m for m in mids if not _mitigation(m))
+    unknown = sorted(m for m in mids & checkable if not _mitigation(m))
     if unknown:
         reject.append(f"{len(unknown)} mitigation ID(s) not in ATT&CK or ATLAS: {', '.join(unknown[:5])}")
 
@@ -108,7 +114,7 @@ def check(gt, moe=None, sm=None):
         if lost:
             reject.append(f"action plan names {len(lost)} attack path(s) that do not exist")
 
-    mits = {} if missing else mitre_maps(sorted(all_tech))[0]
+    mits = mitre_maps(sorted(all_tech & checkable))[0]
     claims = [(t, set(c.get("mitigations") or []))
               for c in controls for t in claimed(c) if mits.get(t)]
     if claims:
@@ -131,6 +137,7 @@ def check(gt, moe=None, sm=None):
         not_checked.append("critics against the analysis (no technique support data)")
 
     not_checked += ["whether threats are missing", "whether the wording means anything"]
-    verdict = "reject" if reject else "doubtful" if doubtful else "no fault found"
+    verdict = ("reject" if reject else "doubtful" if doubtful
+               else "not checked" if missing else "no fault found")
     return {"verdict": verdict, "reject": reject, "doubtful": doubtful,
             "facts": facts, "not_checked": not_checked}

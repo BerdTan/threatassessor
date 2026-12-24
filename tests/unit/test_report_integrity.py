@@ -28,8 +28,17 @@ def test_missing_catalogue_is_not_read_as_invented_ids(monkeypatch):
         techniques = []
     monkeypatch.setattr("chatbot.modules.report_integrity.get_mitre_helper", lambda: Empty())
     result = check(CLEAN)
-    assert result["verdict"] == "no fault found"
+    assert result["verdict"] == "not checked"
     assert any("did not load" in n for n in result["not_checked"])
+
+
+def test_one_missing_catalogue_does_not_hide_the_other(monkeypatch):
+    class Empty:
+        techniques = {}
+    monkeypatch.setattr("chatbot.modules.report_integrity.get_atlas_helper", lambda: Empty())
+    r = _with(lambda g: g["expected_attack_paths"][0]["techniques"].extend(["AML.T0051", "T9999"]))
+    assert r["verdict"] == "reject"
+    assert "T9999" in r["reject"][0] and "AML" not in r["reject"][0]
 
 
 def test_invented_id_under_mitre_techniques_is_rejected():

@@ -4,6 +4,27 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 340 — First answer keys for FW-J, and what they showed (2026-12-24)
+
+**What:** The author supplied three expected threats each for 03_aws_3tier, 12_microservices and 21_agentic_ai_system (`docs/judge/answer_key/`), saying they had not seen the engine's output. Whether the text was drafted with a model is not yet confirmed. Compared by reading, not by script: 6 of 9 rows covered, 3 partly, 0 missed.
+
+**Found in the reports while comparing** (the integrity check does not look for either):
+- Parallel siblings drop out. App2 is in none of the 03 documents; OpenAI and LocalLLM are in no path, threat model or action plan for 21.
+- The threat model labels every target "Low-sensitivity asset (public-facing)", including databases in private subnets (`narrative_enricher.py:39` holds the label; cause not investigated).
+
+**Provenance:** the author wrote the keys with a different AI model and external references, so they are a reviewed second opinion, not independent human judgement.
+
+**Causes, checked in code (nothing fixed yet):**
+- Label: `narrative_enricher.py` reads `risk_score` from `rapids_assessment`, whose key is `risk`, so every target comes out "low" (126 of 126 threat-model targets). Renaming the key is not enough: the score is per architecture, so every target would share one label.
+- Siblings: `rank_and_deduplicate_paths` keeps one path per entry/target pattern, then adds one per uncovered target up to `top_n * 3`. 21 stops at exactly 15 paths. Across 22 reports with paths, 12 have a component in no path (45 of 259; rough count, some may be unreachable by design).
+- Retrieval poisoning: `atlas_helper.py` maps `vector_db` to AML.T0020 (training data); AML.T0070 (RAG Poisoning) is in the local ATLAS data and no module uses it.
+
+**Order proposed:** label from the target's role and placement (else "unknown"); list every component that has no path; map retrieval stores to AML.T0070 and name SQL injection on app-to-database hops. Keep one architecture out of the fitting.
+
+**Limits:** three architectures, three broad rows each; not yet tested against planted bad reports.
+
+---
+
 ### Entry 339 — An integrity check beside TATB: prove what is wrong, do not score what is good (2026-12-24)
 
 **Date:** 2026-12-24
@@ -18,6 +39,10 @@ Read this file at the start of every session. After any significant decision abo
 **Seen.** Many control-to-technique claims in real reports lack MITRE backing (13% over the corpus, up to 54% in one report).
 
 **After review** (`/code-review high`, 8 findings, all fixed; the fixes are not reviewed again). A missing ATT&CK file now reads as "not checked" and no longer rejects every report; `/tatb-corpus` had the same any-ID rule; TTP-Accurate was scored on path techniques only (16 of 88 local reports differed), now path and control techniques; a failing check no longer takes the scores with it; the export schema lists `integrity`. Also fixed: `gen-blog --since` ignored the date of every `### Entry`.
+
+**Second review** (7 findings). Fixed: one catalogue failing no longer hides invented IDs from the other, and a skipped check reads "not checked"; `/tatb-corpus` had its own copy of the scorer (Plan-Actionable differed on 26 of 88 reports) and now calls `/tatb-score`'s; the dashboard looks up control techniques, in batches of 50; the export's typed model keeps `integrity`. Open: `skills.sha256` is stale (12 files, some from earlier commits), for the author to review and regenerate; the `gen-blog` fix is local only (gitignored skill).
+
+**Correction to Entry 338.** "Nothing has a key" is wrong: 24 reports have model-written `expected_threats.json`. Against it, on 21 of the 28: own report recall 72%, another system's 73%, careful deletion 62% (10+ point fall in 7 of 21). It is a flat list of IDs and cannot tell systems apart. Sheets for a person-written key: `docs/judge/answer_key/`.
 
 **Alternatives rejected.** Blocking at the export gate now (false-positive rate known only on 28 reports the thresholds came from); an LLM judge (needs its own proof first).
 
