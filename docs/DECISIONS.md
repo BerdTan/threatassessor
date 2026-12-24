@@ -30,6 +30,10 @@ Checked in memory on the three keyed reports and a fresh engine run of 21; full 
 
 **Held-out result (06_azure_hub_spoke, same authorship):** 0 covered, 3 partly, 1 missed. VPN is missed because `mermaid_parser._parse_edge` mishandles `---|label|`: the VPN to Firewall link is lost and a phantom "|Remote" component appears. Same in 19_blockchain_node (2 of 38 diagrams). App2 has no path because of deduplication. Neither is fixed. The integrity check did not look for either.
 
+**Parser fixed after that result:** labelled links (`---|x|`, `<-->|x|`) now join the two named nodes; no corpus diagram yields a phantom component. VPN is still in no path: the link is read, but VPN is not treated as an entry point.
+
+**Found while checking, not fixed:** `mermaid_parser` does not read node definitions written inside a link. `Internet((Internet)) --> Web[Web Server]` gives components named "Internet((Internet))" and "Web[Web", run through `generate_ground_truth`. `-.->` and `==>` links and `A --> B --> C` chains are dropped, and `A -- text --> B` invents a component "text". The corpus mostly declares nodes first (three dotted links), so tests never saw this.
+
 **Limits:** four architectures, three or four broad rows each; not yet tested against planted bad reports.
 
 ---

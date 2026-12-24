@@ -175,8 +175,11 @@ class MermaidParser:
             parts = line.split('<-->')
             if len(parts) == 2:
                 source = parts[0].strip().split()[-1]
-                target = parts[1].strip().split()[0]
-                self._add_edge(source, target, label=None, bidirectional=True, current_subgraph=current_subgraph)
+                right = parts[1].strip()
+                label_match = re.match(r'\|([^\|]+)\|', right)
+                label = label_match.group(1) if label_match else None
+                target = right[label_match.end() if label_match else 0:].split()[0]
+                self._add_edge(source, target, label=label, bidirectional=True, current_subgraph=current_subgraph)
                 return
 
         # Try directed arrow
@@ -203,14 +206,12 @@ class MermaidParser:
 
         # Try undirected line
         if '---' in line:
-            # Check for label: ---|Label|---
-            label_match = re.search(r'---\|([^\|]+)\|---', line)
+            # Check for label: ---|Label| (standard Mermaid), or ---|Label|---
+            label_match = re.search(r'---\|([^\|]+)\|(?:---)?', line)
             if label_match:
                 label = label_match.group(1)
-                parts = line.split('---|')
-                source = parts[0].strip().split()[-1]
-                target_part = parts[1].split('|', 1)[1].strip()
-                target = target_part.split()[0]
+                source = line[:label_match.start()].strip().split()[-1]
+                target = line[label_match.end():].strip().split()[0]
             else:
                 parts = line.split('---')
                 if len(parts) == 2:
