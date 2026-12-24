@@ -4,6 +4,23 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 338 — FW-J first pass: the TATB scores pass most planted bad reports (2026-12-24)
+
+**Date:** 2026-12-24
+**Status:** Measured; no scoring changed. `scripts/judge/fake_reports.py`, figures in `docs/judge/fake_reports_2026-12-24.json`.
+
+**What.** Six faults planted in in-memory copies of 28 reports, scored with the `/tatb-score` functions. Mean overall, real 91.4: nonsense controls 94.6, filler action plan 92.6, threats cut to one path 88.8, invented technique IDs 88.2, filler attack paths 84.8, another architecture's analysis 77.6.
+
+**Why they pass.** The rubrics count shape (fields filled, IDs overlapping) and only Threat-Relevant reads the diagram. `score_ttp` counts a control as MITRE-aligned if it carries any mitigation ID at all (`if ctrl_mids or ...`). Nothing has a key of what should have been found.
+
+**Found on the way.** The export route (`reports.py`) and `critic_gym.py` point at `tatb_score.py`, which does not exist, and the route also calls a `compute_corpus` that does not exist; both fail quietly. The dashboard's own copy of the alignment rule differs from the Python one.
+
+**Not covered.** The dashboard scorer, TAprover, and whether the pipeline would produce these faults; the faults are applied to stored outputs.
+
+**Decided.** Do not use TATB as the judge of any improvement loop (FW-D) as it stands. Scoring changes wait for the author.
+
+---
+
 ### Entry 337 — Netflix's agent sandbox compared with TAsandbox: what changes in SB-2 (2026-12-24)
 
 **Date:** 2026-12-24
