@@ -179,12 +179,12 @@ TRAVERSAL_TECHNIQUES = {
                     "AML.T0054", "AML.T0048", "AML.T0040", "AML.T0024", "AML.T0025"],
     # vector db / embedding: training data poisoning + indirect prompt injection + exfil
     "vector":      ["T1565", "T1213", "T1041", "T1530",
-                    "AML.T0020", "AML.T0018", "AML.T0051.001", "AML.T0025"],
+                    "AML.T0070", "AML.T0020", "AML.T0018", "AML.T0051.001", "AML.T0025"],
     "embedding":   ["T1565", "T1213", "T1552", "T1041",
-                    "AML.T0020", "AML.T0051.001", "AML.T0025"],
+                    "AML.T0070", "AML.T0020", "AML.T0051.001", "AML.T0025"],
     # document store: indirect prompt injection via ingested docs + data poisoning + exfil
     "document":    ["T1213", "T1530", "T1041", "T1565", "T1119",
-                    "AML.T0051.001", "AML.T0020", "AML.T0025"],
+                    "AML.T0070", "AML.T0051.001", "AML.T0020", "AML.T0025"],
     # web search tool: indirect prompt injection via search results + SSRF + session hijack
     "web search":  ["T1090", "T1185", "T1071", "T1217",
                     "AML.T0051.001"],

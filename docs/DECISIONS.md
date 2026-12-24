@@ -21,7 +21,16 @@ Read this file at the start of every session. After any significant decision abo
 
 **Order proposed:** label from the target's role and placement (else "unknown"); list every component that has no path; map retrieval stores to AML.T0070 and name SQL injection on app-to-database hops. Keep one architecture out of the fitting.
 
-**Limits:** three architectures, three broad rows each; not yet tested against planted bad reports.
+**Fixed, same day:**
+- Target label now comes from the node's name and shape ("data store", "name indicates payment...", or "not stated"), never "low", and is recomputed for saved reports. The same `risk`/`risk_score` misread had also emptied the threat model builder's top categories and fixed the impact sentence to the first two categories.
+- The threat model lists every component in no attack path. The 15-path cap and deduplication are unchanged.
+- Vector, embedding and document stores map to AML.T0070 with the "rag content validation" control; a hop into a queried database gets a "check for SQL or query injection" line (a prompt to check, not a finding).
+
+Checked in memory on the three keyed reports and a fresh engine run of 21; full tests show only the two earlier failures. Saved reports on disk are unchanged until regenerated. `06_azure_hub_spoke` has a blank key, held out.
+
+**Held-out result (06_azure_hub_spoke, same authorship):** 0 covered, 3 partly, 1 missed. VPN is missed because `mermaid_parser._parse_edge` mishandles `---|label|`: the VPN to Firewall link is lost and a phantom "|Remote" component appears. Same in 19_blockchain_node (2 of 38 diagrams). App2 has no path because of deduplication. Neither is fixed. The integrity check did not look for either.
+
+**Limits:** four architectures, three or four broad rows each; not yet tested against planted bad reports.
 
 ---
 
