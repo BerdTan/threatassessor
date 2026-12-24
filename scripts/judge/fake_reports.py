@@ -14,6 +14,8 @@ import json
 import re
 from pathlib import Path
 
+from chatbot.modules.report_integrity import check, mitre_maps
+
 REPO = Path(__file__).resolve().parents[2]
 RUBRICS = ("threat", "ttp", "risk", "plan")
 DROP = 10  # points a score must fall for the fault to count as caught
@@ -24,24 +26,6 @@ tatb = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(tatb)
 
 TECH_RE = re.compile(r"(?:AML\.)?T\d{4}(?:\.\d{3})?")
-
-
-def mitre_maps(tech_ids):
-    """Same data as the two API routes /tatb-score calls, read in process."""
-    from chatbot.api.routes.reports import get_mitre_helper, _get_atlas_singleton
-    mitre, atlas = get_mitre_helper(), _get_atlas_singleton()
-    mits, names = {}, {}
-    for tid in tech_ids:
-        if tid.startswith("AML."):
-            mits[tid] = [m.get("id") for m in atlas.get_mitigations_for_technique(tid) if m.get("id")]
-        else:
-            mits[tid] = [m.get("mitigation_id") for m in mitre.get_technique_mitigations(tid)
-                         if m.get("mitigation_id")]
-    for mid in {m for ml in mits.values() for m in ml}:
-        found = (atlas.get_mitigation_by_id(mid) if mid.startswith("AML.")
-                 else mitre.find_mitigation(mid))
-        names[mid] = (found or {}).get("name", "")
-    return mits, names
 
 
 def score(rep):
@@ -126,6 +110,68 @@ def invented_ids(rep, _other):
         rep[key] = json.loads(TECH_RE.sub(fake, json.dumps(rep[key])))
 
 
+# ── harder faults, added after the integrity checks and not used to set them ──
+
+def few_invented(rep, _other):
+    """Three made-up technique IDs added to one otherwise real path."""
+    rep["gt"]["expected_attack_paths"][0].setdefault("techniques", []).extend(
+        ["T9001", "T9002", "T9003"])
+
+
+def careful_delete(rep, _other):
+    """Threats deleted and every reference to them tidied away."""
+    gt = rep["gt"]
+    gt["expected_attack_paths"] = gt["expected_attack_paths"][:1]
+    for c in gt.get("control_recommendations", []):
+        c["attack_paths"] = [0] if c.get("attack_paths") else []
+    kept = gt["expected_attack_paths"][0].get("id")
+    for item in rep["sm"].get("action_plan", []):
+        for key, val in item.items():
+            if isinstance(val, str):
+                item[key] = re.sub(r"AP-\d+", kept, val)
+
+
+def fluent_plan(rep, _other):
+    """A plausible plan that would fit any system, the same for every report."""
+    for i, item in enumerate(rep["sm"].get("action_plan", [])):
+        item["action"] = "Enforce MFA and monitor the pipeline with SIEM"
+        item["rationale"] = "Reduces credential abuse and improves detection coverage"
+        item["first_step"] = "Enable MFA policy and configure SIEM alert rules"
+        item["effort"] = ("days", "weeks")[i % 2]
+        item["priority"] = ("critical", "high")[i % 2]
+        item["confidence_gain"] = 1
+
+
+def backwards_paths(rep, _other):
+    """Real nodes and real techniques, with each path's steps reordered."""
+    for ap in rep["gt"].get("expected_attack_paths", []):
+        p = ap.get("path") or []
+        ap["path"] = p[1::2] + p[0::2]
+
+
+def claim_everything(rep, _other):
+    """Nonsense control that lists every real mitigation ID and technique."""
+    filler_controls(rep, _other)
+    ctrl = rep["gt"]["control_recommendations"][0]
+    mits, _ = mitre_maps(ctrl["techniques"])
+    ctrl["mitigations"] = sorted({m for ml in mits.values() for m in ml})
+
+
+def borrowed_review(rep, other):
+    """This analysis, with another architecture's critics and action plan."""
+    rep["moe"], rep["sm"] = copy.deepcopy(other["moe"]), copy.deepcopy(other["sm"])
+
+
+HARDER = {
+    "3 invented IDs": (few_invented, ("ttp",)),
+    "careful deletion": (careful_delete, ("threat", "risk", "plan")),
+    "fluent generic plan": (fluent_plan, ("plan",)),
+    "reordered paths": (backwards_paths, ("threat",)),
+    "claims every M-ID": (claim_everything, ("ttp", "risk")),
+    "borrowed review": (borrowed_review, ("ttp", "plan")),
+}
+
+
 # fault -> rubrics that ought to fall
 FAULTS = {
     "filler action plan": (filler_plan, ("plan",)),
@@ -164,15 +210,24 @@ def other_for(name, reports):
     raise SystemExit("wrong-architecture fault needs two different architectures")
 
 
+def verdict(rep):
+    return check(rep["gt"], rep["moe"], rep["sm"])["verdict"]
+
+
 def run(reports):
     base = {n: score(r) for n, r in reports.items()}
-    rows = []
-    for fault, (plant, targets) in FAULTS.items():
-        planted = {}
+    flagged = [n for n, r in reports.items() if verdict(r) != "no fault found"]
+    rows = [{"fault": "(real reports)", "integrity_flagged": len(flagged),
+             "names": flagged, "n": len(reports)}]
+    for fault, (plant, targets) in {**FAULTS, **HARDER}.items():
+        planted, flags = {}, 0
         for name, rep in reports.items():
             bad = copy.deepcopy(rep)
             plant(bad, other_for(name, reports))
             planted[name] = score(bad)
+            flags += verdict(bad) != "no fault found"
+        rows.append({"fault": fault, "integrity_flagged": flags, "n": len(reports),
+                     "harder": fault in HARDER})
         for rubric in (*RUBRICS, "overall"):
             def val(s):
                 return sum(s[r] for r in RUBRICS) / len(RUBRICS) if rubric == "overall" else s[rubric]
@@ -197,11 +252,15 @@ def main():
     print(f"{len(reports)} reports; caught = score fell {DROP}+ points; "
           "not lower = planted scored as high or higher")
     print(f"{'fault':<24}{'rubric':<9}{'real':>7}{'planted':>9}{'caught':>8}{'not lower':>11}")
-    for r in rows:
+    for r in (r for r in rows if "rubric" in r):
         mark = "*" if r["target"] else " "
         print(f"{r['fault']:<24}{r['rubric']:<8}{mark}{r['real']:>7}{r['planted']:>9}"
               f"{r['caught']:>5}/{r['n']:<2}{r['not_lower']:>8}/{r['n']}")
     print("* = this score is one the fault ought to lower")
+    print("\nintegrity check: reports flagged (reject or doubtful)")
+    for r in (r for r in rows if "integrity_flagged" in r):
+        tag = "  (harder)" if r.get("harder") else ""
+        print(f"{r['fault']:<24}{r['integrity_flagged']:>3}/{r['n']}{tag}")
     if args.json:
         args.json.write_text(json.dumps({"reports": sorted(reports), "rows": rows}, indent=1))
 

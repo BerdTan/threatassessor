@@ -171,6 +171,18 @@ The MMD prose in state produces 3.5× more improvement than switching question t
 
 **Warn-only.** TATB never blocks analysis. A low score is a signal for iteration, not a gate.
 
+**A high score is not evidence of quality** (measured 2026-12-24, Entry 338). Planted nonsense scored as high as or higher than real work. The rubrics count shape: fields filled, IDs overlapping. Use a low score as a warning; never use a score to say one report is better than another, or to steer a self-improvement loop.
+
+## Integrity check (Entry 339)
+
+`chatbot/modules/report_integrity.py` asks a different question: can anything in the report be proven wrong against the diagram or the ATT&CK / ATLAS catalogue? It is shown by `/tatb-score` and carried in the export bundle as `tatb.integrity`. The dashboard does not show it yet. It does not block.
+
+| Verdict | Meaning |
+|---|---|
+| `reject` | Unknown technique or mitigation ID, node or path step not in the diagram, reference to a path that does not exist |
+| `doubtful` | Over 75% of control-to-technique claims have no MITRE backing, or over half the critics' techniques are not in the report |
+| `no fault found` | Nothing disproved. **Not** "good": missing threats and empty wording pass |
+
 **No new analysis.** Every rubric reads from files the pipeline already writes.
 
 **Cross-scale.** Works for all architectures without per-arch labelling. A team can score 100 architectures on the same rubric consistently.

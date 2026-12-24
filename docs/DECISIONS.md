@@ -4,6 +4,23 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 339 — An integrity check beside TATB: prove what is wrong, do not score what is good (2026-12-24)
+
+**Date:** 2026-12-24
+**Status:** Built and tested; not reviewed independently. Shows, does not block.
+
+**Decided.** `chatbot/modules/report_integrity.py` checks a report against the diagram's edges and the ATT&CK/ATLAS catalogue: `reject`, `doubtful` or `no fault found` (never "good"), shown by `/tatb-score` and carried in the export bundle. Thresholds were set from the 28 real reports.
+
+**Measured** (`scripts/judge/fake_reports.py`, `docs/judge/fake_reports_2026-12-24_after.json`). Real reports flagged 0 of 28. Flagged: nonsense controls, wrong architecture, invented IDs 28; reordered paths 27; threats deleted 26; filler paths 23; borrowed review 12. **Flagged 0:** careful deletion, fluent generic plan, a control listing every mitigation ID, filler action plan. The harder faults were written after the checks, by the same author.
+
+**Also fixed.** Any mitigation ID no longer counts as MITRE alignment (nonsense controls 85.9 to 55.9 on TTP-Accurate, real 83.6 unchanged). The scorer read MITRE data over HTTP with a 50-ID limit, so the corpus view likely fell to a neutral 50%; it now reads in process. Export and critic-gym pointed at a file that did not exist.
+
+**Seen.** Many control-to-technique claims in real reports lack MITRE backing (13% over the corpus, up to 54% in one report).
+
+**Alternatives rejected.** Blocking at the export gate now (false-positive rate known only on 28 reports the thresholds came from); an LLM judge (needs its own proof first).
+
+---
+
 ### Entry 338 — FW-J first pass: the TATB scores pass most planted bad reports (2026-12-24)
 
 **Date:** 2026-12-24
