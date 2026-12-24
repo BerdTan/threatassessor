@@ -126,6 +126,10 @@ def check(gt, moe=None, sm=None):
     else:
         not_checked.append("control claims (no technique-to-control pairs)")
 
+    unread = meta.get("unread_lines") or []
+    if unread:
+        doubtful.append(f"{len(unread)} diagram line(s) could not be read, so links may be missing")
+
     support = set((moe or {}).get("technique_support") or {})
     if support:
         outside = len(support - all_tech)

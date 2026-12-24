@@ -1308,6 +1308,9 @@ def generate_ground_truth(
 
     # Parse architecture
     parsed = parse_mermaid_file(mmd_file_path)
+    if parsed.get("unread_lines"):
+        logger.warning(f"{len(parsed['unread_lines'])} diagram line(s) could not be read: "
+                       f"{parsed['unread_lines'][:3]}")
     parser = MermaidParser()
     with open(mmd_file_path, 'r') as f:
         parser.parse(f.read())
@@ -1599,6 +1602,7 @@ def generate_ground_truth(
             "control_coverage": round(coverage, 2),
             "parsed_nodes": parsed["nodes"],
             "parsed_edges": parsed["edges"],
+            "unread_lines": parsed.get("unread_lines", []),
             "ssp_profile": ssp_profile if enable_ssp else None,
             "run_ts": __import__("datetime").datetime.utcnow().isoformat() + "Z",
             "run_id": f"{architecture_name or 'run'}_{__import__('datetime').datetime.utcnow().strftime('%Y%m%dT%H%M%S')}",

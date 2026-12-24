@@ -1858,6 +1858,15 @@ def generate_threat_model_report(ground_truth: Dict) -> str:
         f"The implementation schedule is in the [Action Plan](03_action_plan.md).\n"
     )
 
+    unread = ground_truth.get("metadata", {}).get("unread_lines") or []
+    if unread:
+        lines.append(
+            f"> **Warning: {len(unread)} line(s) of the diagram could not be read.** "
+            "Links on them are missing from this analysis. Fix the diagram and run it again.\n"
+        )
+        lines.extend(f"- `{line}`" for line in unread[:10])
+        lines.append("")
+
     # --- Per-AP sections ---
     lines.append("---\n")
 

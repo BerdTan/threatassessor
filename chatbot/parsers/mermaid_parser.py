@@ -20,6 +20,41 @@ import re
 from typing import Dict, List, Tuple, Optional
 
 
+_ID = r'\w+(?:[-.]\w+)*'
+_NODE_ID = re.compile(_ID)
+# Longest openings first, so ((x)) is not read as (x). A trailing "_" marks a quoted variant.
+_SHAPES = [
+    ('circle', r'\(\(\(?(.+?)\)?\)\)'),
+    ('cylinder', r'\[\((.+?)\)\]'),
+    ('stadium', r'\(\[(.+?)\]\)'),
+    ('subroutine', r'\[\[(.+?)\]\]'),
+    ('hexagon', r'\{\{(.+?)\}\}'),
+    ('rectangle_', r'\["(.+?)"\]'),
+    ('rectangle', r'\[([^\]]+)\]'),
+    ('rounded_', r'\("(.+?)"\)'),
+    ('rounded', r'\(([^)]+)\)'),
+    ('diamond', r'\{([^}]+)\}'),
+]
+_SHAPE_NAMES = [name for name, _ in _SHAPES]
+_NODE = re.compile(
+    rf'(?P<id>{_ID})(?:' + '|'.join(p.replace('(.+?)', f'(?P<{n}>.+?)', 1)
+                                       .replace('([^\\]]+)', f'(?P<{n}>[^\\]]+)')
+                                       .replace('([^)]+)', f'(?P<{n}>[^)]+)')
+                                       .replace('([^}]+)', f'(?P<{n}>[^}}]+)')
+                                  for n, p in _SHAPES) + ')'
+)
+_LINK = re.compile(
+    r'(?P<op>'
+    r'<?--(?![->.])\s*(?P<t1>[^|]+?)\s*-{2,}[->]'        # -- text -->
+    r'|<?-\.(?![->])\s*(?P<t2>[^|]+?)\s*\.+->?'           # -. text .->
+    r'|<?==(?![=>])\s*(?P<t3>[^|]+?)\s*={2,}[=>]'         # == text ==>
+    r'|<?-\.+->?|<?={2,}>?|<?-{2,}>|-{3,}|--[xo](?=\s)'
+    r')(?:\s*\|(?P<pipe>\d+)\|(?:---)?)?'
+)
+_LINK_LIKE = re.compile(r'--|==|-\.')
+_NOT_STRUCTURE = {'style', 'classDef', 'class', 'click', 'linkStyle', 'direction', 'title', 'accTitle', 'accDescr'}
+
+
 class MermaidParser:
     """Parse Mermaid flowchart syntax into graph representation."""
 
@@ -28,6 +63,7 @@ class MermaidParser:
         self.edges = []  # [{source, target, label}]
         self.subgraphs = {}  # {name: [node_ids]}
         self.direction = None  # TB, LR, etc.
+        self.unread_lines = []  # lines that look like links but could not be read
 
     def parse(self, mermaid_text: str) -> Dict:
         """
@@ -49,6 +85,7 @@ class MermaidParser:
         self.edges = []
         self.subgraphs = {}
         self.direction = None
+        self.unread_lines = []
 
         lines = mermaid_text.strip().split('\n')
         current_subgraph = None
@@ -58,6 +95,10 @@ class MermaidParser:
 
             # Skip empty lines and comments
             if not line or line.startswith('%%'):
+                continue
+
+            # A bare "---" opens or closes Mermaid front matter
+            if line == '---':
                 continue
 
             # Parse flowchart direction
@@ -75,17 +116,18 @@ class MermaidParser:
                 current_subgraph = None
                 continue
 
-            # Parse node definitions and edges
-            if '-->' in line or '---' in line or '<-->' in line:
-                self._parse_edge(line, current_subgraph)
-            elif '[' in line or '(' in line or '{' in line:
-                self._parse_node_definition(line, current_subgraph)
+            # Styling and interaction lines carry no structure
+            if line.split()[0] in _NOT_STRUCTURE:
+                continue
+
+            self._parse_statement(line.rstrip(';'), current_subgraph)
 
         return {
             "nodes": self.nodes,
             "edges": self.edges,
             "subgraphs": self.subgraphs,
             "direction": self.direction,
+            "unread_lines": self.unread_lines,
             "stats": {
                 "node_count": len(self.nodes),
                 "edge_count": len(self.edges),
@@ -114,114 +156,62 @@ class MermaidParser:
             return subgraph_id
         return None
 
-    def _parse_node_definition(self, line: str, current_subgraph: Optional[str] = None):
+    def _define_node(self, node_id: str, label: str, shape: str, current_subgraph: Optional[str]):
+        """Record a node written with a shape; this overrides a bare mention seen earlier."""
+        self.nodes[node_id] = {"label": label, "shape": shape, "subgraph": current_subgraph}
+        if current_subgraph and current_subgraph in self.subgraphs:
+            self.subgraphs[current_subgraph]["nodes"].append(node_id)
+
+    def _parse_statement(self, line: str, current_subgraph: Optional[str] = None):
         """
-        Parse node definition.
+        Read one line: node definitions, links, or both.
 
-        Formats:
-        - Node1[Label]
-        - Node2(Label)
-        - Node3((Label))
-        - Node4[(Label)]
-        - Node5{{Label}}
+        Handles definitions written inside a link (A[x] --> B[(y)]), chains
+        (A --> B --> C), groups (A --> B & C), solid, dotted and thick links,
+        and both label styles (-->|text| and -- text -->). A line that looks
+        like a link but cannot be read in full is kept in unread_lines and
+        contributes no links, rather than inventing components.
         """
-        # Extract node_id and label
-        # Pattern: NodeID followed by shape brackets
-        patterns = [
-            (r'(\w+)\[\[([^\]]+)\]\]', 'subroutine'),  # [[label]]
-            (r'(\w+)\[\(([^\]]+)\)\]', 'cylinder'),    # [(label)]
-            (r'(\w+)\(\(([^\)]+)\)\)', 'circle'),      # ((label))
-            (r'(\w+)\{{([^\}]+)\}}', 'hexagon'),       # {{label}}
-            (r'(\w+)\["([^"]+)"\]', 'rectangle'),      # ["label with special chars"]
-            (r'(\w+)\[([^\]]+)\]', 'rectangle'),       # [label]
-            (r'(\w+)\(([^\)]+)\)', 'rounded'),         # (label)
-        ]
+        # Set pipe labels aside so their text is never read as a node
+        labels: List[str] = []
 
-        for pattern, shape in patterns:
-            match = re.search(pattern, line)
-            if match:
-                node_id = match.group(1)
-                label = match.group(2)
+        def _stash(match):
+            labels.append(match.group(1))
+            return f"|{len(labels) - 1}|"
 
-                # Add node
-                self.nodes[node_id] = {
-                    "label": label,
-                    "shape": shape,
-                    "subgraph": current_subgraph
-                }
+        text = re.sub(r'\|([^|]*)\|', _stash, line)
 
-                # Add to subgraph
-                if current_subgraph and current_subgraph in self.subgraphs:
-                    self.subgraphs[current_subgraph]["nodes"].append(node_id)
+        def _take_node(match):
+            shape = next(name for name in _SHAPE_NAMES if match.group(name) is not None)
+            self._define_node(match.group('id'), match.group(shape), shape.rstrip('_'), current_subgraph)
+            return match.group('id')
 
-                break
-
-    def _parse_edge(self, line: str, current_subgraph: Optional[str] = None):
-        """
-        Parse edge (connection between nodes).
-
-        Formats:
-        - Node1 --> Node2
-        - Node1 --- Node2
-        - Node1 <--> Node2
-        - Node1 -->|Label| Node2
-        - Node1 ---|Label|--- Node2
-        """
-        # Extract edge components
-        # Pattern: Source [edge_type with optional label] Target
-
-        # Try bidirectional first
-        if '<-->' in line:
-            parts = line.split('<-->')
-            if len(parts) == 2:
-                source = parts[0].strip().split()[-1]
-                right = parts[1].strip()
-                label_match = re.match(r'\|([^\|]+)\|', right)
-                label = label_match.group(1) if label_match else None
-                target = right[label_match.end() if label_match else 0:].split()[0]
-                self._add_edge(source, target, label=label, bidirectional=True, current_subgraph=current_subgraph)
-                return
-
-        # Try directed arrow
-        if '-->' in line:
-            # Check for label: -->|Label|
-            label_match = re.search(r'-->\|([^\|]+)\|', line)
-            if label_match:
-                label = label_match.group(1)
-                parts = line.split('-->|')
-                source = parts[0].strip().split()[-1]
-                target_part = parts[1].split('|', 1)[1].strip()
-                target = target_part.split()[0]
-            else:
-                parts = line.split('-->')
-                if len(parts) == 2:
-                    source = parts[0].strip().split()[-1]
-                    target = parts[1].strip().split()[0]
-                    label = None
-                else:
-                    return
-
-            self._add_edge(source, target, label=label, bidirectional=False, current_subgraph=current_subgraph)
+        text, defined = _NODE.subn(_take_node, text)
+        links = list(_LINK.finditer(text))
+        if not links:
+            if not defined and _LINK_LIKE.search(text):
+                self.unread_lines.append(line)
             return
 
-        # Try undirected line
-        if '---' in line:
-            # Check for label: ---|Label| (standard Mermaid), or ---|Label|---
-            label_match = re.search(r'---\|([^\|]+)\|(?:---)?', line)
-            if label_match:
-                label = label_match.group(1)
-                source = line[:label_match.start()].strip().split()[-1]
-                target = line[label_match.end():].strip().split()[0]
-            else:
-                parts = line.split('---')
-                if len(parts) == 2:
-                    source = parts[0].strip().split()[-1]
-                    target = parts[1].strip().split()[0]
-                    label = None
-                else:
-                    return
+        groups, start = [], 0
+        for link in links + [None]:
+            segment = text[start:link.start() if link else len(text)]
+            ids = [re.sub(r':::\w+', '', part).strip() for part in segment.split('&')]
+            if not all(_NODE_ID.fullmatch(i) for i in ids):
+                self.unread_lines.append(line)
+                return
+            groups.append(ids)
+            start = link.end() if link else start
 
-            self._add_edge(source, target, label=label, bidirectional=False, current_subgraph=current_subgraph)
+        for link, sources, targets in zip(links, groups, groups[1:]):
+            label = link.group('t1') or link.group('t2') or link.group('t3')
+            if link.group('pipe') is not None:
+                label = labels[int(link.group('pipe'))]
+            for source in sources:
+                for target in targets:
+                    self._add_edge(source, target, label=label,
+                                   bidirectional=link.group('op').startswith('<'),
+                                   current_subgraph=current_subgraph)
 
     def _add_edge(self, source: str, target: str, label: Optional[str], bidirectional: bool, current_subgraph: Optional[str]):
         """Add edge to graph."""

@@ -34,6 +34,8 @@ Checked in memory on the three keyed reports and a fresh engine run of 21; full 
 
 **Found while checking, not fixed:** `mermaid_parser` does not read node definitions written inside a link. `Internet((Internet)) --> Web[Web Server]` gives components named "Internet((Internet))" and "Web[Web", run through `generate_ground_truth`. `-.->` and `==>` links and `A --> B --> C` chains are dropped, and `A -- text --> B` invents a component "text". The corpus mostly declares nodes first (three dotted links), so tests never saw this.
 
+**Parser fixed, same day:** definitions inside links, chains, `&` groups, dotted, thick and text-labelled links are now read. A line that cannot be read adds no links, is kept in `metadata.unread_lines`, is shown as a warning at the top of the threat model and makes the integrity verdict "doubtful". It does not refuse the run. Compared old and new parse on all 581 `.mmd` files: the corpus diagrams ad002, id001 and on_prem_ad had been missing dotted links and labelling stadium nodes with their brackets; several `detect_fixtures` had been read as broken names. Unreadable lines remain only in generated diagrams under `report/`, built from the earlier misreads. Reports and brain instances made from the affected inputs have not been rebuilt.
+
 **Limits:** four architectures, three or four broad rows each; not yet tested against planted bad reports.
 
 ---
