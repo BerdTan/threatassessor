@@ -4,6 +4,21 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 337 — Netflix's agent sandbox compared with TAsandbox: what changes in SB-2 (2026-12-24)
+
+**Date:** 2026-12-24
+**Status:** Plan only; nothing built. Extends Entries 323, 333.
+
+**Source.** Secondhand: Medium blocked the fetch of the original (netflixtechblog.com, "Isolating, observing and controlling AI agents", 2026-12-15), so this rests on a FOSSWire brief and a write-up in a public blog pull request.
+
+**Where we stand.** Close on the building blocks (bubblewrap, a proxy outside the sandbox, no real credentials inside, one layer among several). Behind on agent identity, central policy and logs, request-level network rules, and above all use: TAsandbox has no caller.
+
+**Decided.** (1) A first real caller comes before more features. (2) Denied hosts are reviewed in batches, not prompted one at a time: they report approval fatigue and ever-growing allowlists. This replaces "a denied host becomes a CB-3 approval request". (3) Few profiles; the command never picks its own network zone (they mostly dropped that). (4) Per-run identity at the proxy comes before method and path rules.
+
+**Alternatives rejected.** TLS interception now (no caller needs it); adopting their design whole (theirs wraps a whole agent; ours runs one command TA did not write).
+
+---
+
 ### Entry 336 — Fix before publishing: the open review findings and the redaction gaps (2026-12-23)
 
 **Date:** 2026-12-23
