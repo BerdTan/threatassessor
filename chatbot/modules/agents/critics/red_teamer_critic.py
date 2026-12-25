@@ -42,7 +42,7 @@ import logging
 from typing import Dict, List, Optional
 from pathlib import Path
 
-from chatbot.modules.agent_framework import CriticAgent, CritiqueScore
+from chatbot.modules.agent_framework import CriticAgent, CritiqueScore, failed_critique
 from chatbot.modules.artifact_extractor import ArtifactSet
 from chatbot.modules.prompt_safety import as_data
 
@@ -474,7 +474,7 @@ REMEMBER: Low score = hard to exploit = GOOD defense (we want this!)
         import time as _t
         logger.info(f"{self.role}: Calling LLM for exploit assessment")
         _wall_start = _t.time()
-        response = self.llm_client.generate(
+        response = self._generate_complete(
             prompt=prompt,
             system_message=self.system_prompt,
             model=self.model,
@@ -496,6 +496,8 @@ REMEMBER: Low score = hard to exploit = GOOD defense (we want this!)
 
         # POST-PROCESSING VALIDATION (4 checks) - Red Team specific
         logger.info(f"{self.role}: Starting post-processing validation")
+        if raw_score.rating == "ERROR":
+            return raw_score  # nothing was judged, so there is nothing to adjust
         validated_score = self._validate_and_adjust(raw_score, ground_truth, tester_critique)
 
         logger.info(f"{self.role}: Critique complete - Score: {validated_score.score}/100 ({validated_score.rating})")
@@ -606,19 +608,9 @@ Adjust your difficulty score accordingly (increase score = easier to exploit).
         # Use parent's JSON parsing (handles markdown blocks, etc.)
         data = self._parse_llm_response(response)
 
-        if not data:
-            # Return default score if parsing failed
-            logger.warning(f"{self.role}: Using default score due to parse failure")
-            return CritiqueScore(
-                role=self.role,
-                score=50,
-                max_score=100,
-                rating="UNKNOWN",
-                breakdown={},
-                gaps=[],
-                strengths=[],
-                improvement_roadmap=[]
-            )
+        if "score" not in data:
+            logger.warning(f"{self.role}: no usable answer; marking the critic as failed")
+            return failed_critique(self.role)
 
         # Build CritiqueScore with full data in breakdown
         breakdown = data.get("breakdown", {})

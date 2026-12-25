@@ -92,6 +92,26 @@ class BaseAgent(ABC):
         """
         pass
 
+    # Largest budget a cut-off answer is retried with
+    _MAX_OUTPUT_TOKENS = 32000
+
+    def _generate_complete(self, **kwargs):
+        """llm_client.generate(), retried once with double the budget if the answer was cut off.
+
+        Spends more only when needed. The returned response carries the usage of both calls.
+        """
+        first = self.llm_client.generate(**kwargs)
+        if getattr(first, "truncated", False) is not True:
+            return first
+        budget = min(2 * (first.max_tokens or kwargs["max_tokens"]), self._MAX_OUTPUT_TOKENS)
+        if budget <= (first.max_tokens or kwargs["max_tokens"]):
+            return first
+        logger.warning("%s: answer cut off at %s tokens; retrying once with %s", self.role, first.max_tokens, budget)
+        second = self.llm_client.generate(**{**kwargs, "max_tokens": budget})
+        for field in ("tokens_used", "prompt_tokens", "completion_tokens", "cost_usd", "latency_seconds"):
+            setattr(second, field, (getattr(second, field, 0) or 0) + (getattr(first, field, 0) or 0))
+        return second
+
     def _parse_llm_response(self, response: Any) -> Dict:
         """
         Parse LLM response into structured data.
@@ -107,6 +127,11 @@ class BaseAgent(ABC):
         Returns:
             Parsed dictionary (empty dict if parsing fails)
         """
+        # A cut-off answer can still contain a complete inner object; never read that as the answer
+        if getattr(response, "truncated", False) is True:
+            logger.warning(f"{self.role}: answer was cut off at the token limit; not using it")
+            return {}
+
         try:
             # Extract content from response
             if hasattr(response, 'content'):

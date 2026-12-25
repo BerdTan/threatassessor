@@ -4,6 +4,18 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 341 — A cut-off critic answer is a failed critic, not a verdict (2026-12-25)
+
+**What:** On a re-run of ad002, id001 and on_prem_ad the Red Team returned score 50 with no gaps and no reasoning, and still lowered confidence. Raw answers showed it had written a full review that was cut off at its 6,000-token cap; the parse failed and a default score was used. The Architect hit its 8,000 cap. Across saved reports 14 critic files were blank, from four different models.
+
+**Decision:** (1) The model client records `finish_reason=length`; a cut-off answer is retried once with double the budget, then treated as failed. (2) Red Team, Purple Team and Blackhat without a usable `score` are rating ERROR with no confidence change, as Tester and Architect already were; ERROR results are not saved, and old blank files are not reused on resume. (3) A model can set `min_output_tokens` in `model_routing.yaml`; Qwen4 gets 16,000.
+
+**Why:** A budget is a ceiling, so raising it for a model that reasons at length costs less than a cut-off call plus a retry.
+
+**Alternatives rejected:** one larger cap for every model (hides which models need it); repairing truncated JSON (would accept half a review as a whole one).
+
+**Checked:** on a copy of id001, Red Team finished at 8,742 completion tokens (score 74, 8 gaps) and Architect at 10,408 (score 59, 9 gaps). One run each; review quality is not benchmarked. Saved reports are not repaired.
+
 ### Entry 340 — First answer keys for FW-J, and what they showed (2026-12-24)
 
 **What:** The author supplied three expected threats each for 03_aws_3tier, 12_microservices and 21_agentic_ai_system (`docs/judge/answer_key/`), saying they had not seen the engine's output. Whether the text was drafted with a model is not yet confirmed. Compared by reading, not by script: 6 of 9 rows covered, 3 partly, 0 missed.

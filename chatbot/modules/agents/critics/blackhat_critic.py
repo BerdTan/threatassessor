@@ -98,7 +98,7 @@ import logging
 from collections import defaultdict
 from typing import Dict, List, Optional, Tuple
 
-from chatbot.modules.agent_framework import CriticAgent, CritiqueScore
+from chatbot.modules.agent_framework import CriticAgent, CritiqueScore, failed_critique
 from chatbot.modules.artifact_extractor import ArtifactSet
 from chatbot.modules.prompt_safety import as_data
 
@@ -430,7 +430,7 @@ class BlackhatCritic(CriticAgent):
         import time as _t
         logger.info("BlackhatCritic: Calling LLM for cross-path chain assessment")
         _wall_start = _t.time()
-        response = self.llm_client.generate(
+        response = self._generate_complete(
             prompt=prompt,
             system_message=self.system_prompt,
             model=self.model,
@@ -512,18 +512,9 @@ class BlackhatCritic(CriticAgent):
         """Parse LLM response into CritiqueScore using parent JSON extractor."""
         data = self._parse_llm_response(response)
 
-        if not data:
-            logger.warning("BlackhatCritic: parse failure — using default score")
-            return CritiqueScore(
-                role=self.role,
-                score=50,
-                max_score=100,
-                rating="UNKNOWN",
-                breakdown={},
-                gaps=[],
-                strengths=[],
-                improvement_roadmap=[],
-            )
+        if "score" not in data:
+            logger.warning("BlackhatCritic: no usable answer; marking the critic as failed")
+            return failed_critique(self.role)
 
         return CritiqueScore(
             role=self.role,

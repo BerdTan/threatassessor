@@ -176,7 +176,37 @@ class LLMResponse:
     completion_tokens: int = 0
     reasoning_tokens: int = 0      # hidden reasoning inside completion_tokens, when the provider reports it
     cost_known: bool = False       # False = no price on file (cost_usd 0.0 means unknown, not free)
+    truncated: bool = False        # the model stopped because it hit max_tokens: the answer is incomplete
+    max_tokens: int = 0            # the output budget actually sent
     metadata: Dict[str, Any] = field(default_factory=dict)
+
+
+# Below this a call is a short helper, not a long answer, and keeps the budget it asked for
+_FLOOR_APPLIES_FROM = 4000
+
+
+def _output_floor(model: str) -> int:
+    """min_output_tokens for this model in policies/model_routing.yaml, else 0.
+
+    A budget is a ceiling: unused tokens are not billed, so a model that reasons at
+    length gets a higher one instead of paying for a cut-off answer and a second call.
+    """
+    try:
+        import yaml
+        path = Path(__file__).resolve().parents[1] / "policies" / "model_routing.yaml"
+        for entry in (yaml.safe_load(path.read_text()).get("tested_models") or {}).values():
+            if entry.get("model_id") == model:
+                return int(entry.get("min_output_tokens") or 0)
+    except Exception as exc:
+        logger.debug("No output floor for %s: %s", model, exc)
+    return 0
+
+
+def _was_truncated(response) -> bool:
+    try:
+        return response.choices[0].finish_reason == "length"
+    except (AttributeError, IndexError):
+        return False
 
 
 @dataclass
@@ -359,6 +389,10 @@ class LLMClient:
         else:
             config = self._get_config(provider)
 
+        effective_model = model or PROVIDER_MODELS.get(provider, {}).get(quality, "")
+        if max_tokens >= _FLOOR_APPLIES_FROM:
+            max_tokens = max(max_tokens, _output_floor(effective_model))
+
         # When the caller passes an explicit model whose prefix belongs to a different
         # provider (e.g. "gemini/..." while primary is hetzner), bypass the primary
         # provider config so its api_base/api_key don't leak into the call.
@@ -429,6 +463,8 @@ class LLMClient:
                 completion_tokens=getattr(_usage, 'completion_tokens', 0) if _usage else 0,
                 cost_usd=0.0,
                 latency_seconds=latency,
+                truncated=_was_truncated(_raw),
+                max_tokens=max_tokens,
                 metadata={"response": _raw},
             )
 
@@ -540,6 +576,8 @@ class LLMClient:
                         latency_seconds=latency,
                         reasoning_tokens=reasoning_tokens,
                         cost_known=cost_known,
+                        truncated=_was_truncated(response),
+                        max_tokens=max_tokens,
                         metadata={"response": response}
                     )
 

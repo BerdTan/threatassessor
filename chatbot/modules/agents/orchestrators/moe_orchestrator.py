@@ -578,7 +578,10 @@ class MoEOrchestrator:
             except Exception:
                 pt_status = "PASS" if pt_score >= 75 else "NEEDS_REVIEW"
 
-            purple_team_result = self._attach_perf(ValidationResult(
+            if purple_team_critique_score.rating == "ERROR":
+                pt_adj = 0.0
+            purple_team_result = self._failed_result("PurpleTeam", purple_team_critique_score) if (
+                purple_team_critique_score.rating == "ERROR") else self._attach_perf(ValidationResult(
                 expert_name="PurpleTeam",
                 validation_status=pt_status,
                 confidence_adjustment=pt_adj,
@@ -601,6 +604,8 @@ class MoEOrchestrator:
                 "adr_coherence_failures": pt_bd.get("adr_coherence_failures", []),
                 "summary_counts": pt_bd.get("summary_counts", {}),
             }
+            if purple_team_critique_score.rating == "ERROR":
+                ground_truth.pop("purple_team_critique", None)   # no findings to pass downstream
             with open(gt_path, "w") as f:
                 json.dump(ground_truth, f, indent=2)
 
@@ -651,7 +656,10 @@ class MoEOrchestrator:
                     bh_adj = -0.05
                     bh_status = "MAJOR_GAPS"
 
-                blackhat_result = self._attach_perf(ValidationResult(
+                if blackhat_critique_score.rating == "ERROR":
+                    bh_adj = 0.0
+                blackhat_result = self._failed_result("Blackhat", blackhat_critique_score) if (
+                    blackhat_critique_score.rating == "ERROR") else self._attach_perf(ValidationResult(
                     expert_name="Blackhat",
                     validation_status=bh_status,
                     confidence_adjustment=bh_adj,
@@ -680,8 +688,9 @@ class MoEOrchestrator:
 
                 # Save 06c_blackhat_critique.json
                 bh_path = report_path / "06c_blackhat_critique.json"
-                with open(bh_path, "w") as f:
-                    json.dump(blackhat_critique_score.to_dict(), f, indent=2)
+                self._save_validation(blackhat_critique_score, bh_path)
+                if blackhat_critique_score.rating == "ERROR":
+                    ground_truth.pop("blackhat_critique", None)
 
                 # Persist blackhat_critique back into ground_truth.json so diagram
                 # generators and future runs can read it without re-running BH
@@ -2183,6 +2192,10 @@ Reply with only the JSON array, no other text.
             with open(path) as f:
                 data = json.load(f)
             if data.get("rating") == "ERROR":   # a placeholder from an old run is not a finished critic
+                return None
+            # Before rating ERROR covered every critic, a failed parse was saved as an empty UNKNOWN result
+            if data.get("rating") == "UNKNOWN" and not any(
+                    data.get(key) for key in ("gaps", "strengths", "reasoning", "breakdown")):
                 return None
             return CritiqueScore(
                 role=data.get("role", ""),

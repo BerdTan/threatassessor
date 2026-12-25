@@ -83,6 +83,15 @@ class CritiqueScore:
 # CRITIC AGENT (Reusable for all 3 roles)
 # ============================================================================
 
+def failed_critique(role: str) -> CritiqueScore:
+    """The result of a critic that never produced a usable answer: no verdict, no confidence change."""
+    return CritiqueScore(
+        role=role, score=0, max_score=100, rating="ERROR", breakdown={}, gaps=[], strengths=[],
+        improvement_roadmap=[],
+        reasoning="CRITIC FAILED: no usable answer (score 0 is a placeholder, not a judgement).",
+    )
+
+
 class CriticAgent(BaseAgent):
     """
     Reusable agent for critique roles.
@@ -207,7 +216,7 @@ class CriticAgent(BaseAgent):
                 # before the JSON; the 4k cap made it fail every time (Entry 285).
                 if "nemotron" in _model_lower:
                     _max_tok = 16000
-                response = self.llm_client.generate(
+                response = self._generate_complete(
                     prompt=_retry_prefix + prompt,
                     system_message=_sys,
                     model=self.model,  # None = use .env config
@@ -241,6 +250,9 @@ class CriticAgent(BaseAgent):
             logger.info(f"{self.role}: Parsed data keys: {list(critique_data.keys()) if critique_data else 'EMPTY'}")
 
             if critique_data:
+                break
+            # Still cut off after the larger budget: asking again the same way only costs more
+            if getattr(response, "truncated", False) is True:
                 break
             if _attempt < _MAX_RETRIES:
                 logger.warning(f"{self.role}: Empty parse on attempt {_attempt+1} — retrying with JSON reminder")

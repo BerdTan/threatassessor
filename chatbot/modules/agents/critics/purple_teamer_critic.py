@@ -105,7 +105,7 @@ import logging
 from collections import defaultdict
 from typing import Dict, List, Optional, Set
 
-from chatbot.modules.agent_framework import CriticAgent, CritiqueScore
+from chatbot.modules.agent_framework import CriticAgent, CritiqueScore, failed_critique
 from chatbot.modules.artifact_extractor import ArtifactSet
 
 logger = logging.getLogger(__name__)
@@ -376,7 +376,7 @@ class PurpleTeamerCritic(CriticAgent):
         import time as _t
         logger.info("PurpleTeamerCritic: Calling LLM")
         _wall_start = _t.time()
-        response = self.llm_client.generate(
+        response = self._generate_complete(
             prompt=prompt,
             system_message=self.system_prompt,
             model=self.model,
@@ -428,12 +428,9 @@ class PurpleTeamerCritic(CriticAgent):
 
     def _parse_response_wrapper(self, response) -> CritiqueScore:
         data = self._parse_llm_response(response)
-        if not data:
-            logger.warning("PurpleTeamerCritic: parse failure — using default score")
-            return CritiqueScore(
-                role=self.role, score=50, max_score=100, rating="UNKNOWN",
-                breakdown={}, gaps=[], strengths=[], improvement_roadmap=[],
-            )
+        if "score" not in data:
+            logger.warning("PurpleTeamerCritic: no usable answer; marking the critic as failed")
+            return failed_critique(self.role)
         return CritiqueScore(
             role=self.role,
             score=data.get("score", 50),
