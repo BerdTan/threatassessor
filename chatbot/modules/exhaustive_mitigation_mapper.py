@@ -168,6 +168,8 @@ ATLAS_TECHNIQUE_CONTROLS = {
                       "description": "External Harms — rate-limit LLM/API calls; monitor for resource abuse"},
     "AML.T0020":     {"control": "training data integrity checks", "dir_category": "prevention",
                       "description": "Poison Training Data — validate training/fine-tuning datasets; hash verification"},
+    "AML.T0070":     {"control": "rag content validation",        "dir_category": "prevention",
+                      "description": "RAG Poisoning — validate and attribute documents before indexing; restrict who can write to the index"},
     "AML.T0018":     {"control": "model integrity monitoring",    "dir_category": "detect",
                       "description": "Manipulate AI Model — monitor model weights/outputs for drift; signed model artefacts"},
     "AML.T0025":     {"control": "dlp",                           "dir_category": "prevention",

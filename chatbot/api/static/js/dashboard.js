@@ -13877,16 +13877,19 @@ class Dashboard {
         let mitreMitigations = {};   // { T1133: ['M1021','M1030',...], ... }
         let mitreNames = {};         // { M1021: 'Restrict Web-Based Content', ... }
         try {
-            const apTechIds = [...new Set(
-                (gt.expected_attack_paths || []).flatMap(ap => ap.techniques || [])
-            )];
+            const apTechIds = [...new Set([
+                ...(gt.expected_attack_paths || []).flatMap(ap => ap.techniques || []),
+                ...(gt.control_recommendations || []).flatMap(c => c.mitre_techniques || c.techniques || []),
+            ])];
             if (apTechIds.length) {
-                const mitResp = await fetch(
-                    `/api/v1/technique-mitigations?technique_ids=${apTechIds.join(',')}`, _nc
-                ).catch(() => null);
-                if (mitResp && mitResp.ok) {
-                    const mitData = await mitResp.json();
-                    mitreMitigations = mitData.mappings || {};
+                // The endpoint takes at most 50 IDs; more used to fail the whole lookup.
+                const batches = [];
+                for (let i = 0; i < apTechIds.length; i += 50) batches.push(apTechIds.slice(i, i + 50));
+                const parts = await Promise.all(batches.map(batch => fetch(
+                    `/api/v1/technique-mitigations?technique_ids=${batch.join(',')}`, _nc
+                ).then(r => r.ok ? r.json() : null).catch(() => null)));
+                if (parts.every(Boolean)) {
+                    mitreMitigations = Object.assign({}, ...parts.map(p => p.mappings || {}));
                     // Collect all unique M-IDs then fetch names in one call
                     const allMids = [...new Set(Object.values(mitreMitigations).flat())];
                     if (allMids.length) {
@@ -14118,7 +14121,7 @@ class Dashboard {
             ((c.mitre_techniques || c.techniques || [])).forEach(tid => {
                 const mids = mitreMitigations[tid] || [];
                 const pair = `${tid}::${ctrlName}`;
-                if (mitreAlignmentChecked.has(pair)) return;
+                if (!mids.length || mitreAlignmentChecked.has(pair)) return;
                 mitreAlignmentChecked.add(pair);
                 const mitreRecommendedNames = mids.map(mid => mitreNames[mid] || '').filter(Boolean);
                 const aligned = mitreRecommendedNames.some(m => _ctrlMatchesMit(ctrlName, m));

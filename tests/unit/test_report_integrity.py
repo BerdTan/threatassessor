@@ -1,0 +1,73 @@
+"""FW-J: the integrity check must reject what cannot be true, and must not
+call a report it cannot fault "good"."""
+import copy
+
+from chatbot.modules.report_integrity import check
+
+CLEAN = {
+    "metadata": {"parsed_nodes": {"A": {}, "B": {}}, "parsed_edges": [{"source": "A", "target": "B"}]},
+    "expected_attack_paths": [{"id": "AP-1", "path": ["A", "B"], "techniques": ["T1190"]}],
+    "control_recommendations": [{"techniques": ["T1190"], "mitigations": ["M1050"], "attack_paths": [0]}],
+}
+
+
+def _with(change):
+    gt = copy.deepcopy(CLEAN)
+    change(gt)
+    return check(gt)
+
+
+def test_clean_report_is_not_called_good():
+    result = check(CLEAN)
+    assert result["verdict"] == "no fault found"
+    assert "whether threats are missing" in result["not_checked"]
+
+
+def test_missing_catalogue_is_not_read_as_invented_ids(monkeypatch):
+    class Empty:
+        techniques = []
+    monkeypatch.setattr("chatbot.modules.report_integrity.get_mitre_helper", lambda: Empty())
+    result = check(CLEAN)
+    assert result["verdict"] == "not checked"
+    assert any("did not load" in n for n in result["not_checked"])
+
+
+def test_one_missing_catalogue_does_not_hide_the_other(monkeypatch):
+    class Empty:
+        techniques = {}
+    monkeypatch.setattr("chatbot.modules.report_integrity.get_atlas_helper", lambda: Empty())
+    r = _with(lambda g: g["expected_attack_paths"][0]["techniques"].extend(["AML.T0051", "T9999"]))
+    assert r["verdict"] == "reject"
+    assert "T9999" in r["reject"][0] and "AML" not in r["reject"][0]
+
+
+def test_invented_id_under_mitre_techniques_is_rejected():
+    r = _with(lambda g: g["control_recommendations"][0].update(mitre_techniques=["T9999"]))
+    assert r["verdict"] == "reject"
+
+
+def test_invented_technique_is_rejected():
+    r = _with(lambda g: g["expected_attack_paths"][0]["techniques"].append("T9999"))
+    assert r["verdict"] == "reject"
+
+
+def test_invented_mitigation_is_rejected():
+    r = _with(lambda g: g["control_recommendations"][0].update(mitigations=["M9999"]))
+    assert r["verdict"] == "reject"
+
+
+def test_path_step_without_an_edge_is_rejected():
+    r = _with(lambda g: g.update(metadata={"parsed_nodes": {"A": {}, "B": {}, "C": {}},
+                                           "parsed_edges": [{"source": "A", "target": "C"}]}))
+    assert r["verdict"] == "reject"
+
+
+def test_reference_to_a_missing_path_is_rejected():
+    r = _with(lambda g: g["control_recommendations"][0].update(attack_paths=[5]))
+    assert r["verdict"] == "reject"
+    assert check(CLEAN, sm={"action_plan": [{"action": "close AP-7"}]})["verdict"] == "reject"
+
+
+def test_unbacked_controls_are_doubtful():
+    r = _with(lambda g: g["control_recommendations"][0].update(mitigations=["M1053"]))
+    assert r["verdict"] == "doubtful"

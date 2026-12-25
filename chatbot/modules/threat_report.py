@@ -12,6 +12,7 @@ Report Formats:
 
 import json
 import logging
+import re
 from typing import Dict, List, Optional
 from datetime import datetime
 from pathlib import Path
@@ -1730,6 +1731,48 @@ def save_report(report: str, output_path: str, format_type: str = "md"):
     return output_path
 
 
+def _unpathed_components(ground_truth: Dict) -> List[str]:
+    """List diagram components that no attack path goes through, so none drops silently."""
+    nodes = ground_truth.get("metadata", {}).get("parsed_nodes", {})
+    paths = ground_truth.get("expected_attack_paths", [])
+    pathed = {n for ap in paths for n in ap.get("path", [])}
+    missing = [n for n in nodes if n not in pathed]
+    if not missing:
+        return []
+    lines = [
+        "---\n",
+        "## Components in no attack path\n",
+        f"Components in none of the {len(paths)} attack path(s) above: {len(missing)} of "
+        f"{len(nodes)}. That is not a finding that they are safe: "
+        "paths are deduplicated and capped. Check them by hand.\n",
+    ]
+    lines.extend(f"- `{n}` ({nodes[n].get('label', n)})" for n in missing)
+    lines.append("")
+    return lines
+
+
+_QUERIED_DB = re.compile(r"database|\bdb\b|db\b|\brds\b|sql|postgres")
+_NOT_QUERIED_DB = re.compile(r"vector|tool|cache|session")
+
+
+def _injection_check(ap: Dict, ground_truth: Dict) -> str:
+    """Name SQL/query injection on a hop into a database. ATT&CK has no technique of its own for it."""
+    path = ap.get("path", [])
+    if len(path) < 2:
+        return ""
+    nodes = ground_truth.get("metadata", {}).get("parsed_nodes", {})
+    source, target = path[-2], path[-1]
+    node = nodes.get(target, {})
+    name = f"{target} {node.get('label', '')}".lower()
+    if not _QUERIED_DB.search(name) or _NOT_QUERIED_DB.search(name):
+        return ""
+    return (
+        f"**Check for SQL or query injection:** `{source}` reaches `{target}`. "
+        "ATT&CK has no separate technique for this (it is usually filed under T1190). "
+        "The diagram does not show how queries are built.\n"
+    )
+
+
 def generate_threat_model_report(ground_truth: Dict) -> str:
     """
     Generate 09_threat_model.md.
@@ -1815,6 +1858,16 @@ def generate_threat_model_report(ground_truth: Dict) -> str:
         f"The implementation schedule is in the [Action Plan](03_action_plan.md).\n"
     )
 
+    unread = ground_truth.get("metadata", {}).get("unread_lines") or []
+    if unread:
+        lines.append(
+            f"> **Warning: {len(unread)} line(s) of the diagram could not be read.** "
+            "What was on them is missing from this analysis. Fix the diagram and run it again.\n"
+        )
+        # Diagram text is untrusted: a backtick would end the code span and let a link or image render
+        lines.extend("- `" + line.replace("`", "'")[:200] + "`" for line in unread[:10])
+        lines.append("")
+
     # --- Per-AP sections ---
     lines.append("---\n")
 
@@ -1895,6 +1948,10 @@ def generate_threat_model_report(ground_truth: Dict) -> str:
                 f"not user behavioural baselines.\n"
             )
 
+        injection = _injection_check(ap, ground_truth)
+        if injection:
+            lines.append(injection)
+
         # ATLAS AI-specific techniques — surface in narrative if present on this path
         ap_techs = ap.get("techniques", [])
         atlas_on_path = [t for t in ap_techs if t.startswith("AML.")]
@@ -1931,6 +1988,8 @@ def generate_threat_model_report(ground_truth: Dict) -> str:
                 f"**Decision record:** {adr_links}\n"
             )
         lines.append("")
+
+    lines.extend(_unpathed_components(ground_truth))
 
     # --- Blackhat section ---
     if blackhat:

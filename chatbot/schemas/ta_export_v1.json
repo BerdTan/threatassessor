@@ -603,6 +603,18 @@
           ],
           "default": null,
           "title": "Overall"
+        },
+        "integrity": {
+          "anyOf": [
+            {
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Integrity"
         }
       },
       "title": "TATBSection",

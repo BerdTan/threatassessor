@@ -12,11 +12,11 @@ import os
 import re
 import sys
 import argparse
-import urllib.request
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[4]
-sys.path.insert(0, str(REPO))
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
 
 # ─── Colour helpers ──────────────────────────────────────────────────────────
 
@@ -213,7 +213,7 @@ def score_ttp(gt, moe, mitre_mits, mit_names):
             else:
                 # Fallback: name/synonym matching (catches controls with empty mitigations field)
                 names = [mit_names.get(mid, "") for mid in mitre_mids_for_t]
-                if ctrl_mids or any(_ctrl_matches(ctrl_name, n) for n in names if n):
+                if any(_ctrl_matches(ctrl_name, n) for n in names if n):
                     aligned += 1
                 else:
                     mismatches.append({"technique": tid, "control": c.get("control"),
@@ -349,19 +349,56 @@ def score_plan(gt, sm):
 # ─── MITRE fetch ─────────────────────────────────────────────────────────────
 
 def fetch_mitre(tech_ids):
+    """Read in process: the old HTTP call took at most 50 IDs (the corpus has
+    more) and silently fell back to a neutral 50%."""
     if not tech_ids:
         return {}, {}
     try:
-        url  = f"http://localhost:8000/api/v1/technique-mitigations?technique_ids={','.join(tech_ids)}"
-        mits = json.loads(urllib.request.urlopen(url, timeout=5).read()).get("mappings", {})
-        all_mids = list({m for ml in mits.values() for m in ml})
-        if not all_mids: return mits, {}
-        url2  = f"http://localhost:8000/api/v1/mitigations?mitigation_ids={','.join(all_mids)}"
-        names = json.loads(urllib.request.urlopen(url2, timeout=5).read()).get("mitigations", {})
-        return mits, names
+        from chatbot.modules.report_integrity import mitre_maps
+        return mitre_maps(tech_ids)
     except Exception as e:
-        print(grey(f"  MITRE fetch unavailable ({e}) — alignment uses 50% neutral"), file=sys.stderr)
+        print(grey(f"  MITRE data unavailable ({e}) — alignment uses 50% neutral"), file=sys.stderr)
         return {}, {}
+
+
+def mitre_ids(gt):
+    """Every technique whose mitigations the alignment signal needs: those on
+    attack paths and those the controls claim."""
+    ids = {t for ap in gt.get("expected_attack_paths", []) for t in ap.get("techniques", [])}
+    ids |= {t for c in gt.get("control_recommendations", [])
+            for t in (c.get("mitre_techniques") or c.get("techniques") or [])}
+    return sorted(ids)
+
+
+def integrity(gt, moe, sm):
+    """The integrity verdict. A failure here must not take the scores with it."""
+    try:
+        from chatbot.modules.report_integrity import check
+        return check(gt, moe, sm)
+    except Exception as e:
+        return {"verdict": "not checked", "reject": [], "doubtful": [], "facts": {},
+                "not_checked": [f"everything: the check failed ({type(e).__name__})"]}
+
+
+def score_report(report_dir):
+    """All four scores plus the integrity verdict for one report directory."""
+    report_dir = Path(report_dir)
+
+    def _load(name):
+        p = report_dir / name
+        return json.loads(p.read_text()) if p.exists() else None
+
+    gt  = _load("ground_truth.json")
+    gov = _load("governance_signals.json")
+    moe = _load("07_moe_orchestrator.json")
+    sm  = _load("08_scrum_master.json")
+    mits, names = fetch_mitre(mitre_ids(gt))
+    subs = {"threat": score_threat(gt), "ttp": score_ttp(gt, moe, mits, names),
+            "risk": score_risk(gt, gov), "plan": score_plan(gt, sm)}
+    row = {k: v.get("score") for k, v in subs.items()}
+    valid = [v for v in row.values() if v is not None]
+    return {"name": report_dir.name, "overall": round(sum(valid) / len(valid)) if valid else None,
+            **row, "integrity": integrity(gt, moe, sm)}
 
 
 # ─── Rendering ───────────────────────────────────────────────────────────────
@@ -427,20 +464,21 @@ def main():
     sm  = _load("08_scrum_master.json")
 
     # Fetch MITRE data
-    tech_ids = list({t for ap in gt.get("expected_attack_paths", []) for t in ap.get("techniques", [])})
-    mitre_mits, mit_names = fetch_mitre(tech_ids)
+    mitre_mits, mit_names = fetch_mitre(mitre_ids(gt))
 
     # Score
     t_s = score_threat(gt)
     ttp = score_ttp(gt, moe, mitre_mits, mit_names)
     r_s = score_risk(gt, gov)
     p_s = score_plan(gt, sm)
+    integ = integrity(gt, moe, sm)
     valid = [s["score"] for s in [t_s, ttp, r_s, p_s] if isinstance(s,dict) and s.get("score") is not None]
     overall = round(sum(valid)/len(valid)) if valid else None
 
     if args.json:
         print(json.dumps({"arch": arch_dir.name, "overall": overall,
-                          "threat": t_s, "ttp": ttp, "risk": r_s, "plan": p_s}, indent=2, default=str))
+                          "threat": t_s, "ttp": ttp, "risk": r_s, "plan": p_s,
+                          "integrity": integ}, indent=2, default=str))
         return
 
     # ── Header ───────────────────────────────────────────────────────────────
@@ -454,6 +492,18 @@ def main():
     print(bold(f"🧪 TATB Scorecard — {arch_dir.name}"))
     print(f"  Data: gt+{avail_str}   Overall: {col(str(overall) if overall is not None else 'N/A')}/100"
           f"  {col(band_label(overall))}  {score_bar(overall, 30)}")
+    print(grey("  ─" * 36))
+
+    tone = {"reject": red, "doubtful": amber}.get(integ["verdict"], grey)
+    print(f"  Integrity: {tone(integ['verdict'].upper())}")
+    for why in integ["reject"] + integ["doubtful"]:
+        print(tone(f"     ✗ {why}"))
+    facts = integ["facts"]
+    if facts.get("control_claims"):
+        print(grey(f"     control claims without MITRE backing: "
+                   f"{facts['control_claims_unbacked']}/{facts['control_claims']}"))
+    print(grey(f"     not checked: {'; '.join(integ['not_checked'])}"))
+    print(grey("     The scores below count shape, not truth."))
     print(grey("  ─" * 36))
 
     # ── Threat-Relevant ───────────────────────────────────────────────────────

@@ -420,7 +420,7 @@ def _run_tatb_delta(arch: str, critic_name: str):
     print(f"  Running TATB on {arch} (this takes ~3s)...")
     try:
         r = subprocess.run(
-            ["python3", str(ROOT / ".claude/skills/tatb-score/scripts/tatb_score.py"), arch],
+            ["python3", str(ROOT / ".claude/skills/tatb-score/scripts/tatb-score.py"), arch],
             capture_output=True, text=True, timeout=30, cwd=str(ROOT),
         )
         if r.returncode == 0:

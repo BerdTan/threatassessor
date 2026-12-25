@@ -7,11 +7,15 @@ Registered first (before generic adapters) so .mmd is always claimed by this ada
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 from typing import Tuple, List
 
 from chatbot.adapters.base import ArchEdge, ArchitectureGraph, ArchNode, BaseAdapter, NodeType, _safe_id
 from chatbot.adapters.registry import register
+
+
+logger = logging.getLogger(__name__)
 
 
 def _shape_to_node_type(shape: str) -> NodeType:
@@ -35,6 +39,7 @@ class MermaidAdapter(BaseAdapter):
         if isinstance(content, bytes):
             content = content.decode("utf-8", errors="replace")
 
+        unread, failed = [], False
         try:
             from chatbot.modules.ground_truth_generator import parse_mermaid_file
             import tempfile, os
@@ -45,6 +50,7 @@ class MermaidAdapter(BaseAdapter):
                 parsed = parse_mermaid_file(tmp_path)
             finally:
                 os.unlink(tmp_path)
+            unread = parsed.get("unread_lines", [])
 
             nodes = [
                 ArchNode(
@@ -63,10 +69,12 @@ class MermaidAdapter(BaseAdapter):
                 )
                 for e in parsed.get("edges", [])
             ]
-        except Exception:
-            # Minimal fallback: single node
-            nodes = [ArchNode(id="arch", label=Path(filename).stem or "architecture", node_type="service", provenance="adapter")]
-            edges = []
+        except Exception as exc:
+            # A total failure must not look like a read: no invented component, fidelity 0
+            logger.warning("Mermaid adapter could not parse %s (%s)", filename, type(exc).__name__)
+            nodes, edges = [], []
+            unread = [f"the diagram could not be parsed ({type(exc).__name__})"]
+            failed = True
 
         title = Path(filename).stem or "mermaid"
         return ArchitectureGraph(
@@ -74,13 +82,15 @@ class MermaidAdapter(BaseAdapter):
             nodes=nodes,
             edges=edges,
             source_format="mmd",
-            fidelity=1.0,
+            fidelity=0.0 if failed else 0.5 if unread else 1.0,  # 0.5: known to be partial, amount unknown
+            unread_lines=unread,
             source_component_count=len(nodes),
             source_trust="verified",
             adapter_metadata={
                 "filename": filename,
                 "node_count": len(nodes),
                 "edge_count": len(edges),
+                "unread_lines": unread[:10],
             },
         )
 

@@ -80,6 +80,8 @@ class ArchitectureGraph(BaseModel):
     source_trust: SourceTrust = "unverified"
     # Engine Item 10.1: pipeline mode that analyzed this graph (set post-routing)
     pipeline_mode: Optional[str] = None
+    # Source lines the adapter could not read: whatever was on them is missing from nodes/edges
+    unread_lines: List[str] = Field(default_factory=list)
 
     def to_mmd(self) -> str:
         """Emit a valid Mermaid flowchart LR diagram from this graph."""
@@ -97,6 +99,8 @@ class ArchitectureGraph(BaseModel):
             else:
                 arrow = "-->"
             lines.append(f"    {src} {arrow} {tgt}")
+        # Comments Mermaid ignores and TA's parser reads back, so the report still warns
+        lines.extend(f"    %% ta-unread: {' '.join(line.split())[:200]}" for line in self.unread_lines)
         return "\n".join(lines)
 
     def to_architecture_data(self) -> Dict:

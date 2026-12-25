@@ -49,11 +49,11 @@ _RAPIDS_SEVERITY_ORDER = [
 
 
 def _top_rapids_categories(rapids: Dict, n: int = 2) -> List[str]:
-    """Return the top-n RAPIDS categories by risk_score."""
+    """Return the top-n RAPIDS categories by score ("risk", or "risk_score" in older files)."""
     scored = [
-        (cat, v.get("risk_score", 0))
+        (cat, v.get("risk", v.get("risk_score")) or 0)
         for cat, v in rapids.items()
-        if isinstance(v, dict) and "risk_score" in v
+        if isinstance(v, dict) and ("risk" in v or "risk_score" in v)
     ]
     return [cat for cat, _ in sorted(scored, key=lambda x: x[1], reverse=True)[:n]]
 

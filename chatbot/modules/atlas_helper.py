@@ -251,6 +251,7 @@ class AtlasHelper:
             ],
             "vector_db": [
                 "AML.T0020",     # Poison Training Data
+                "AML.T0070",     # RAG Poisoning (retrieved content, not training data)
                 "AML.T0018",     # Backdoor ML Model
                 "AML.T0025",     # Exfiltration via Cyber Means
                 "AML.T0024",     # Exfiltration via ML Model

@@ -4,6 +4,7 @@ Reports API Routes
 Endpoints for accessing generated analysis reports.
 """
 
+import logging
 import datetime
 import io
 import json
@@ -1763,11 +1764,10 @@ async def get_tatb_corpus():
       }
 
     Scoring is computed server-side using the same logic as /tatb-score CLI.
-    MITRE alignment requires API server to be running on localhost:8000 (self-call).
+    MITRE data is read in process.
     No auth required — read-only diagnostic data.
     """
     import sys as _sys
-    import urllib.request as _urllib_req
 
     report_base = get_report_dir()
     if not report_base.exists():
@@ -1795,8 +1795,7 @@ async def get_tatb_corpus():
         try:
             gt = json.loads((ad / "ground_truth.json").read_text())
             gt_cache[ad.name] = gt
-            for ap in gt.get("expected_attack_paths", []):
-                all_tech_ids.update(ap.get("techniques", []))
+            all_tech_ids.update(_mod.mitre_ids(gt))
         except Exception:
             pass
 
@@ -2301,19 +2300,17 @@ async def export_assessment(
     try:
         from chatbot.modules.ta_exporter import build_export, save_export
 
-        # Fetch TATB scores for this arch (best-effort)
+        # TATB scores and integrity verdict for this arch (best-effort)
         tatb_scores = None
         try:
             import importlib.util as _ilu
-            _skill_path = Path(__file__).parent.parent.parent / ".claude" / "skills" / "tatb-score" / "scripts" / "tatb_score.py"
-            if _skill_path.exists():
-                spec = _ilu.spec_from_file_location("tatb_score_skill", _skill_path)
-                mod  = _ilu.module_from_spec(spec)
-                spec.loader.exec_module(mod)
-                rows = mod.compute_corpus(str(report_dir.parent))
-                tatb_scores = {"architectures": [r.__dict__ if hasattr(r, "__dict__") else dict(r) for r in rows]}
-        except Exception:
-            pass
+            _skill_path = Path(__file__).parents[3] / ".claude/skills/tatb-score/scripts/tatb-score.py"
+            spec = _ilu.spec_from_file_location("tatb_score_skill", _skill_path)
+            mod  = _ilu.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            tatb_scores = {"architectures": [{**mod.score_report(report_dir), "name": architecture_name}]}
+        except Exception as exc:
+            logging.getLogger(__name__).warning("export: tatb scoring failed (non-fatal): %s", exc)
 
         if save:
             out_path = save_export(architecture_name, report_dir, tatb_scores)

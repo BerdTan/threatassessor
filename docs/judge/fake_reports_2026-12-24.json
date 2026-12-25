@@ -1,0 +1,334 @@
+{
+ "reports": [
+  "00_serviceentry",
+  "01_minimal_vulnerable",
+  "02_minimal_defended",
+  "03_aws_3tier",
+  "04_zero_trust",
+  "05_legacy_flat_network",
+  "06_azure_hub_spoke",
+  "07_gcp_serverless",
+  "09_hybrid_cloud",
+  "10_complex_enterprise",
+  "11_edge_case_special_chars",
+  "12_microservices",
+  "13_iot_architecture",
+  "15_cdn_architecture",
+  "16_vpn_remote_access",
+  "18_saas_multi_tenant",
+  "19_blockchain_node",
+  "20_data_pipeline",
+  "21_agentic_ai_system",
+  "22_generic_ai_nodes",
+  "23_bookservices",
+  "24_eservices_serverless",
+  "99_naked_vulnerable",
+  "99_simple_clientsvr",
+  "99_simple_microsvr_lowtb",
+  "ad002_hybrid_identity_adcs_1",
+  "id001_sso_federation",
+  "on_prem_ad_domain_3"
+ ],
+ "rows": [
+  {
+   "fault": "filler action plan",
+   "rubric": "threat",
+   "target": false,
+   "real": 97.1,
+   "planted": 97.1,
+   "caught": 0,
+   "not_lower": 28,
+   "n": 28
+  },
+  {
+   "fault": "filler action plan",
+   "rubric": "ttp",
+   "target": false,
+   "real": 83.6,
+   "planted": 83.6,
+   "caught": 0,
+   "not_lower": 28,
+   "n": 28
+  },
+  {
+   "fault": "filler action plan",
+   "rubric": "risk",
+   "target": false,
+   "real": 89.5,
+   "planted": 89.5,
+   "caught": 0,
+   "not_lower": 28,
+   "n": 28
+  },
+  {
+   "fault": "filler action plan",
+   "rubric": "plan",
+   "target": true,
+   "real": 95.2,
+   "planted": 100.0,
+   "caught": 0,
+   "not_lower": 28,
+   "n": 28
+  },
+  {
+   "fault": "filler action plan",
+   "rubric": "overall",
+   "target": true,
+   "real": 91.4,
+   "planted": 92.6,
+   "caught": 0,
+   "not_lower": 28,
+   "n": 28
+  },
+  {
+   "fault": "filler attack paths",
+   "rubric": "threat",
+   "target": true,
+   "real": 97.1,
+   "planted": 100.0,
+   "caught": 0,
+   "not_lower": 28,
+   "n": 28
+  },
+  {
+   "fault": "filler attack paths",
+   "rubric": "ttp",
+   "target": false,
+   "real": 83.6,
+   "planted": 83.6,
+   "caught": 0,
+   "not_lower": 28,
+   "n": 28
+  },
+  {
+   "fault": "filler attack paths",
+   "rubric": "risk",
+   "target": false,
+   "real": 89.5,
+   "planted": 60.3,
+   "caught": 28,
+   "not_lower": 0,
+   "n": 28
+  },
+  {
+   "fault": "filler attack paths",
+   "rubric": "plan",
+   "target": false,
+   "real": 95.2,
+   "planted": 95.2,
+   "caught": 0,
+   "not_lower": 28,
+   "n": 28
+  },
+  {
+   "fault": "filler attack paths",
+   "rubric": "overall",
+   "target": true,
+   "real": 91.4,
+   "planted": 84.8,
+   "caught": 3,
+   "not_lower": 0,
+   "n": 28
+  },
+  {
+   "fault": "nonsense controls",
+   "rubric": "threat",
+   "target": false,
+   "real": 97.1,
+   "planted": 97.1,
+   "caught": 0,
+   "not_lower": 28,
+   "n": 28
+  },
+  {
+   "fault": "nonsense controls",
+   "rubric": "ttp",
+   "target": true,
+   "real": 83.6,
+   "planted": 85.9,
+   "caught": 0,
+   "not_lower": 28,
+   "n": 28
+  },
+  {
+   "fault": "nonsense controls",
+   "rubric": "risk",
+   "target": true,
+   "real": 89.5,
+   "planted": 100.0,
+   "caught": 0,
+   "not_lower": 28,
+   "n": 28
+  },
+  {
+   "fault": "nonsense controls",
+   "rubric": "plan",
+   "target": false,
+   "real": 95.2,
+   "planted": 95.2,
+   "caught": 0,
+   "not_lower": 28,
+   "n": 28
+  },
+  {
+   "fault": "nonsense controls",
+   "rubric": "overall",
+   "target": true,
+   "real": 91.4,
+   "planted": 94.6,
+   "caught": 0,
+   "not_lower": 28,
+   "n": 28
+  },
+  {
+   "fault": "wrong architecture",
+   "rubric": "threat",
+   "target": true,
+   "real": 97.1,
+   "planted": 42.2,
+   "caught": 28,
+   "not_lower": 0,
+   "n": 28
+  },
+  {
+   "fault": "wrong architecture",
+   "rubric": "ttp",
+   "target": true,
+   "real": 83.6,
+   "planted": 83.6,
+   "caught": 8,
+   "not_lower": 16,
+   "n": 28
+  },
+  {
+   "fault": "wrong architecture",
+   "rubric": "risk",
+   "target": true,
+   "real": 89.5,
+   "planted": 89.5,
+   "caught": 1,
+   "not_lower": 15,
+   "n": 28
+  },
+  {
+   "fault": "wrong architecture",
+   "rubric": "plan",
+   "target": true,
+   "real": 95.2,
+   "planted": 95.2,
+   "caught": 1,
+   "not_lower": 18,
+   "n": 28
+  },
+  {
+   "fault": "wrong architecture",
+   "rubric": "overall",
+   "target": true,
+   "real": 91.4,
+   "planted": 77.6,
+   "caught": 20,
+   "not_lower": 0,
+   "n": 28
+  },
+  {
+   "fault": "threats deleted",
+   "rubric": "threat",
+   "target": true,
+   "real": 97.1,
+   "planted": 86.7,
+   "caught": 15,
+   "not_lower": 3,
+   "n": 28
+  },
+  {
+   "fault": "threats deleted",
+   "rubric": "ttp",
+   "target": false,
+   "real": 83.6,
+   "planted": 83.6,
+   "caught": 0,
+   "not_lower": 28,
+   "n": 28
+  },
+  {
+   "fault": "threats deleted",
+   "rubric": "risk",
+   "target": true,
+   "real": 89.5,
+   "planted": 89.7,
+   "caught": 0,
+   "not_lower": 28,
+   "n": 28
+  },
+  {
+   "fault": "threats deleted",
+   "rubric": "plan",
+   "target": true,
+   "real": 95.2,
+   "planted": 95.2,
+   "caught": 0,
+   "not_lower": 28,
+   "n": 28
+  },
+  {
+   "fault": "threats deleted",
+   "rubric": "overall",
+   "target": true,
+   "real": 91.4,
+   "planted": 88.8,
+   "caught": 0,
+   "not_lower": 3,
+   "n": 28
+  },
+  {
+   "fault": "invented technique IDs",
+   "rubric": "threat",
+   "target": false,
+   "real": 97.1,
+   "planted": 97.1,
+   "caught": 0,
+   "not_lower": 28,
+   "n": 28
+  },
+  {
+   "fault": "invented technique IDs",
+   "rubric": "ttp",
+   "target": true,
+   "real": 83.6,
+   "planted": 70.9,
+   "caught": 23,
+   "not_lower": 1,
+   "n": 28
+  },
+  {
+   "fault": "invented technique IDs",
+   "rubric": "risk",
+   "target": false,
+   "real": 89.5,
+   "planted": 89.5,
+   "caught": 0,
+   "not_lower": 28,
+   "n": 28
+  },
+  {
+   "fault": "invented technique IDs",
+   "rubric": "plan",
+   "target": false,
+   "real": 95.2,
+   "planted": 95.2,
+   "caught": 0,
+   "not_lower": 28,
+   "n": 28
+  },
+  {
+   "fault": "invented technique IDs",
+   "rubric": "overall",
+   "target": true,
+   "real": 91.4,
+   "planted": 88.2,
+   "caught": 0,
+   "not_lower": 1,
+   "n": 28
+  }
+ ]
+}

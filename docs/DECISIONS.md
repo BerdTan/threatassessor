@@ -4,6 +4,101 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 340 — First answer keys for FW-J, and what they showed (2026-12-24)
+
+**What:** The author supplied three expected threats each for 03_aws_3tier, 12_microservices and 21_agentic_ai_system (`docs/judge/answer_key/`), saying they had not seen the engine's output. Whether the text was drafted with a model is not yet confirmed. Compared by reading, not by script: 6 of 9 rows covered, 3 partly, 0 missed.
+
+**Found in the reports while comparing** (the integrity check does not look for either):
+- Parallel siblings drop out. App2 is in none of the 03 documents; OpenAI and LocalLLM are in no path, threat model or action plan for 21.
+- The threat model labels every target "Low-sensitivity asset (public-facing)", including databases in private subnets (`narrative_enricher.py:39` holds the label; cause not investigated).
+
+**Provenance:** the author wrote the keys with a different AI model and external references, so they are a reviewed second opinion, not independent human judgement.
+
+**Causes, checked in code (nothing fixed yet):**
+- Label: `narrative_enricher.py` reads `risk_score` from `rapids_assessment`, whose key is `risk`, so every target comes out "low" (126 of 126 threat-model targets). Renaming the key is not enough: the score is per architecture, so every target would share one label.
+- Siblings: `rank_and_deduplicate_paths` keeps one path per entry/target pattern, then adds one per uncovered target up to `top_n * 3`. 21 stops at exactly 15 paths. Across 22 reports with paths, 12 have a component in no path (45 of 259; rough count, some may be unreachable by design).
+- Retrieval poisoning: `atlas_helper.py` maps `vector_db` to AML.T0020 (training data); AML.T0070 (RAG Poisoning) is in the local ATLAS data and no module uses it.
+
+**Order proposed:** label from the target's role and placement (else "unknown"); list every component that has no path; map retrieval stores to AML.T0070 and name SQL injection on app-to-database hops. Keep one architecture out of the fitting.
+
+**Fixed, same day:**
+- Target label now comes from the node's name and shape ("data store", "name indicates payment...", or "not stated"), never "low", and is recomputed for saved reports. The same `risk`/`risk_score` misread had also emptied the threat model builder's top categories and fixed the impact sentence to the first two categories.
+- The threat model lists every component in no attack path. The 15-path cap and deduplication are unchanged.
+- Vector, embedding and document stores map to AML.T0070 with the "rag content validation" control; a hop into a queried database gets a "check for SQL or query injection" line (a prompt to check, not a finding).
+
+Checked in memory on the three keyed reports and a fresh engine run of 21; full tests show only the two earlier failures. Saved reports on disk are unchanged until regenerated. `06_azure_hub_spoke` has a blank key, held out.
+
+**Held-out result (06_azure_hub_spoke, same authorship):** 0 covered, 3 partly, 1 missed. VPN is missed because `mermaid_parser._parse_edge` mishandles `---|label|`: the VPN to Firewall link is lost and a phantom "|Remote" component appears. Same in 19_blockchain_node (2 of 38 diagrams). App2 has no path because of deduplication. Neither is fixed. The integrity check did not look for either.
+
+**Parser fixed after that result:** labelled links (`---|x|`, `<-->|x|`) now join the two named nodes; no corpus diagram yields a phantom component. VPN is still in no path: the link is read, but VPN is not treated as an entry point.
+
+**Found while checking, not fixed:** `mermaid_parser` does not read node definitions written inside a link. `Internet((Internet)) --> Web[Web Server]` gives components named "Internet((Internet))" and "Web[Web", run through `generate_ground_truth`. `-.->` and `==>` links and `A --> B --> C` chains are dropped, and `A -- text --> B` invents a component "text". The corpus mostly declares nodes first (three dotted links), so tests never saw this.
+
+**Parser fixed, same day:** definitions inside links, chains, `&` groups, dotted, thick and text-labelled links are now read. A line that cannot be read adds no links, is kept in `metadata.unread_lines`, is shown as a warning at the top of the threat model and makes the integrity verdict "doubtful". It does not refuse the run. Compared old and new parse on all 581 `.mmd` files: the corpus diagrams ad002, id001 and on_prem_ad had been missing dotted links and labelling stadium nodes with their brackets; several `detect_fixtures` had been read as broken names. Unreadable lines remain only in generated diagrams under `report/`, built from the earlier misreads. Reports and brain instances made from the affected inputs have not been rebuilt.
+
+**Code review of the branch:** the parser rewrite could stall on one short line (`A -- ` plus 2,000 spaces took 14 s), and pipes in labels, text on links, `--x` links, repeated shapes and names starting `graph` were still read wrongly, some silently. All fixed: every pattern is bounded, lines over 10,000 characters are reported unread, and a label is consumed before anything inside it is read. `/regen-reports` now applies the new label to saved reports. A second review found more silent losses (hyphenated style classes, components named `title` or `direction`, labels over 2,000 characters, `@{}` shapes, statements on the header line) and unescaped diagram text in the report warning; fixed, and the TA-SIP adapter now passes unread lines on with lower fidelity. Those last fixes had no review of their own. Not fixed: the dashboard's TTP rule.
+
+**Third review:** nine findings. The claim above that the adapter passes unread lines on was not true in effect: upload and crawl rebuild the diagram from the parsed graph, so the list never reached the report. It now travels as `%% ta-unread:` comments that the parser reads back. Also fixed: an `accDescr` block, an unclosed `---` or a one-line `accDescr` with a brace could swallow the whole diagram; header-line definitions, `accTitle:` and the `A>label]` shape were lost or invented (the last had left queue names out of rebuilt Terraform diagrams); an adapter that failed to parse returned one invented component at full fidelity. Backstop: a diagram with text but no component is reported. It does not catch a partial loss. Left: a node shared by two subgraphs may be placed in the wrong one; a composite crawl labels the 0.5 score "node coverage"; a bare name alone on a line is still not read as a component.
+
+**Limits:** four architectures, three or four broad rows each; not yet tested against planted bad reports.
+
+---
+
+### Entry 339 — An integrity check beside TATB: prove what is wrong, do not score what is good (2026-12-24)
+
+**Date:** 2026-12-24
+**Status:** Built and tested; not reviewed independently. Shows, does not block.
+
+**Decided.** `chatbot/modules/report_integrity.py` checks a report against the diagram's edges and the ATT&CK/ATLAS catalogue: `reject`, `doubtful` or `no fault found` (never "good"), shown by `/tatb-score` and carried in the export bundle. Thresholds were set from the 28 real reports.
+
+**Measured** (`scripts/judge/fake_reports.py`, `docs/judge/fake_reports_2026-12-24_after.json`). Real reports flagged 0 of 28. Flagged: nonsense controls, wrong architecture, invented IDs 28; reordered paths 27; threats deleted 26; filler paths 23; borrowed review 12. **Flagged 0:** careful deletion, fluent generic plan, a control listing every mitigation ID, filler action plan. The harder faults were written after the checks, by the same author.
+
+**Also fixed.** Any mitigation ID no longer counts as MITRE alignment (nonsense controls 85.9 to 55.9 on TTP-Accurate, real 83.6 unchanged). The scorer read MITRE data over HTTP with a 50-ID limit, so the corpus view likely fell to a neutral 50%; it now reads in process. Export and critic-gym pointed at a file that did not exist.
+
+**Seen.** Many control-to-technique claims in real reports lack MITRE backing (13% over the corpus, up to 54% in one report).
+
+**After review** (`/code-review high`, 8 findings, all fixed; the fixes are not reviewed again). A missing ATT&CK file now reads as "not checked" and no longer rejects every report; `/tatb-corpus` had the same any-ID rule; TTP-Accurate was scored on path techniques only (16 of 88 local reports differed), now path and control techniques; a failing check no longer takes the scores with it; the export schema lists `integrity`. Also fixed: `gen-blog --since` ignored the date of every `### Entry`.
+
+**Second review** (7 findings). Fixed: one catalogue failing no longer hides invented IDs from the other, and a skipped check reads "not checked"; `/tatb-corpus` had its own copy of the scorer (Plan-Actionable differed on 26 of 88 reports) and now calls `/tatb-score`'s; the dashboard looks up control techniques, in batches of 50; the export's typed model keeps `integrity`. Open: `skills.sha256` is stale (12 files, some from earlier commits), for the author to review and regenerate; the `gen-blog` fix is local only (gitignored skill).
+
+**Correction to Entry 338.** "Nothing has a key" is wrong: 24 reports have model-written `expected_threats.json`. Against it, on 21 of the 28: own report recall 72%, another system's 73%, careful deletion 62% (10+ point fall in 7 of 21). It is a flat list of IDs and cannot tell systems apart. Sheets for a person-written key: `docs/judge/answer_key/`.
+
+**Alternatives rejected.** Blocking at the export gate now (false-positive rate known only on 28 reports the thresholds came from); an LLM judge (needs its own proof first).
+
+---
+
+### Entry 338 — FW-J first pass: the TATB scores pass most planted bad reports (2026-12-24)
+
+**Date:** 2026-12-24
+**Status:** Measured; no scoring changed. `scripts/judge/fake_reports.py`, figures in `docs/judge/fake_reports_2026-12-24.json`.
+
+**What.** Six faults planted in in-memory copies of 28 reports, scored with the `/tatb-score` functions. Mean overall, real 91.4: nonsense controls 94.6, filler action plan 92.6, threats cut to one path 88.8, invented technique IDs 88.2, filler attack paths 84.8, another architecture's analysis 77.6.
+
+**Why they pass.** The rubrics count shape (fields filled, IDs overlapping) and only Threat-Relevant reads the diagram. `score_ttp` counts a control as MITRE-aligned if it carries any mitigation ID at all (`if ctrl_mids or ...`). Nothing has a key of what should have been found.
+
+**Found on the way.** The export route (`reports.py`) and `critic_gym.py` point at `tatb_score.py`, which does not exist, and the route also calls a `compute_corpus` that does not exist; both fail quietly. The dashboard's own copy of the alignment rule differs from the Python one.
+
+**Not covered.** The dashboard scorer, TAprover, and whether the pipeline would produce these faults; the faults are applied to stored outputs.
+
+**Decided.** Do not use TATB as the judge of any improvement loop (FW-D) as it stands. Scoring changes wait for the author.
+
+---
+
+### Entry 337 — Netflix's agent sandbox compared with TAsandbox: what changes in SB-2 (2026-12-24)
+
+**Date:** 2026-12-24
+**Status:** Plan only; nothing built. Extends Entries 323, 333.
+
+**Source.** Secondhand: Medium blocked the fetch of the original (netflixtechblog.com, "Isolating, observing and controlling AI agents", 2026-12-15), so this rests on a FOSSWire brief and a write-up in a public blog pull request.
+
+**Where we stand.** Close on the building blocks (bubblewrap, a proxy outside the sandbox, no real credentials inside, one layer among several). Behind on agent identity, central policy and logs, request-level network rules, and above all use: TAsandbox has no caller.
+
+**Decided.** (1) A first real caller comes before more features. (2) Denied hosts are reviewed in batches, not prompted one at a time: they report approval fatigue and ever-growing allowlists. This replaces "a denied host becomes a CB-3 approval request". (3) Few profiles; the command never picks its own network zone (they mostly dropped that). (4) Per-run identity at the proxy comes before method and path rules.
+
+**Alternatives rejected.** TLS interception now (no caller needs it); adopting their design whole (theirs wraps a whole agent; ours runs one command TA did not write).
+
+---
+
 ### Entry 336 — Fix before publishing: the open review findings and the redaction gaps (2026-12-23)
 
 **Date:** 2026-12-23

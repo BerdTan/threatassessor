@@ -55,6 +55,7 @@ class TATBSection(BaseModel):
     risk: Optional[float] = None
     plan: Optional[float] = None
     overall: Optional[float] = None
+    integrity: Optional[Dict[str, Any]] = None  # verdict + reasons, see report_integrity.py
 
 
 # ── governance ────────────────────────────────────────────────────────────────

@@ -7,6 +7,7 @@ Also assigns adr_ids to each AP by cross-referencing existing architecture_decis
 from __future__ import annotations
 
 import logging
+import re
 from typing import Dict, List, Optional
 
 logger = logging.getLogger(__name__)
@@ -31,14 +32,30 @@ _ACTOR_FROM_EXPOSURE: Dict[str, str] = {
     "unknown":    "Unattributed threat actor",
 }
 
-# Target sensitivity tier → asset criticality label
-_SENSITIVITY_LABEL: Dict[str, str] = {
-    "critical":  "Critical asset (PII / financial / regulated data)",
-    "high":      "High-value asset (internal IP / sensitive config)",
-    "medium":    "Medium-sensitivity asset (operational data)",
-    "low":       "Low-sensitivity asset (public-facing)",
-    "unknown":   "Asset of unknown sensitivity",
-}
+# Words in a node's name that say what it holds. The diagram rarely states data
+# sensitivity, so anything else is reported as not stated, never as "low".
+_SENSITIVE_NAME = re.compile(
+    r"payment|secret|credential|password|\bpii\b|customer|identity|key ?vault|domain controller"
+)
+_STORE_NAME = re.compile(r"database|\bdb\b|db\b|\brds\b|data ?lake|warehouse|bucket|store\b")
+
+
+def rapids_risk(entry: Dict) -> float:
+    """Score of one RAPIDS category. The engine writes "risk"; older files "risk_score"."""
+    value = entry.get("risk", entry.get("risk_score"))
+    return value if isinstance(value, (int, float)) else 0
+
+
+def _asset_label(node_id: str, gt: Dict) -> str:
+    """Describe the target from its own name and shape, not the architecture's score."""
+    node = gt.get("metadata", {}).get("parsed_nodes", {}).get(node_id, {})
+    name = f"{node_id} {node.get('label', '')}".lower()
+    if _SENSITIVE_NAME.search(name):
+        return "Sensitive asset (name indicates payment, identity or secrets)"
+    if node.get("shape") == "cylinder" or _STORE_NAME.search(name):
+        return "Data store (contents not stated in the diagram)"
+    return "Sensitivity not stated in the diagram"
+
 
 # Fallback MITRE technique name when lookup unavailable
 _TECHNIQUE_FALLBACK = "Unspecified technique"
@@ -101,23 +118,8 @@ def _build_risk_scenario(ap: Dict, gt: Dict) -> Dict:
 
     # Targeted asset
     target_node = ap.get("target", "unknown target")
-    target_sensitivity = "unknown"
-    # Check RAPIDS risk categories for clues on target sensitivity
     rapids = gt.get("rapids_assessment", {})
-    top_risk = max(
-        ((k, v.get("risk_score", 0)) for k, v in rapids.items() if isinstance(v, dict)),
-        key=lambda x: x[1],
-        default=(None, 0),
-    )
-    if top_risk[1] >= 80:
-        target_sensitivity = "critical"
-    elif top_risk[1] >= 60:
-        target_sensitivity = "high"
-    elif top_risk[1] >= 40:
-        target_sensitivity = "medium"
-    else:
-        target_sensitivity = "low"
-    targeted_asset = f"{target_node} ({_SENSITIVITY_LABEL.get(target_sensitivity, target_sensitivity)})"
+    targeted_asset = f"{target_node} ({_asset_label(target_node, gt)})"
 
     # Exploited vulnerability — first technique on the entry hop
     techniques: List[str] = ap.get("techniques", [])
@@ -130,7 +132,7 @@ def _build_risk_scenario(ap: Dict, gt: Dict) -> Dict:
 
     # Impact — from RAPIDS categories of highest-risk threats
     rapids_top = [k for k, v in sorted(
-        ((k, v.get("risk_score", 0)) for k, v in rapids.items() if isinstance(v, dict)),
+        ((k, rapids_risk(v)) for k, v in rapids.items() if isinstance(v, dict) and k != "_metadata"),
         key=lambda x: x[1], reverse=True
     )[:2]]
     impact_parts = [_RAPIDS_IMPACT.get(cat, cat) for cat in rapids_top]
@@ -193,6 +195,11 @@ def enrich_ground_truth(ground_truth: Dict, config: Optional[Dict] = None) -> Di
     for ap in attack_paths:
         if "risk_scenario" not in ap:
             ap["risk_scenario"] = _build_risk_scenario(ap, ground_truth)
+        else:
+            # Recompute the label alone: reports saved before Entry 340 say "low" everywhere,
+            # and other steps have since added their own fields to risk_scenario.
+            target = ap.get("target", "unknown target")
+            ap["risk_scenario"]["targeted_asset"] = f"{target} ({_asset_label(target, ground_truth)})"
 
     # Assign adr_ids to each AP from existing ADRs (if not already done by adr_generator)
     if adrs:

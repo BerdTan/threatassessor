@@ -135,7 +135,7 @@ code:
   TAclaw: [chatbot/api/routes/taclaw.py, taclaw/*.py]
   TAmcp: [mcp_server/*.py, chatbot/api/routes/mcp_sim.py, chatbot/api/routes/jobs.py]
   TAexport: [chatbot/modules/ta_exporter.py]
-  TAgym: [chatbot/api/routes/gym.py, chatbot/api/routes/bench.py]
+  TAgym: [chatbot/api/routes/gym.py, chatbot/api/routes/bench.py, chatbot/modules/report_integrity.py]
   "TAgym:boxing": [chatbot/modules/ta_boxing.py, chatbot/api/routes/boxing.py]
   TAwatch: [chatbot/modules/tawatch.py, chatbot/api/routes/tawatch.py]
   "TAwatch:promptintel": [chatbot/modules/promptintel.py]

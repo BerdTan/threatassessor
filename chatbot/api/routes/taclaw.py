@@ -178,12 +178,13 @@ async def _run_taclaw_job(
                     None,
                     lambda a=art: a.adapter.extract(a.content, str(a.path)),
                 )
-                if graph.nodes:
+                # A file with nothing readable still carries the lines that were not read
+                if graph.nodes or graph.unread_lines:
                     graphs.append(graph)
             except Exception as exc:
                 logger.warning("TAclaw: failed to extract %s: %s", art.path, exc)
 
-        if not graphs:
+        if not any(g.nodes for g in graphs):
             store.update(
                 job.job_id,
                 status="failed",
@@ -317,26 +318,12 @@ async def _run_taclaw_job(
         tatb_scores: dict | None = None
         try:
             import importlib.util as _ilu
-            import json as _json
-            _skill_path = Path(__file__).parent.parent.parent.parent / ".claude/skills/tatb-score/scripts/tatb-score.py"
+            _skill_path = Path(__file__).parents[3] / ".claude/skills/tatb-score/scripts/tatb-score.py"
             if _skill_path.exists() and (report_dir / "ground_truth.json").exists():
                 _spec = _ilu.spec_from_file_location("tatb_score_skill", _skill_path)
                 _mod = _ilu.module_from_spec(_spec)
                 _spec.loader.exec_module(_mod)
-                _gt = _json.loads((report_dir / "ground_truth.json").read_text())
-                _gov = _json.loads((report_dir / "governance_signals.json").read_text()) if (report_dir / "governance_signals.json").exists() else None
-                _moe = _json.loads((report_dir / "07_moe_orchestrator.json").read_text()) if (report_dir / "07_moe_orchestrator.json").exists() else None
-                _sm  = _json.loads((report_dir / "08_scrum_master.json").read_text()) if (report_dir / "08_scrum_master.json").exists() else None
-                _tech_ids: set = set()
-                for _ap in _gt.get("expected_attack_paths", []):
-                    _tech_ids.update(_ap.get("techniques", []))
-                _mitre_mits, _mit_names = _mod.fetch_mitre(list(_tech_ids))
-                _t = _mod.score_threat(_gt)
-                _ttp = _mod.score_ttp(_gt, _moe, _mitre_mits, _mit_names)
-                _r = _mod.score_risk(_gt, _gov)
-                _p = _mod.score_plan(_gt, _sm)
-                _valid = [s["score"] for s in [_t, _ttp, _r, _p] if isinstance(s, dict) and s.get("score") is not None]
-                tatb_scores = {"architectures": [{"name": arch_name, "overall": round(sum(_valid) / len(_valid)) if _valid else None, "threat": _t.get("score"), "ttp": _ttp.get("score"), "risk": _r.get("score"), "plan": _p.get("score")}]}
+                tatb_scores = {"architectures": [{**_mod.score_report(report_dir), "name": arch_name}]}
         except Exception as exc:
             logger.warning("TAclaw: tatb scoring failed (non-fatal): %s", exc)
 

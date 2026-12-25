@@ -159,6 +159,7 @@ def _build_tatb(tatb_scores: Optional[Dict], arch_name: str) -> Dict:
         "risk":    row.get("risk"),
         "plan":    row.get("plan"),
         "overall": row.get("overall"),
+        "integrity": row.get("integrity"),
     }
 
 
