@@ -196,6 +196,11 @@ def gate(
         rprint("Blocking signals:")
         for s in signals:
             rprint(f"  • {s}")
+    warnings = bundle.get("gate", {}).get("warnings", [])
+    if warnings:
+        rprint("[yellow]Warnings (not blocking):[/yellow]")
+        for w in warnings:
+            rprint(f"  • {w}")
 
     if gate_result != "PASS":
         raise typer.Exit(1)

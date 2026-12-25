@@ -4,6 +4,18 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 346 — One more attempt for a failed critic, on a different model (2026-12-25)
+
+**What:** A failed critic was visible after Entry 345 but not recovered.
+
+**Decision:** (1) `critic_recovery.models` in `model_routing.yaml`: Qwen4 first, then Gemini 3.6 Flash direct; the first that is not the model that failed gets one attempt. The report names the backup and why it was needed; a second failure names both. (2) The export gate lists critics not assessed under `warnings` and does not block. (3) A dashboard or summary that fails to generate is replaced by a note, so the previous run's page cannot pass as current.
+
+**Why:** Cheapest first (Hetzner lists Qwen4 at EUR 0.055/0.33 per M, Gemini 3.6 Flash is USD 0.75/3.75), and it costs extra only on failure. Qwen4 is the full_moe primary, so its failures go to Gemini.
+
+**Alternatives rejected:** retrying the same model (the usual causes repeat); a longer chain (cost and run time grow while the review stays unfinished); Aleph-Alpha Bienenelfe (cheap, but only format-probed); blocking the export on a missing critic.
+
+**Limits:** no live model call has exercised recovery. A failed call may add up to one more critic time limit (300 s). Recovery sends the architecture to a second provider; `TA_CRITIC_RECOVERY_MODELS=off` disables it. Gemini's free tier uses content to improve Google products.
+
 ### Entry 345 — A failed critic is a visible gap with a recorded reason (2026-12-25)
 
 **What:** With every critic stubbed to fail, the report still said "90.0%, EXCELLENT", "validated by three independent AI security experts", "Defense Strength 100/100" and "well-defended". Entry 344 had checked the critic results, not what the reports did with them.

@@ -11,7 +11,7 @@ from chatbot.modules.agent_framework import CritiqueScore, failed_critique
 from chatbot.modules.agents.critics.red_teamer_critic import RedTeamerCritic
 from chatbot.modules.agents.orchestrators import moe_orchestrator as moe
 from chatbot.modules.base_agent import BaseAgent
-from chatbot.modules.review_coverage import coverage_line, failure_reason, review_coverage
+from chatbot.modules.review_coverage import coverage_line, failure_reason, recovery_line, recovery_models, review_coverage
 
 
 def _orchestrator():
@@ -181,3 +181,98 @@ def test_model_free_findings_survive_a_failed_call(name, monkeypatch):
     result = critic.critique(artifacts, ground_truth)
     assert result.rating == "ERROR" and result.failure == "model call failed: NotFoundError"
     assert any(result.breakdown.get(key) for key in ("coverage_gaps", "shared_nodes"))
+
+
+def _with_backups(monkeypatch, models="backup/one,backup/two"):
+    monkeypatch.setenv("TA_CRITIC_RECOVERY_MODELS", models)
+    monkeypatch.setattr(moe, "CRITIC_ISOLATION", False)
+
+
+class _Flaky:
+    """A critic that answers only on the models named."""
+    def __init__(self, model, *works_on):
+        self.model, self.works_on, self.tried = model, works_on, []
+
+    def critique(self, *args):
+        self.tried.append(self.model)
+        if self.model not in self.works_on:
+            return failed_critique("Red Team", "answer had no score")
+        return CritiqueScore(role="Red Team", score=40, max_score=100, rating="MEDIUM", breakdown={}, gaps=[],
+                             strengths=[], improvement_roadmap=[], reasoning="ok", llm_model=self.model, llm_tokens=7)
+
+
+def test_a_failed_critic_gets_one_attempt_on_a_different_model(monkeypatch):
+    _with_backups(monkeypatch)
+    critic = _Flaky("backup/one", "backup/two")   # the first backup is the model that failed
+    result = _orchestrator()._recover("Red Team", critic, failed_critique("Red Team", "timed out after 300s"))
+    assert critic.tried == ["backup/two"] and critic.model == "backup/one"
+    assert (result.recovered_by, result.first_failure) == ("backup/two", "timed out after 300s")
+
+
+def test_a_second_failure_stays_a_gap_and_names_both(monkeypatch):
+    _with_backups(monkeypatch)
+    critic = _Flaky("primary")
+    result = _orchestrator()._recover("Red Team", critic, failed_critique("Red Team", "timed out after 300s"))
+    assert critic.tried == ["backup/one"] and result.rating == "ERROR"
+    assert result.failure == "timed out after 300s; backup backup/one: answer had no score"
+
+
+def test_recovery_can_be_switched_off(monkeypatch):
+    _with_backups(monkeypatch, "off")
+    critic, failed = _Flaky("primary", "backup/one"), failed_critique("Red Team")
+    assert recovery_models() == [] and _orchestrator()._recover("Red Team", critic, failed) is failed
+    assert critic.tried == []
+
+
+def test_the_configured_backups_are_cheapest_first(monkeypatch):
+    monkeypatch.delenv("TA_CRITIC_RECOVERY_MODELS", raising=False)
+    assert recovery_models() == ["openai/Qwen/Qwen4-35B-A3B", "gemini/gemini-3.6-flash"]
+
+
+def test_a_recovered_critic_is_named_in_the_coverage():
+    validations = _validations()
+    validations["red_team"].update(recovered_by="backup/two", first_failure="timed out after 300s")
+    assert "Red Team (backup/two after: timed out after 300s)" in recovery_line(review_coverage(validations))
+
+
+def test_the_gate_warns_about_a_missing_critic_without_blocking():
+    from chatbot.modules.ta_exporter import _build_gate
+    gate = _build_gate({}, [], {"expert_validations": _validations(red_team="x")})
+    assert gate["result"] == "PASS" and gate["warnings"] == ["critic_not_assessed:red_team"]
+
+
+def test_a_page_that_fails_to_generate_does_not_keep_the_old_one(tmp_path):
+    page = tmp_path / "00_executive_dashboard.md"
+    page.write_text("Confidence: 99% (last week)")
+    moe._replace_with_failure_note(page, KeyError("x"))
+    assert "99%" not in page.read_text() and "Not generated" in page.read_text()
+
+
+def test_a_critic_on_the_default_model_is_not_retried_on_it(monkeypatch):
+    _with_backups(monkeypatch)
+    monkeypatch.setattr(moe, "_default_model", lambda critic: "backup/one")
+    critic = _Flaky(None, "backup/two")
+    assert _orchestrator()._recover("Red Team", critic, failed_critique("Red Team")).recovered_by == "backup/two"
+
+
+@pytest.mark.parametrize("attribute", ["architect", "tester", "red_team", "purple_team", "blackhat"])
+def test_each_real_critic_calls_the_backup_model(attribute, monkeypatch):
+    from chatbot.modules.agents.critics.architect_critic import EnhancedArchitectCritic
+    from chatbot.modules.agents.critics.blackhat_critic import BlackhatCritic
+    from chatbot.modules.agents.critics.purple_teamer_critic import PurpleTeamerCritic
+    from chatbot.modules.agents.critics.tester_critic import TesterCritic
+    critic = {"architect": EnhancedArchitectCritic, "tester": TesterCritic, "red_team": RedTeamerCritic,
+              "purple_team": PurpleTeamerCritic, "blackhat": BlackhatCritic}[attribute](model="primary/model")
+    target = getattr(critic, "agent", None) or critic
+    asked = []
+
+    def generate(**kwargs):
+        asked.append(kwargs.get("model"))
+        raise RuntimeError("litellm.NotFoundError: x")
+
+    monkeypatch.setattr(target.llm_client, "generate", generate)
+    # stands in for the critic's own prompt building, which needs a whole report
+    monkeypatch.setattr(critic, "critique", lambda *a, **k: target.llm_client.generate(model=target.model))
+    _with_backups(monkeypatch)
+    _orchestrator()._recover(attribute, critic, failed_critique(attribute))
+    assert asked == ["backup/one"] and target.model == "primary/model"

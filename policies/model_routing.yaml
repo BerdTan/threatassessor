@@ -153,6 +153,14 @@ tatb_labeller_models:
 # microservices     | minimax   | 0.807  | hetzner      | 0.679  |
 # generic/web_app/  |                                             | not in bench → use defaults
 # iot               |           |                                 |
+# ── A failed critic gets one more attempt (Entry 346) ────────────────────────
+# The first model here that is not the one that failed. Cheapest first. Costs extra only on failure.
+# Sends the architecture to that provider. Set TA_CRITIC_RECOVERY_MODELS=off to disable.
+critic_recovery:
+  models:
+    - "openai/Qwen/Qwen4-35B-A3B"   # Hetzner: EUR 0.055/0.33 per M excl. VAT, zero retention (checked 2026-12-25)
+    - "gemini/gemini-3.6-flash"      # Google AI Studio key, direct: $0.75/$3.75 per M (doubles 2027-01-01)
+
 model_selection:
   # full_moe: critics run — model quality matters most
   # minimax excluded (no longer free) — nemotron_super interim for breadth-heavy arches

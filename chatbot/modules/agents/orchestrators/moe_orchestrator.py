@@ -35,6 +35,7 @@ import os
 import re
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from functools import partial
 from pathlib import Path
 from typing import Dict, List, Optional
 from dataclasses import dataclass, asdict
@@ -46,7 +47,7 @@ from chatbot.modules.agents.critics.purple_teamer_critic import PurpleTeamerCrit
 from chatbot.modules.artifact_extractor import extract_artifacts, ArtifactSet
 from chatbot.harness.registry import _DEFAULT_REGISTRY
 from chatbot.modules.agent_framework import CritiqueScore, failed_critique
-from chatbot.modules.review_coverage import failure_reason, review_coverage
+from chatbot.modules.review_coverage import failure_reason, recovery_models, review_coverage
 from chatbot.modules.base_agent import BaseAgent
 from chatbot.modules.prompt_safety import sanitise_arch_name
 from agentic.llm_client import LLMClient
@@ -118,6 +119,8 @@ class ValidationResult:
     breakdown: Dict = None  # Sub-dimension scores (for UI display)
     reasoning: str = ""  # 2-3 sentence "so what" topliner for the dashboard card
     failure: str = ""    # why there is no verdict (validation_status ERROR only)
+    recovered_by: str = ""   # backup model that answered after the first one failed
+    first_failure: str = ""  # why the first one failed
     # Performance telemetry carried from CritiqueScore
     perf: Dict = None   # {llm_calls, llm_tokens, llm_cost_usd, llm_latency_s, llm_model, wall_clock_s}
 
@@ -331,6 +334,24 @@ def _attempt(role: str, fn, *args, **kwargs) -> "CritiqueScore":
     except Exception as exc:
         logger.warning("MoE Pipeline: %s failed: %s", role, type(exc).__name__)
         return failed_critique(role, failure_reason(exc))
+
+
+def _default_model(critic) -> str:
+    """The model a critic with none set ends up on."""
+    try:
+        from agentic.llm_client import PROVIDER_MODELS
+        return PROVIDER_MODELS[critic.llm_client.primary_provider]["default"]
+    except Exception:
+        return ""
+
+
+def _replace_with_failure_note(path: Path, exc: Exception) -> None:
+    """A page that could not be generated says so; the previous run's page must not pass as this one."""
+    try:
+        path.write_text("# Not generated\n\nThis page could not be generated for the latest expert review "
+                        f"({type(exc).__name__}). The review data is in `07_moe_orchestrator.json`.\n")
+    except OSError:
+        logger.warning("MoE Pipeline: could not replace %s; it is from an earlier run", path.name)
 
 
 def _isolation_worker(fn, args, result_queue: "_mp.Queue", timeout: int) -> None:
@@ -584,6 +605,10 @@ class MoEOrchestrator:
                     tester_critique=_usable(tester_critique),
                     red_team_critique=_usable(red_team_critique),
                 )
+                purple_team_critique_score = self._recover(
+                    "PurpleTeam", self.purple_team, purple_team_critique_score, artifacts, ground_truth,
+                    architect_critique=_usable(architect_critique), tester_critique=_usable(tester_critique),
+                    red_team_critique=_usable(red_team_critique))
                 self._save_validation(purple_team_critique_score, pt_path)
 
             pt_score = purple_team_critique_score.score
@@ -677,6 +702,10 @@ class MoEOrchestrator:
                     red_team_critique=_usable(red_team_critique),
                     purple_team_critique=purple_team_critique_score,
                 )
+
+                blackhat_critique_score = self._recover(
+                    "Blackhat", blackhat_critic, blackhat_critique_score, artifacts, ground_truth,
+                    red_team_critique=_usable(red_team_critique), purple_team_critique=purple_team_critique_score)
 
                 bh_score = blackhat_critique_score.score
                 # BH is INVERTED: high score = bad. Thresholds: ≤30 PASS, ≤60 MINOR, >60 MAJOR
@@ -903,6 +932,7 @@ class MoEOrchestrator:
             logger.info(f"MoE Pipeline: ✓ Generated executive dashboard: {dashboard_file}")
         except Exception as e:
             logger.warning(f"MoE Pipeline: Failed to generate executive dashboard: {e}")
+            _replace_with_failure_note(report_path / "00_executive_dashboard.md", e)
 
         # Generate improvement summary (08_improvement_summary.md)
         try:
@@ -911,6 +941,7 @@ class MoEOrchestrator:
             logger.info(f"MoE Pipeline: ✓ Generated improvement summary: {summary_file}")
         except Exception as e:
             logger.warning(f"MoE Pipeline: Failed to generate improvement summary: {e}")
+            _replace_with_failure_note(report_path / "08_improvement_summary.md", e)
 
         # Generate stepped improvement MMDs (08a/08b/08c.mmd)
         try:
@@ -959,6 +990,7 @@ class MoEOrchestrator:
             except RuntimeError as exc:
                 logger.warning("MoE Pipeline: Layer 2A isolation failure — falling back inline: %s", exc)
                 architect_critique = _attempt("Architect", self.architect.critique, artifacts)
+            architect_critique = self._recover("Architect", self.architect, architect_critique, artifacts)
             self._save_validation(architect_critique, arch_path)
         architect_result = self._process_architect_validation(architect_critique)
         logger.info(f"MoE Pipeline: ✓ Layer 2A complete - {architect_result.validation_status} "
@@ -978,6 +1010,7 @@ class MoEOrchestrator:
             except RuntimeError as exc:
                 logger.warning("MoE Pipeline: Layer 2B isolation failure — falling back inline: %s", exc)
                 tester_critique = _attempt("Tester", self.tester.critique, artifacts, _usable(architect_critique))
+            tester_critique = self._recover("Tester", self.tester, tester_critique, artifacts, _usable(architect_critique))
             self._save_validation(tester_critique, test_path)
         tester_result = self._process_tester_validation(tester_critique)
         logger.info(f"MoE Pipeline: ✓ Layer 2B complete - {tester_result.validation_status} "
@@ -999,6 +1032,7 @@ class MoEOrchestrator:
             except RuntimeError as exc:
                 logger.warning("MoE Pipeline: Layer 2C isolation failure — falling back inline: %s", exc)
                 red_team_critique = _attempt("Red Team", self.red_team.critique, artifacts, ground_truth, _usable(tester_critique))
+            red_team_critique = self._recover("Red Team", self.red_team, red_team_critique, artifacts, ground_truth, _usable(tester_critique))
             self._save_validation(red_team_critique, red_path)
         red_team_result = self._process_red_team_validation(red_team_critique)
         logger.info(f"MoE Pipeline: ✓ Layer 2C complete - {red_team_result.validation_status} "
@@ -1047,6 +1081,7 @@ class MoEOrchestrator:
             except RuntimeError as exc:
                 logger.warning("MoE Pipeline: Red Team isolation failure — falling back inline: %s", exc)
                 red_team_critique = _attempt("Red Team", self.red_team.critique, artifacts, ground_truth, tester_critique=None)
+            red_team_critique = self._recover("Red Team", self.red_team, red_team_critique, artifacts, ground_truth, None)
             self._save_validation(red_team_critique, red_path)
         else:
             logger.info("MoE Pipeline: Partial-parallel — running Architect ∥ Red Team (blind)...")
@@ -1063,7 +1098,9 @@ class MoEOrchestrator:
                 except RuntimeError as exc:
                     logger.warning("MoE Pipeline: Red Team isolation failure — falling back inline: %s", exc)
                     red_team_critique = _attempt("Red Team", self.red_team.critique, artifacts, ground_truth, None)
+            architect_critique = self._recover("Architect", self.architect, architect_critique, artifacts)
             self._save_validation(architect_critique, arch_path)
+            red_team_critique = self._recover("Red Team", self.red_team, red_team_critique, artifacts, ground_truth, None)
             self._save_validation(red_team_critique, red_path)
 
         architect_result = self._process_architect_validation(architect_critique)
@@ -1082,6 +1119,7 @@ class MoEOrchestrator:
             except RuntimeError as exc:
                 logger.warning("MoE Pipeline: Tester isolation failure — falling back inline: %s", exc)
                 tester_critique = _attempt("Tester", self.tester.critique, artifacts, _usable(architect_critique))
+            tester_critique = self._recover("Tester", self.tester, tester_critique, artifacts, _usable(architect_critique))
             self._save_validation(tester_critique, test_path)
         tester_result = self._process_tester_validation(tester_critique)
         logger.info(f"MoE Pipeline: ✓ Tester (partial-parallel) - {tester_result.validation_status}")
@@ -1165,6 +1203,10 @@ class MoEOrchestrator:
                 for f in as_completed(futures):
                     k = futures[f]
                     results[k] = f.result()
+                    critic, args = {"architect": (self.architect, (artifacts,)),
+                                    "tester": (self.tester, (artifacts, None)),
+                                    "red_team": (self.red_team, (artifacts, ground_truth, None))}[k]
+                    results[k] = self._recover(k, critic, results[k], *args)
                     self._save_validation(results[k], _save_paths[k])
                     vr = _proc_fns[k](results[k])
                     logger.info(f"MoE Pipeline: ✓ {k} (full-parallel) - {vr.validation_status}")
@@ -1186,7 +1228,42 @@ class MoEOrchestrator:
             "llm_model":             getattr(critique, "llm_model",             ""),
             "wall_clock_s":          getattr(critique, "wall_clock_s",          0.0),
         }
+        vr.recovered_by = getattr(critique, "recovered_by", "") or ""
+        vr.first_failure = getattr(critique, "first_failure", "") or ""
         return vr
+
+    def _recover(self, role: str, critic, critique: "CritiqueScore", *args, **kwargs) -> "CritiqueScore":
+        """One more attempt for a failed critic, on a different model. A second failure stays a visible gap."""
+        if getattr(critique, "rating", "") != "ERROR":
+            return critique
+        target = getattr(critic, "agent", None) or critic   # Architect and Tester wrap the agent that calls
+        configured = getattr(target, "model", None) or _default_model(target)
+        used = (getattr(critique, "llm_model", ""), configured)
+        model = next((m for m in recovery_models() if m not in used), None)
+        if model is None:
+            return critique
+        logger.warning("MoE Pipeline: %s failed (%s); one attempt on %s", role, critique.failure, model)
+        original, fallback_active = target.model, getattr(target, "_fallback_active", False)
+        target.model, target._fallback_active = model, True   # no further fallback from the backup
+        try:
+            second = _run_isolated(partial(critic.critique, **kwargs), *args)
+        except Exception as exc:
+            second = failed_critique(role, failure_reason(exc))
+        finally:
+            target.model, target._fallback_active = original, fallback_active
+        spent, result = (critique, second) if second.rating != "ERROR" else (second, critique)
+        for field in ("llm_calls", "llm_tokens", "llm_prompt_tokens", "llm_completion_tokens",
+                      "llm_cost_usd", "llm_latency_s", "wall_clock_s"):
+            setattr(result, field, (getattr(result, field, 0) or 0) + (getattr(spent, field, 0) or 0))
+        if result is second:
+            second.recovered_by = second.llm_model or model
+            second.first_failure = critique.failure or "no usable answer"
+            second.reasoning = (f"[backup model {second.recovered_by} used: {second.first_failure}] "
+                                + (second.reasoning or ""))
+        else:
+            critique.failure = f"{critique.failure}; backup {model}: {second.failure}"
+            critique.reasoning = f"CRITIC FAILED: {critique.failure} (score 0 is a placeholder, not a judgement)."
+        return result
 
     def _failed_result(self, name: str, critique: CritiqueScore) -> ValidationResult:
         """A critic that timed out or crashed (rating ERROR) gets status ERROR and no confidence change.
@@ -2245,6 +2322,8 @@ Reply with only the JSON array, no other text.
                 strengths=data.get("strengths", []),
                 improvement_roadmap=data.get("improvement_roadmap", []),
                 # Restore perf telemetry if present in the saved file
+                recovered_by =data.get("recovered_by",  ""),
+                first_failure=data.get("first_failure", ""),
                 llm_calls    =data.get("llm_calls",     0),
                 llm_tokens   =data.get("llm_tokens",    0),
                 llm_cost_usd =data.get("llm_cost_usd",  0.0),

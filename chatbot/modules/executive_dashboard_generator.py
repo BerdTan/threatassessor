@@ -30,7 +30,7 @@ from pathlib import Path
 from typing import Dict, Optional
 from datetime import datetime
 
-from chatbot.modules.review_coverage import LABELS, coverage_line, review_coverage
+from chatbot.modules.review_coverage import LABELS, coverage_line, recovery_line, review_coverage
 
 logger = logging.getLogger(__name__)
 
@@ -142,6 +142,8 @@ def _format_dashboard(
     gap_note = coverage_line(coverage)
     banner = (f"\n> ⚠️ **Review incomplete.** {gap_note} "
               "An empty list below means nobody looked, not that there is nothing to find.\n") if gap_note else ""
+    if recovery_line(coverage):
+        banner += f"\n> ℹ️ {recovery_line(coverage)}\n"
 
     def adjusted(critic: str) -> str:
         if critic in failed:

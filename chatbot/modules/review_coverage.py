@@ -4,7 +4,11 @@ A critic that failed leaves a gap in the assessment. Reports say so instead of s
 placeholder score of 0 or calling the result validated (Entry 345).
 """
 
+import os
+from pathlib import Path
 from typing import Dict
+
+_ROUTING = Path(__file__).resolve().parents[2] / "policies" / "model_routing.yaml"
 
 # Without these three the assessment has not been reviewed; Purple Team and Blackhat add to it
 CORE_CRITICS = ("architect", "tester", "red_team")
@@ -19,8 +23,11 @@ def review_coverage(expert_validations: Dict) -> Dict:
     failed = {name: (result.get("failure") or "reason not recorded")
               for name, result in validations.items()
               if isinstance(result, dict) and result.get("validation_status") == "ERROR"}
+    recovered = {name: f"{result['recovered_by']} after: {result.get('first_failure') or 'failure'}"
+                 for name, result in validations.items()
+                 if isinstance(result, dict) and result.get("recovered_by")}
     return {"reviewed": len(validations) - len(failed), "total": len(validations), "failed": failed,
-            "core_missing": any(name in failed for name in CORE_CRITICS)}
+            "recovered": recovered, "core_missing": any(name in failed for name in CORE_CRITICS)}
 
 
 def coverage_line(coverage: Dict) -> str:
@@ -29,6 +36,27 @@ def coverage_line(coverage: Dict) -> str:
         return ""
     missed = "; ".join(f"{LABELS.get(name, name)} ({reason})" for name, reason in coverage["failed"].items())
     return f"{coverage['reviewed']} of {coverage['total']} critics reviewed. Not assessed: {missed}."
+
+
+def recovery_line(coverage: Dict) -> str:
+    """Which critics answered only on the backup model; "" when none did."""
+    if not coverage.get("recovered"):
+        return ""
+    names = "; ".join(f"{LABELS.get(name, name)} ({how})" for name, how in coverage["recovered"].items())
+    return f"Answered on a backup model: {names}."
+
+
+def recovery_models() -> list:
+    """Models a failed critic may be retried on, in order; [] when recovery is off."""
+    env = os.environ.get("TA_CRITIC_RECOVERY_MODELS")
+    if env is not None:
+        return [] if env.strip().lower() in ("", "off") else [m.strip() for m in env.split(",") if m.strip()]
+    try:
+        import yaml
+        config = yaml.safe_load(_ROUTING.read_text()) or {}
+        return list((config.get("critic_recovery") or {}).get("models") or [])
+    except Exception:
+        return []
 
 
 def failure_reason(exc: Exception) -> str:

@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Dict, List, Optional
 from datetime import datetime
 
-from chatbot.modules.review_coverage import coverage_line, review_coverage
+from chatbot.modules.review_coverage import coverage_line, recovery_line, review_coverage
 
 logger = logging.getLogger(__name__)
 
@@ -100,6 +100,8 @@ def generate_summary(report_dir: str, orchestrator_result: Optional[Dict] = None
                     else f"{red_defense}/100 (exploit difficulty: {red_exploit}/100)")
     gap_note = coverage_line(coverage)
     review_banner = f"\n> ⚠️ **Review incomplete.** {gap_note}\n" if gap_note else ""
+    if recovery_line(coverage):
+        review_banner += f"\n> ℹ️ {recovery_line(coverage)}\n"
 
     # Get roadmap items
     unified_roadmap = orchestrator_result.get("unified_roadmap", [])

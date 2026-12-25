@@ -60,7 +60,7 @@ def _build_architecture(arch_name: str, gt: Dict) -> Dict:
     }
 
 
-def _build_gate(gov: Dict, ocsf: List[Dict]) -> Dict:
+def _build_gate(gov: Dict, ocsf: List[Dict], moe: Optional[Dict] = None) -> Dict:
     exp = gov.get("exploitation", {})
     blocked = exp.get("blocked", False) or exp.get("severity") == "CRITICAL"
     risk = gov.get("overall_risk_level", "UNKNOWN")
@@ -80,7 +80,14 @@ def _build_gate(gov: Dict, ocsf: List[Dict]) -> Dict:
         "result":           "BLOCK" if blocked else "PASS",
         "risk_level":       risk,
         "blocking_signals": list(dict.fromkeys(blocking)),  # dedupe, preserve order
+        "warnings":         _review_warnings(moe),
     }
+
+
+def _review_warnings(moe: Optional[Dict]) -> List[str]:
+    """Critics that gave no answer: said on the gate, but a missing review does not block."""
+    coverage = review_coverage((moe or {}).get("expert_validations"))
+    return [f"critic_not_assessed:{name}" for name in coverage["failed"]]
 
 
 def _attack_paths(gt: Dict) -> List[Dict]:
@@ -348,7 +355,7 @@ def build_export(
         "schema":       "ta-export/1.0",
         "exported_at":  datetime.now(timezone.utc).isoformat(),
         "architecture": _build_architecture(arch_name, gt),
-        "gate":         _build_gate(gov, ocsf),
+        "gate":         _build_gate(gov, ocsf, moe),
         "assessment":   _build_assessment(gt),
         "tatb":         _build_tatb(tatb_scores, arch_name),
         "brain_quality": brain_quality or {},

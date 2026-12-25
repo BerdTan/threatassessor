@@ -75,6 +75,8 @@ class CritiqueScore:
     llm_model: str = ""          # exact model string used
     wall_clock_s: float = 0.0   # total time for the full critique() call (parse + LLM)
     failure: str = ""           # why there is no verdict (rating ERROR only)
+    recovered_by: str = ""      # backup model that answered after the first one failed
+    first_failure: str = ""     # why the first one failed
 
     def to_dict(self) -> Dict:
         return asdict(self)
