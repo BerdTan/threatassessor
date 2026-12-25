@@ -12,7 +12,7 @@ Read this file at the start of every session. After any significant decision abo
 
 **Known and accepted:** with recovery on, a failed critic's prompt can go to Hetzner or Google even when the primary provider is local or in-region. `TA_CRITIC_RECOVERY_MODELS=off` stops it.
 
-**Tests:** `tests/unit/test_recovery_review_fixes.py`, one case in `test_critic_truncation_review.py`. Dashboard changes are syntax-checked only, not seen in a browser.
+**Tests:** `tests/unit/test_recovery_review_fixes.py`, one case in `test_critic_truncation_review.py`. Then opened in a browser on two stubbed copies (all critics failed, one failed): the Overview crashed for every report (`ovFailed` used before declared; the syntax check passed), and a failed critic card read "criteria passed". Both fixed, with the header pill, waterfall label, tier subtitle and synthesis heading.
 
 ---
 
