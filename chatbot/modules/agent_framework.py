@@ -261,7 +261,7 @@ class CriticAgent(BaseAgent):
         if not self._validate_output(critique_data):
             logger.warning(f"{self.role}: Output validation failed, using defaults")
             # Entry 286: same-family fallback. A nemotron model that produced no valid output gets one
-            # more try on nemotron-3-ultra (or AGENT_MODEL_<ROLE>_FALLBACK). Not recursive.
+            # more try on nemotron-3.5-super-vl (or AGENT_MODEL_<ROLE>_FALLBACK). Not recursive.
             _fb = None if getattr(self, "_fallback_active", False) else self._fallback_model(_model_lower)
             if _fb:
                 logger.warning(f"{self.role}: no valid output from {_eff_model}; retrying once on fallback {_fb}")
@@ -512,13 +512,13 @@ SCORING GUIDANCE:
         """Parse LLM response (delegates to BaseAgent._parse_llm_response)."""
         return self._parse_llm_response(response)
 
-    NEMOTRON_FALLBACK = "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free"
+    NEMOTRON_FALLBACK = "openrouter/nvidia/nemotron-3.5-super-vl:free"
 
     def _fallback_model(self, current_model_lower: str) -> Optional[str]:
         """Model to retry once on when this critic gets no valid output, else None.
 
-        AGENT_MODEL_<ROLE>_FALLBACK wins; otherwise any nemotron model other than ultra falls back
-        to ultra (same family, measured working for the tester, Entry 285).
+        AGENT_MODEL_<ROLE>_FALLBACK wins; otherwise any nemotron model other than Super VL falls back
+        to Super VL (Entry 343: Ultra, the earlier choice, returned 404).
         """
         import os
         env = os.environ.get(f"AGENT_MODEL_{self.role.upper()}_FALLBACK", "").strip()

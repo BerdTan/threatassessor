@@ -4,6 +4,12 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 343 — Nemotron fallback moves from Ultra to Super VL (2026-12-25)
+
+**What:** Ultra returned 404 on both calls in the 06 comparison; Super VL completed both and named both known misses once told of them. The code's fallback for a failed Nemotron critic is now Super VL.
+
+**Limits:** one failure window for Ultra, which OpenRouter still lists, and one run of Super VL. The `model_routing.yaml` ladders and `TMAgent`'s default still name Ultra and are unchanged.
+
 ### Entry 342 — Tell the reviewers which components no attack path reaches (2026-12-25)
 
 **What:** On 06_azure_hub_spoke the engine leaves VPN and App2 off every path. The report lists such components, but Architect and Red Team were not given the list. Before the change, Qwen4 noted both (App2 only by count), Gemini 3.6 Flash only VPN, Nemotron Super VL neither.
