@@ -58,6 +58,8 @@ CORPUS_ONLY = {
     "28_ecommerce_microservices_cloud.mmd",
     "29_iot_edge_hybrid.mmd",
     "30_saas_llm_cloud.mmd",
+    "31_ics_water_treatment.mmd",
+    "32_agentic_ics_operator_copilot.mmd",
     "99_naked_vulnerable.mmd",
     "ad002_hybrid_identity_adcs.mmd",
     "on_prem_ad_domain.mmd",
