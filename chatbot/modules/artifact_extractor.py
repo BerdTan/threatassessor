@@ -32,6 +32,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional, Any
 
+from chatbot.modules.prompt_safety import as_data
+
 logger = logging.getLogger(__name__)
 
 
@@ -66,16 +68,18 @@ def unpathed_note(attack_paths: Dict) -> str:
     """Tell a critic which components no attack path reaches; "" when every one is covered.
 
     The engine knows this without a model, so the critic should not have to notice it.
-    Component names come from the diagram: the caller must fence the result as data.
+    Component names come from the diagram, so they are fenced as data here; the instruction stays
+    outside the fence, where it may be followed. Put the result outside any other fence.
     """
     missing = attack_paths.get("unpathed") or []
     if not missing:
         return ""
     names = "; ".join(name[:80] for name in missing[:30])
     more = f" (and {len(missing) - 30} more)" if len(missing) > 30 else ""
-    return (f"COMPONENTS IN NO ATTACK PATH ({len(missing)}): {names}{more}\n"
+    return (f"COMPONENTS IN NO ATTACK PATH ({len(missing)}), listed below.\n"
             "Paths are deduplicated and capped, so this is not a finding that these are safe. "
-            "For each one that an attacker could enter through or reach, report the missing path as a gap.")
+            "For each one that an attacker could enter through or reach, report the missing path as a gap.\n"
+            f"{as_data(names + more, 'unpathed_components')}")
 
 
 # ============================================================================

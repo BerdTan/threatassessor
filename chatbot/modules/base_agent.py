@@ -14,6 +14,7 @@ VERSION: 1.0 - Initial implementation for agent refactoring
 
 import json
 import logging
+import time
 from abc import ABC, abstractmethod
 from typing import Dict, List, Any, Optional
 
@@ -95,21 +96,38 @@ class BaseAgent(ABC):
     # Largest budget a cut-off answer is retried with
     _MAX_OUTPUT_TOKENS = 32000
 
+    # time.monotonic() by which a critic with a wall-clock cap must have finished; None = no cap
+    deadline: Optional[float] = None
+
     def _generate_complete(self, **kwargs):
         """llm_client.generate(), retried once with double the budget if the answer was cut off.
 
-        Spends more only when needed. The returned response carries the usage of both calls.
+        Spends more only when needed. The returned response carries the usage and count of both calls.
+        No retry when it is unlikely to finish before the deadline, and a retry that raises leaves the
+        first (cut-off) response to be marked as failed rather than failing the whole review.
         """
+        started = time.monotonic()
         first = self.llm_client.generate(**kwargs)
         if getattr(first, "truncated", False) is not True:
             return first
         budget = min(2 * (first.max_tokens or kwargs["max_tokens"]), self._MAX_OUTPUT_TOKENS)
         if budget <= (first.max_tokens or kwargs["max_tokens"]):
             return first
+        spent = time.monotonic() - started
+        # A full answer has measured 1.3 to 1.5 times the budget that cut it off
+        if self.deadline is not None and time.monotonic() + 1.5 * spent > self.deadline:
+            logger.warning("%s: answer cut off after %.0fs; no time left to retry", self.role, spent)
+            return first
         logger.warning("%s: answer cut off at %s tokens; retrying once with %s", self.role, first.max_tokens, budget)
-        second = self.llm_client.generate(**{**kwargs, "max_tokens": budget})
+        try:
+            second = self.llm_client.generate(**{**kwargs, "max_tokens": budget})
+        except Exception as exc:
+            logger.warning("%s: retry failed (%s); keeping the cut-off answer", self.role, type(exc).__name__)
+            first.calls = 2
+            return first
         for field in ("tokens_used", "prompt_tokens", "completion_tokens", "cost_usd", "latency_seconds"):
             setattr(second, field, (getattr(second, field, 0) or 0) + (getattr(first, field, 0) or 0))
+        second.calls = 2
         return second
 
     def _parse_llm_response(self, response: Any) -> Dict:

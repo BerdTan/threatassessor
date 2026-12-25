@@ -4,9 +4,21 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 344 — Failure paths the review found in Entries 341 to 343 (2026-12-25)
+
+**What:** A code review of the branch found ten problems. Three saved Purple Team files passed the blank filter because model-free fields had been added to them, so "old blank files are not reused" was false, and at least 17 critic files were blank, not 14.
+
+**Decision:** (1) A blank UNKNOWN file is judged without its `breakdown`. (2) A failed Purple Team or Blackhat keeps the findings computed without a model; only the model's score and verdict are dropped ("not assessed"). (3) A failed critic removes the earlier run's file, and its score is never adjusted or shown to a later critic. (4) A retry that raises, or is unlikely to finish inside the critic's time limit, is not allowed to fail the review. (5) An empty cut-off answer is retried. (6) The instruction about unpathed components is outside the data fence; only the names are inside.
+
+**Alternatives rejected:** saving ERROR results with their findings (every reader of those files would have to know score 0 means nothing); raising the 300 s limit for retries (lets one slow model stretch every run).
+
+**Limits:** the time check assumes the retry takes 1.5 times the first call, from two measurements. Tested with stubs, including a whole expert review in three modes where every answer was unusable; no model calls.
+
 ### Entry 343 — Nemotron fallback moves from Ultra to Super VL (2026-12-25)
 
 **What:** Ultra returned 404 on both calls in the 06 comparison; Super VL completed both and named both known misses once told of them. The code's fallback for a failed Nemotron critic is now Super VL.
+
+**Alternatives rejected:** keeping Ultra (failed both calls); Nano Omni (thin review); Lightning (about 15 minutes and 65k output tokens, Red Team still cut off).
 
 **Limits:** one failure window for Ultra, which OpenRouter still lists, and one run of Super VL. The `model_routing.yaml` ladders and `TMAgent`'s default still name Ultra and are unchanged.
 
@@ -15,6 +27,8 @@ Read this file at the start of every session. After any significant decision abo
 **What:** On 06_azure_hub_spoke the engine leaves VPN and App2 off every path. The report lists such components, but Architect and Red Team were not given the list. Before the change, Qwen4 noted both (App2 only by count), Gemini 3.6 Flash only VPN, Nemotron Super VL neither.
 
 **Decision:** `artifact_extractor` computes the list and both prompts carry it, fenced as diagram data. No model is needed to find the gap, so none is asked to.
+
+**Alternatives rejected:** leaving the models to notice the gap (they did so unevenly); sending every such diagram to Qwen4 (21 of 31 would qualify).
 
 **Checked:** 06, one run per model, judged by reading. With the list, Gemini, Super VL, Nano Omni and Lightning each named both components in at least one reviewer. Lightning's Red Team stayed cut off at 12,000 tokens and was marked ERROR; its Architect needed 32,000. This shows the reviewers pass on what they are told, not that their reviews are good. Nemotron Ultra returned 404 on both calls earlier the same day.
 

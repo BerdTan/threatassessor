@@ -487,7 +487,7 @@ REMEMBER: Low score = hard to exploit = GOOD defense (we want this!)
         raw_score = self._parse_response_wrapper(response)
 
         # Stamp perf telemetry onto the score
-        raw_score.llm_calls     = 1
+        raw_score.llm_calls     = getattr(response, 'calls', 1)
         raw_score.llm_tokens    = getattr(response, 'tokens_used',    0) or 0
         raw_score.llm_cost_usd  = round(getattr(response, 'cost_usd',       0.0) or 0.0, 6)
         raw_score.llm_latency_s = round(getattr(response, 'latency_seconds',0.0) or 0.0, 3)
@@ -524,6 +524,7 @@ REMEMBER: Low score = hard to exploit = GOOD defense (we want this!)
             controls_text = "NONE - Architecture is completely vulnerable!"
 
         # Format attack paths — include story corroboration signal
+        unpathed = unpathed_note(artifacts.tier1_critical['artifact_1_attack_paths'])
         paths_text = ""
         story_index = artifacts.indexes.get("story_index", {})
         attacker_only_ids = {
@@ -536,10 +537,6 @@ REMEMBER: Low score = hard to exploit = GOOD defense (we want this!)
             paths_text += f"\nPath #{i} ({ap_id}){baseline_note}: {' → '.join(path['path'])}\n"
             paths_text += f"  Techniques: {', '.join(path.get('techniques', []))}\n"
             paths_text += f"  Hop count: {len(path['path']) - 1}\n"
-
-        note = unpathed_note(artifacts.tier1_critical['artifact_1_attack_paths'])
-        if note:
-            paths_text += f"\n{note}\n"
 
         # Declared attack surface from high-risk user journeys
         high_risk = story_index.get("high_risk", [])
@@ -596,7 +593,8 @@ Adjust your difficulty score accordingly (increase score = easier to exploit).
         # Build final prompt
         prompt = self.prompt_template.format(
             deployed_controls=as_data(controls_text, 'controls_present'),
-            attack_paths=as_data(paths_text, 'attack_paths'),
+            attack_paths=(as_data(paths_text, 'attack_paths')
+                          + (f"\n\n{unpathed}" if unpathed else "")),
             tester_validation=ssp_text + (as_data(tester_text, 'tester_findings') if tester_text else '')
         )
 

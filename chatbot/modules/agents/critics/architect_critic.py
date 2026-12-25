@@ -439,8 +439,7 @@ class EnhancedArchitectCritic:
         control_gap = abs(after_mmd_controls - control_count)
         control_status = "✅ COMPLETE" if control_gap <= 2 else f"❌ GAP: {control_gap} controls missing"
 
-        note = unpathed_note(tier1["artifact_1_attack_paths"])
-        unpathed_text = as_data(note, 'unpathed_components') if note else ""
+        unpathed_text = unpathed_note(tier1["artifact_1_attack_paths"])
 
         prompt = f"""RESPONSE FORMAT: You must reply with a single ```json code block. No prose before or after it. Your entire response is the JSON object described at the bottom of this prompt.
 

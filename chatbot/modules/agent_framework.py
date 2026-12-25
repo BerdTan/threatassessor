@@ -225,7 +225,7 @@ class CriticAgent(BaseAgent):
                     max_tokens=_max_tok,
                     **_extra,
                 )
-                _llm_calls             += 1
+                _llm_calls             += getattr(response, 'calls', 1)
                 _llm_tokens            += getattr(response, 'tokens_used',       0)   or 0
                 _llm_prompt_tokens     += getattr(response, 'prompt_tokens',      0)   or 0
                 _llm_completion_tokens += getattr(response, 'completion_tokens',  0)   or 0

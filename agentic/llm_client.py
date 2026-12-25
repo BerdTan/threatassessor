@@ -178,6 +178,7 @@ class LLMResponse:
     cost_known: bool = False       # False = no price on file (cost_usd 0.0 means unknown, not free)
     truncated: bool = False        # the model stopped because it hit max_tokens: the answer is incomplete
     max_tokens: int = 0            # the output budget actually sent
+    calls: int = 1                 # requests made for this answer (2 after a cut-off retry)
     metadata: Dict[str, Any] = field(default_factory=dict)
 
 
@@ -542,6 +543,8 @@ class LLMClient:
                             getattr(_msg, 'reasoning_content', None)
                             or getattr(_msg, 'reasoning', None)
                         )
+                    if content is None and _was_truncated(response):
+                        content = ""   # the whole budget went on hidden reasoning: cut off, not broken
                     if content is None:
                         logger.warning(f"Model {attempt_model} returned None content, trying next...")
                         raise RuntimeError("LLM returned None content")

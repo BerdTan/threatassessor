@@ -33,6 +33,7 @@ import logging
 import multiprocessing as _mp
 import os
 import re
+import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Dict, List, Optional
@@ -45,6 +46,7 @@ from chatbot.modules.agents.critics.purple_teamer_critic import PurpleTeamerCrit
 from chatbot.modules.artifact_extractor import extract_artifacts, ArtifactSet
 from chatbot.harness.registry import _DEFAULT_REGISTRY
 from chatbot.modules.agent_framework import CritiqueScore
+from chatbot.modules.base_agent import BaseAgent
 from chatbot.modules.prompt_safety import sanitise_arch_name
 from agentic.llm_client import LLMClient
 
@@ -302,8 +304,14 @@ def _timeout_score(fn, timeout: int) -> "CritiqueScore":
     )
 
 
-def _isolation_worker(fn, args, result_queue: "_mp.Queue") -> None:
+def _usable(critique):
+    """A failed critic's placeholder score 0 is not an input for the next one."""
+    return None if getattr(critique, "rating", "") == "ERROR" else critique
+
+
+def _isolation_worker(fn, args, result_queue: "_mp.Queue", timeout: int) -> None:
     """Subprocess entry point: run fn(*args) and push result to queue."""
+    BaseAgent.deadline = time.monotonic() + timeout   # this process only
     try:
         result_queue.put(("ok", fn(*args)))
     except Exception as exc:
@@ -325,7 +333,7 @@ def _run_isolated(fn, *args, timeout: int = _CRITIC_TIMEOUT_SECS):
 
     ctx = _mp.get_context("fork")
     q: "_mp.Queue" = ctx.Queue()
-    p = ctx.Process(target=_isolation_worker, args=(fn, args, q), daemon=True)
+    p = ctx.Process(target=_isolation_worker, args=(fn, args, q, timeout), daemon=True)
     p.start()
     p.join(timeout)
 
@@ -548,9 +556,9 @@ class MoEOrchestrator:
             else:
                 purple_team_critique_score = self.purple_team.critique(
                     artifacts, ground_truth,
-                    architect_critique=architect_critique,
-                    tester_critique=tester_critique,
-                    red_team_critique=red_team_critique,
+                    architect_critique=_usable(architect_critique),
+                    tester_critique=_usable(tester_critique),
+                    red_team_critique=_usable(red_team_critique),
                 )
                 self._save_validation(purple_team_critique_score, pt_path)
 
@@ -596,16 +604,15 @@ class MoEOrchestrator:
 
             # Embed summary into ground_truth for downstream use
             pt_bd = purple_team_critique_score.breakdown or {}
+            # The gap lists are computed without the model, so they stay when its answer was unusable
             ground_truth["purple_team_critique"] = {
-                "score": pt_score,
+                "score": None if purple_team_critique_score.rating == "ERROR" else pt_score,
                 "rating": purple_team_critique_score.rating,
                 "coverage_gaps": pt_bd.get("coverage_gaps", []),
                 "detection_blindspots": pt_bd.get("detection_blindspots", []),
                 "adr_coherence_failures": pt_bd.get("adr_coherence_failures", []),
                 "summary_counts": pt_bd.get("summary_counts", {}),
             }
-            if purple_team_critique_score.rating == "ERROR":
-                ground_truth.pop("purple_team_critique", None)   # no findings to pass downstream
             with open(gt_path, "w") as f:
                 json.dump(ground_truth, f, indent=2)
 
@@ -616,6 +623,9 @@ class MoEOrchestrator:
 
         except Exception as exc:
             logger.warning(f"MoE Pipeline: Layer 2D skipped due to error: {exc}")
+            # Nothing from an earlier run may pass as this run's result
+            self._drop_earlier_result(ground_truth, gt_path, "purple_team_critique",
+                                      report_path / "06b_purple_team_critique.json")
 
         # ===== LAYER 2D: BLACKHAT (runs last — has all prior context) =====
         blackhat_result: Optional[ValidationResult] = None
@@ -640,7 +650,7 @@ class MoEOrchestrator:
                     blackhat_critic = BlackhatCritic(model=_bh_model)
                 blackhat_critique_score = blackhat_critic.critique(
                     artifacts, ground_truth,
-                    red_team_critique=red_team_critique,
+                    red_team_critique=_usable(red_team_critique),
                     purple_team_critique=purple_team_critique_score,
                 )
 
@@ -674,7 +684,7 @@ class MoEOrchestrator:
 
                 # Embed into ground_truth for downstream report generators
                 ground_truth["blackhat_critique"] = {
-                    "score": bh_score,
+                    "score": None if blackhat_critique_score.rating == "ERROR" else bh_score,
                     "rating": blackhat_critique_score.rating,
                     "shared_nodes": blackhat_critique_score.breakdown.get("shared_nodes", {}),
                     "chained_exploit_findings": blackhat_critique_score.breakdown.get("chained_exploit_findings", []),
@@ -689,8 +699,6 @@ class MoEOrchestrator:
                 # Save 06c_blackhat_critique.json
                 bh_path = report_path / "06c_blackhat_critique.json"
                 self._save_validation(blackhat_critique_score, bh_path)
-                if blackhat_critique_score.rating == "ERROR":
-                    ground_truth.pop("blackhat_critique", None)
 
                 # Persist blackhat_critique back into ground_truth.json so diagram
                 # generators and future runs can read it without re-running BH
@@ -714,6 +722,8 @@ class MoEOrchestrator:
             except Exception as exc:
                 import traceback
                 logger.warning(f"MoE Pipeline: Layer 2E skipped due to error: {exc}")
+                self._drop_earlier_result(ground_truth, gt_path, "blackhat_critique",
+                                          report_path / "06c_blackhat_critique.json", report_path / "after_bh.mmd")
                 logger.debug(f"MoE Pipeline: Layer 2E traceback:\n{traceback.format_exc()}")
 
         # ===== LAYER 3: CONSENSUS SYNTHESIS =====
@@ -940,10 +950,10 @@ class MoEOrchestrator:
         else:
             logger.info("MoE Pipeline: Layer 2B - Running Tester validation...")
             try:
-                tester_critique = _run_isolated(self.tester.critique, artifacts, architect_critique)
+                tester_critique = _run_isolated(self.tester.critique, artifacts, _usable(architect_critique))
             except RuntimeError as exc:
                 logger.warning("MoE Pipeline: Layer 2B isolation failure — falling back inline: %s", exc)
-                tester_critique = self.tester.critique(artifacts, architect_critique)
+                tester_critique = self.tester.critique(artifacts, _usable(architect_critique))
             self._save_validation(tester_critique, test_path)
         tester_result = self._process_tester_validation(tester_critique)
         logger.info(f"MoE Pipeline: ✓ Layer 2B complete - {tester_result.validation_status} "
@@ -1044,10 +1054,10 @@ class MoEOrchestrator:
         else:
             logger.info("MoE Pipeline: Partial-parallel — running Tester with Architect output...")
             try:
-                tester_critique = _run_isolated(self.tester.critique, artifacts, architect_critique)
+                tester_critique = _run_isolated(self.tester.critique, artifacts, _usable(architect_critique))
             except RuntimeError as exc:
                 logger.warning("MoE Pipeline: Tester isolation failure — falling back inline: %s", exc)
-                tester_critique = self.tester.critique(artifacts, architect_critique)
+                tester_critique = self.tester.critique(artifacts, _usable(architect_critique))
             self._save_validation(tester_critique, test_path)
         tester_result = self._process_tester_validation(tester_critique)
         logger.info(f"MoE Pipeline: ✓ Tester (partial-parallel) - {tester_result.validation_status}")
@@ -1056,7 +1066,8 @@ class MoEOrchestrator:
 
         # Post-hoc gap adjustment on Red Team score
         original_score = red_team_critique.score
-        adjusted_score = self.red_team._adjust_for_tester_gaps(original_score, tester_critique)
+        adjusted_score = (self.red_team._adjust_for_tester_gaps(original_score, tester_critique)
+                          if _usable(red_team_critique) else original_score)
         if adjusted_score != original_score:
             logger.info(
                 f"MoE Pipeline: Red Team post-hoc adjustment: {original_score} → {adjusted_score} "
@@ -1159,6 +1170,7 @@ class MoEOrchestrator:
         return self._attach_perf(ValidationResult(
             expert_name=name, validation_status="ERROR", confidence_adjustment=0.0, gaps=[], strengths=[],
             recommendations=[], original_score=0, reasoning=critique.reasoning or "CRITIC FAILED",
+            breakdown=critique.breakdown or {},
         ), critique)
 
     def _process_architect_validation(self, critique: CritiqueScore) -> ValidationResult:
@@ -2170,6 +2182,7 @@ Reply with only the JSON array, no other text.
         """Save validation critique to JSON. A failed critic (rating ERROR) is never persisted: a resume must re-run it."""
         if getattr(critique, "rating", "") == "ERROR":
             logger.warning("MoE Pipeline: not saving %s (critic failed); a resume will re-run it", output_path.name)
+            output_path.unlink(missing_ok=True)   # an earlier run's file would read as this run's result
             return
         with open(output_path, 'w') as f:
             json.dump(critique.to_dict(), f, indent=2)
@@ -2193,9 +2206,10 @@ Reply with only the JSON array, no other text.
                 data = json.load(f)
             if data.get("rating") == "ERROR":   # a placeholder from an old run is not a finished critic
                 return None
-            # Before rating ERROR covered every critic, a failed parse was saved as an empty UNKNOWN result
+            # Before rating ERROR covered every critic, a failed parse was saved as an empty UNKNOWN result.
+            # "breakdown" says nothing: Purple Team and Blackhat add model-free fields to it either way.
             if data.get("rating") == "UNKNOWN" and not any(
-                    data.get(key) for key in ("gaps", "strengths", "reasoning", "breakdown")):
+                    data.get(key) for key in ("gaps", "strengths", "reasoning", "improvement_roadmap")):
                 return None
             return CritiqueScore(
                 role=data.get("role", ""),
@@ -2218,6 +2232,13 @@ Reply with only the JSON array, no other text.
             logger.warning(f"Could not load saved critique from {path}: {e}")
             return None
 
+
+    def _drop_earlier_result(self, ground_truth: Dict, gt_path, key: str, *files: Path):
+        for path in files:
+            path.unlink(missing_ok=True)
+        if ground_truth.pop(key, None) is not None:
+            with open(gt_path, "w") as f:
+                json.dump(ground_truth, f, indent=2)
 
     def run_targeted(
         self,

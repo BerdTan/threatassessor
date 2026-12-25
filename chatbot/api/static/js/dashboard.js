@@ -5570,7 +5570,8 @@ class Dashboard {
             const breakdown = bh.breakdown || bh;
             const score = bh.score || 0;
             const chains = (breakdown.chained_exploit_findings || []).length;
-            bhSummary.textContent = `Score ${score}/100 · ${chains} chained path(s) found`;
+            const scoreText = bh.rating === 'ERROR' ? 'Not assessed' : `Score ${score}/100`;
+            bhSummary.textContent = `${scoreText} · ${chains} chained path(s) found`;
             bhCard.style.display = 'block';
         }
 
@@ -6192,7 +6193,8 @@ class Dashboard {
         const shared = breakdown.shared_nodes || {};
         const unique = (breakdown.uniqueness_vs_critics || {}).new_findings_not_in_redteam || [];
         const score = bh.score || 0;
-        const scoreColor = score <= 30 ? '#32CD32' : score <= 60 ? '#FF8C00' : '#DC143C';
+        const unjudged = bh.rating === 'ERROR';
+        const scoreColor = unjudged ? 'var(--text-tertiary)' : score <= 30 ? '#32CD32' : score <= 60 ? '#FF8C00' : '#DC143C';
 
         let html = `<div style="margin-bottom:1.5rem;">
             <div style="font-size:1.05rem; font-weight:700; margin-bottom:0.5rem;">Blackhat Cross-Path Analysis</div>
@@ -6200,7 +6202,7 @@ class Dashboard {
                 Analyses all attack paths together — the only critic that reasons about attacker pivoting across paths via shared nodes.
             </div>
             <div style="display:flex; gap:1.5rem; margin-bottom:1rem;">
-                <div><span style="font-size:0.7rem; color:var(--text-tertiary);">Cross-chain score</span><br><b style="font-size:1.1rem; color:${scoreColor};">${score}/100</b></div>
+                <div><span style="font-size:0.7rem; color:var(--text-tertiary);">Cross-chain score</span><br><b style="font-size:1.1rem; color:${scoreColor};">${unjudged ? 'Not assessed' : score + '/100'}</b></div>
                 <div><span style="font-size:0.7rem; color:var(--text-tertiary);">Stealth techniques</span><br><b style="font-size:1.1rem;">${stealth}</b></div>
                 <div><span style="font-size:0.7rem; color:var(--text-tertiary);">Chained paths</span><br><b style="font-size:1.1rem;">${chains.length}</b></div>
             </div>
