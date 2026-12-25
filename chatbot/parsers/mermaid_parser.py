@@ -20,37 +20,41 @@ import re
 from typing import Dict, List, Tuple, Optional
 
 
-_ID = r'\w+(?:[-.]\w+)*'
+# Every repeat below is bounded and lines are capped: diagrams arrive from users, and
+# unbounded patterns here once took 14 s on one 2,000-character line.
+_MAX_LINE = 10_000
+_ID = r'\w{1,100}(?:[-.]\w{1,100}){0,8}'
 _NODE_ID = re.compile(_ID)
 # Longest openings first, so ((x)) is not read as (x). A trailing "_" marks a quoted variant.
 _SHAPES = [
-    ('circle', r'\(\(\(?(.+?)\)?\)\)'),
-    ('cylinder', r'\[\((.+?)\)\]'),
-    ('stadium', r'\(\[(.+?)\]\)'),
-    ('subroutine', r'\[\[(.+?)\]\]'),
-    ('hexagon', r'\{\{(.+?)\}\}'),
-    ('rectangle_', r'\["(.+?)"\]'),
-    ('rectangle', r'\[([^\]]+)\]'),
-    ('rounded_', r'\("(.+?)"\)'),
-    ('rounded', r'\(([^)]+)\)'),
-    ('diamond', r'\{([^}]+)\}'),
+    ('circle', r'\(\(\(?', r'.{1,2000}?', r'\)?\)\)'),
+    ('cylinder', r'\[\(', r'.{1,2000}?', r'\)\]'),
+    ('stadium', r'\(\[', r'.{1,2000}?', r'\]\)'),
+    ('subroutine', r'\[\[', r'.{1,2000}?', r'\]\]'),
+    ('hexagon', r'\{\{', r'.{1,2000}?', r'\}\}'),
+    ('rectangle_', r'\["', r'.{1,2000}?', r'"\]'),
+    ('rectangle', r'\[', r'[^\]]{1,2000}', r'\]'),
+    ('rounded_', r'\("', r'.{1,2000}?', r'"\)'),
+    ('rounded', r'\(', r'[^)]{1,2000}', r'\)'),
+    ('diamond', r'\{', r'[^}]{1,2000}', r'\}'),
 ]
-_SHAPE_NAMES = [name for name, _ in _SHAPES]
-_NODE = re.compile(
-    rf'(?P<id>{_ID})(?:' + '|'.join(p.replace('(.+?)', f'(?P<{n}>.+?)', 1)
-                                       .replace('([^\\]]+)', f'(?P<{n}>[^\\]]+)')
-                                       .replace('([^)]+)', f'(?P<{n}>[^)]+)')
-                                       .replace('([^}]+)', f'(?P<{n}>[^}}]+)')
-                                  for n, p in _SHAPES) + ')'
+_SHAPE_NAMES = [name for name, *_ in _SHAPES]
+_NODE_TOKEN = (
+    rf'(?<!\w)(?P<id>{_ID})(?:'
+    + '|'.join(f'{opening}(?P<{name}>{body}){closing}' for name, opening, body, closing in _SHAPES)
+    + ')'
 )
-_LINK = re.compile(
+_LINK_TOKEN = (
     r'(?P<op>'
-    r'<?--(?![->.])\s*(?P<t1>[^|]+?)\s*-{2,}[->]'        # -- text -->
-    r'|<?-\.(?![->])\s*(?P<t2>[^|]+?)\s*\.+->?'           # -. text .->
-    r'|<?==(?![=>])\s*(?P<t3>[^|]+?)\s*={2,}[=>]'         # == text ==>
-    r'|<?-\.+->?|<?={2,}>?|<?-{2,}>|-{3,}|--[xo](?=\s)'
-    r')(?:\s*\|(?P<pipe>\d+)\|(?:---)?)?'
+    r'<?--(?![->.])(?![xo][\s|])(?P<t1>.{1,200}?)-{2,20}[->]'   # -- text -->
+    r'|<?-\.(?![->])(?P<t2>.{1,200}?)\.{1,10}->?'              # -. text .->
+    r'|<?==(?![=>])(?P<t3>.{1,200}?)={2,20}[=>]'                # == text ==>
+    r'|<?-\.{1,10}->?|<?={2,20}>?|<?-{2,20}>|-{3,20}|--[xo](?=\s|\|)'
+    r')(?:\s{0,10}\|(?P<pipe>[^|]{0,300})\|(?:---)?)?'
 )
+# Read left to right, so text inside a node label or a link label is never read as anything else
+_TOKEN = re.compile(f'{_NODE_TOKEN}|{_LINK_TOKEN}')
+_HEADER = re.compile(r'(?:flowchart(?:-elk)?|graph)(?=\s|;|$)')
 _LINK_LIKE = re.compile(r'--|==|-\.')
 _NOT_STRUCTURE = {'style', 'classDef', 'class', 'click', 'linkStyle', 'direction', 'title', 'accTitle', 'accDescr'}
 
@@ -64,6 +68,7 @@ class MermaidParser:
         self.subgraphs = {}  # {name: [node_ids]}
         self.direction = None  # TB, LR, etc.
         self.unread_lines = []  # lines that look like links but could not be read
+        self._defined = set()  # nodes written with a shape, not just mentioned
 
     def parse(self, mermaid_text: str) -> Dict:
         """
@@ -86,6 +91,7 @@ class MermaidParser:
         self.subgraphs = {}
         self.direction = None
         self.unread_lines = []
+        self._defined = set()
 
         lines = mermaid_text.strip().split('\n')
         current_subgraph = None
@@ -102,12 +108,12 @@ class MermaidParser:
                 continue
 
             # Parse flowchart direction
-            if line.startswith('flowchart') or line.startswith('graph'):
+            if _HEADER.match(line):
                 self.direction = self._parse_direction(line)
                 continue
 
             # Parse subgraph start
-            if line.startswith('subgraph'):
+            if line.split()[0] == 'subgraph':
                 current_subgraph = self._parse_subgraph_start(line)
                 continue
 
@@ -157,10 +163,18 @@ class MermaidParser:
         return None
 
     def _define_node(self, node_id: str, label: str, shape: str, current_subgraph: Optional[str]):
-        """Record a node written with a shape; this overrides a bare mention seen earlier."""
-        self.nodes[node_id] = {"label": label, "shape": shape, "subgraph": current_subgraph}
-        if current_subgraph and current_subgraph in self.subgraphs:
-            self.subgraphs[current_subgraph]["nodes"].append(node_id)
+        """
+        Record a node written with a shape; this overrides a bare mention seen earlier.
+
+        Writing the shape again elsewhere must not move the node out of its subgraph.
+        """
+        known = self.nodes.get(node_id, {}).get("subgraph")
+        subgraph = known if known and (node_id in self._defined or not current_subgraph) else current_subgraph
+        self._defined.add(node_id)
+        self.nodes[node_id] = {"label": label, "shape": shape, "subgraph": subgraph}
+        members = self.subgraphs.get(subgraph, {}).get("nodes")
+        if members is not None and node_id not in members:
+            members.append(node_id)
 
     def _parse_statement(self, line: str, current_subgraph: Optional[str] = None):
         """
@@ -169,44 +183,43 @@ class MermaidParser:
         Handles definitions written inside a link (A[x] --> B[(y)]), chains
         (A --> B --> C), groups (A --> B & C), solid, dotted and thick links,
         and both label styles (-->|text| and -- text -->). A line that looks
-        like a link but cannot be read in full is kept in unread_lines and
-        contributes no links, rather than inventing components.
+        like a link but cannot be read in full, or is too long to read safely,
+        is kept in unread_lines and contributes no links.
         """
-        # Set pipe labels aside so their text is never read as a node
-        labels: List[str] = []
+        if len(line) > _MAX_LINE:
+            self.unread_lines.append(f"{line[:120]}... ({len(line)} characters)")
+            return
 
-        def _stash(match):
-            labels.append(match.group(1))
-            return f"|{len(labels) - 1}|"
+        links, segments, current, end = [], [], "", 0
+        for token in _TOKEN.finditer(line):
+            current += line[end:token.start()]
+            end = token.end()
+            if token.group('id'):
+                shape = next(name for name in _SHAPE_NAMES if token.group(name) is not None)
+                self._define_node(token.group('id'), token.group(shape), shape.rstrip('_'), current_subgraph)
+                current += token.group('id')
+            else:
+                links.append(token)
+                segments.append(current)
+                current = ""
+        segments.append(current + line[end:])
 
-        text = re.sub(r'\|([^|]*)\|', _stash, line)
-
-        def _take_node(match):
-            shape = next(name for name in _SHAPE_NAMES if match.group(name) is not None)
-            self._define_node(match.group('id'), match.group(shape), shape.rstrip('_'), current_subgraph)
-            return match.group('id')
-
-        text, defined = _NODE.subn(_take_node, text)
-        links = list(_LINK.finditer(text))
         if not links:
-            if not defined and _LINK_LIKE.search(text):
+            if _LINK_LIKE.search(segments[0]):
                 self.unread_lines.append(line)
             return
 
-        groups, start = [], 0
-        for link in links + [None]:
-            segment = text[start:link.start() if link else len(text)]
+        groups = []
+        for segment in segments:
             ids = [re.sub(r':::\w+', '', part).strip() for part in segment.split('&')]
             if not all(_NODE_ID.fullmatch(i) for i in ids):
                 self.unread_lines.append(line)
                 return
             groups.append(ids)
-            start = link.end() if link else start
 
         for link, sources, targets in zip(links, groups, groups[1:]):
-            label = link.group('t1') or link.group('t2') or link.group('t3')
-            if link.group('pipe') is not None:
-                label = labels[int(link.group('pipe'))]
+            text = link.group('t1') or link.group('t2') or link.group('t3')
+            label = link.group('pipe') if link.group('pipe') is not None else text and text.strip()
             for source in sources:
                 for target in targets:
                     self._add_edge(source, target, label=label,

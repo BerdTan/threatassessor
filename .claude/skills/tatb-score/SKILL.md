@@ -37,13 +37,13 @@ cd "$(git rev-parse --show-toplevel)" && source .venv/bin/activate && python3 .c
 | Error | Fix |
 |-------|-----|
 | `ground_truth.json not found` | Run analysis first from dashboard or CLI |
-| MITRE fetch fails (alignment shows 50%) | API server must be running: `./scripts/api/api_start.sh` |
+| Alignment shows 50% | Local ATT&CK/ATLAS data or Python dependencies did not load; run with the project `.venv` |
 | Plan shows N/A | No ScrumMaster data — run `full_moe` scenario from dashboard Expert Review |
 | Risk hop_pct = 50% (neutral) | No ADRs with hop data — run `full_moe` to generate ADRs |
 
 ## Notes
 
-- **MITRE alignment** requires the API server (`localhost:8000`) to be running — it fetches `/api/v1/technique-mitigations`. Falls back to 50% neutral if unavailable.
+- **MITRE alignment** reads the local ATT&CK/ATLAS data in process; no API server is needed. Falls back to 50% neutral if the data cannot load.
 - **Plan-Actionable** requires `08_scrum_master.json` — only present after full_moe run.
 - Scores are **not** written back to disk — this is a read-only diagnostic tool.
 

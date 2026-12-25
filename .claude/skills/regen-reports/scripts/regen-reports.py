@@ -108,7 +108,7 @@ def regen_arch(arch: str, opts: argparse.Namespace) -> dict:
                 if settings.adr.enabled and "architecture_decision_records" not in gt:
                     from chatbot.modules.adr_generator import generate_adrs_from_ground_truth
                     generate_adrs_from_ground_truth(gt)
-                if settings.narratives.enabled and not gt.get("threat_model"):
+                if settings.narratives.enabled:
                     from chatbot.modules.narrative_enricher import enrich_ground_truth
                     enrich_ground_truth(gt)
                 try:

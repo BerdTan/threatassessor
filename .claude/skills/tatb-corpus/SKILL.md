@@ -60,7 +60,7 @@ Re-run corpus after each fix to measure improvement.
 | Error | Fix |
 |-------|-----|
 | `No architectures found` | Run at least one analysis from dashboard or CLI first |
-| MITRE fetch fails (all alignment 50%) | Start API server: `./scripts/api/api_start.sh` |
+| All alignment 50% | Local ATT&CK/ATLAS data or Python dependencies did not load; run with the project `.venv` |
 | Plan shows N/A for all | No architectures have SM data — run `full_moe` from dashboard Expert Review |
 
 ## Related skills
