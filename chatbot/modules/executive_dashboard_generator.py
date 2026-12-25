@@ -30,6 +30,8 @@ from pathlib import Path
 from typing import Dict, Optional
 from datetime import datetime
 
+from chatbot.modules.review_coverage import LABELS, coverage_line, recovery_line, review_coverage
+
 logger = logging.getLogger(__name__)
 
 
@@ -133,20 +135,45 @@ def _format_dashboard(
     # Format timestamp
     timestamp = datetime.now().strftime("%Y-%m-%d %H:%M")
 
+    # What was actually reviewed: a failed critic is named, never shown as a result
+    coverage = review_coverage(expert_validations)
+    failed = coverage["failed"]
+    core_missing = coverage["core_missing"]
+    gap_note = coverage_line(coverage)
+    banner = (f"\n> ⚠️ **Review incomplete.** {gap_note} "
+              "An empty list below means nobody looked, not that there is nothing to find.\n") if gap_note else ""
+    if recovery_line(coverage):
+        banner += f"\n> ℹ️ {recovery_line(coverage)}\n"
+
+    def adjusted(critic: str) -> str:
+        if critic in failed:
+            return "not assessed"
+        return f"{confidence.get('adjustments', {}).get(critic, 0)*100:+.1f}% adjustment"
+
+    def cell(critic: str) -> str:
+        return "—" if critic in failed else f"{confidence.get('adjustments', {}).get(critic, 0)*100:+.1f}%"
+
+    assessments = ("deterministic threat modeling; the critic review did not complete" if core_missing
+                   else "deterministic threat modeling with critic-validated assessments")
+    validated_line = ("**Validated (critics):** not validated — see the review note above" if core_missing else
+                      f"**Validated (critics):** {confidence.get('final', 0):.1f}% — After design, technical, "
+                      "and offensive security review")
+    experts_line = gap_note or "Our analysis was validated by three critics (Architect, Tester, Red Team):"
+
     # Build dashboard
     dashboard = f"""# Executive Security Dashboard
 
 **Architecture:** {architecture_name}
 **Analysis Date:** {timestamp}
 **Confidence:** {confidence.get('final', 0):.1f}% — {confidence.get('interpretation', 'Unknown')}
-
+{banner}
 > 📋 **This is your primary security report.** All other files (`01_executive_summary.md`, `02_technical_report.md`, etc.) provide supporting details. Start here.
 
 ---
 
 ## 🎯 Executive Summary
 
-Your architecture has been analyzed using **ThreatAssessor v1.3**, combining deterministic threat modeling with AI-validated assessments.
+Your architecture has been analyzed using **ThreatAssessor v1.3**, combining {assessments}.
 
 ### How This Analysis Was Performed
 
@@ -157,10 +184,10 @@ Layer 1: Deterministic Analysis (99.5% confidence)
          └─> Identified threats, attack paths, and recommended controls
          └─> Output: ground_truth.json (source of truth)
               ↓
-Layer 2: AI Validation (3 independent experts)
-         ├─> Architect: Validated design quality ({confidence.get('adjustments', {}).get('architect', 0)*100:+.1f}% adjustment)
-         ├─> Tester: Audited MITRE M-ID→T-ID accuracy + reporting completeness ({confidence.get('adjustments', {}).get('tester', 0)*100:+.1f}% adjustment)
-         └─> Red Team: Assessed per-control bypass difficulty + required tooling ({confidence.get('adjustments', {}).get('red_team', 0)*100:+.1f}% adjustment)
+Layer 2: Critic Validation (Architect, Tester, Red Team)
+         ├─> Architect: design quality ({adjusted('architect')})
+         ├─> Tester: MITRE M-ID→T-ID accuracy + reporting completeness ({adjusted('tester')})
+         └─> Red Team: per-control bypass difficulty + required tooling ({adjusted('red_team')})
               ↓
 Layer 3: This Dashboard (Final: {confidence.get('final', 0):.1f}% confidence)
          └─> Consensus recommendations based on expert agreement
@@ -177,18 +204,18 @@ Layer 3: This Dashboard (Final: {confidence.get('final', 0):.1f}% confidence)
 
 **Analysis Confidence:**
 - **Base (Deterministic):** {confidence.get('base', 0):.1f}% — Industry-standard threat modeling
-- **Validated (AI):** {confidence.get('final', 0):.1f}% — After design, technical, and offensive security review
+- {validated_line}
 - **Interpretation:** {confidence.get('interpretation', 'N/A')}
 
 ### Validation Results
 
-Our analysis was validated by three independent AI security experts:
+{experts_line}
 
 | Expert | Role | Confidence Adjustment | Status |
 |--------|------|----------------------|--------|
-| **Architect** | Design Quality | {confidence.get('adjustments', {}).get('architect', 0)*100:+.1f}% | {_get_validation_status(expert_validations.get('architect', {}))} |
-| **Tester** | MITRE Accuracy Audit | {confidence.get('adjustments', {}).get('tester', 0)*100:+.1f}% | {_get_validation_status(expert_validations.get('tester', {}))} |
-| **Red Team** | Control Bypass Depth | {confidence.get('adjustments', {}).get('red_team', 0)*100:+.1f}% | {_get_validation_status(expert_validations.get('red_team', {}))} |
+| **Architect** | Design Quality | {cell('architect')} | {_get_validation_status(expert_validations.get('architect', {}))} |
+| **Tester** | MITRE Accuracy Audit | {cell('tester')} | {_get_validation_status(expert_validations.get('tester', {}))} |
+| **Red Team** | Control Bypass Depth | {cell('red_team')} | {_get_validation_status(expert_validations.get('red_team', {}))} |
 
 {_format_validation_summary(expert_validations)}
 
@@ -196,7 +223,7 @@ Our analysis was validated by three independent AI security experts:
 
 ## 📊 Consensus Recommendations
 
-Our experts agree on the following priority actions:
+Priority actions from the critics that answered:
 
 ### 🔴 Critical — **KNOWN (≥2 experts independently agree)**
 
@@ -331,7 +358,7 @@ Your analysis: **{confidence.get('final', 0):.1f}%** — {confidence.get('interp
 **Generated:** {timestamp}
 **Tool:** ThreatAssessor v1.3 (Phase 3D)
 **Confidence:** {confidence.get('final', 0):.1f}%
-**Status:** Production Ready
+**Status:** {"Review incomplete" if gap_note else "Production Ready"}
 """
 
     return dashboard
@@ -347,6 +374,8 @@ def _get_validation_status(validation: Dict) -> str:
         return "⚠️ Minor Gaps"
     elif status == "MAJOR_GAPS":
         return "🔴 Major Gaps"
+    elif status == "ERROR":
+        return f"⛔ Not assessed ({validation.get('failure') or 'reason not recorded'})"
     else:
         return "❓ Unknown"
 
@@ -359,7 +388,11 @@ def _format_validation_summary(expert_validations: Dict) -> str:
         gaps_count = len(validation.get('gaps', []))
         strengths_count = len(validation.get('strengths', []))
 
-        lines.append(f"**{expert_name.title()}:** {strengths_count} strengths, {gaps_count} gaps")
+        label = LABELS.get(expert_name, expert_name.title())
+        if validation.get('validation_status') == "ERROR":
+            lines.append(f"**{label}:** not assessed")
+            continue
+        lines.append(f"**{label}:** {strengths_count} strengths, {gaps_count} gaps")
 
     return "\n".join(lines)
 

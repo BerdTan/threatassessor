@@ -1460,6 +1460,12 @@ class Dashboard {
             }
         } catch (_) {}
 
+        // A failed critic is a gap in the review, not a clean result
+        const ovCritics = Object.keys(moeExpertValidationsOuter);
+        const ovFailed = ovCritics.filter(k => moeExpertValidationsOuter[k].validation_status === 'ERROR');
+        const ovCoreMissing = ovFailed.some(k => ['architect', 'tester', 'red_team'].includes(k));
+        const ovCoverage = `${ovCritics.length - ovFailed.length} of ${ovCritics.length} critics reviewed`;
+
         // Gate badge — fetch export bundle for CI/CD gate status
         let gateBadgeHtml = '';
         try {
@@ -1516,6 +1522,8 @@ class Dashboard {
         //   ×1.4 boost if expert-endorsed (exact name in RT roadmap / tier items, or mentioned in KNOWN text)
         //   ×0.8 penalty if mentioned only in UNSURE text (and not in endorsed set)
         const priorityWeight = { critical: 100, high: 75, medium: 50, low: 25 };
+        // An incomplete review neither boosts nor badges any control
+        if (ovFailed.length) { expertEndorsedControls = new Set(); moeKnownText = ''; moeUnsureText = ''; }
         const top3 = [...controlRecs]
             .filter(c => c.attack_paths && c.attack_paths.length > 0)
             .map(c => {
@@ -1733,6 +1741,8 @@ class Dashboard {
                 summaryLine = `<strong>${biggestDropLabel}</strong> flagged: "${biggestDropDesc}" — this is pulling confidence down by <strong>${dropPct}%</strong>.`;
             } else if (topRec) {
                 summaryLine = `Top finding: "${topRec}"`;
+            } else if (ovFailed.length) {
+                summaryLine = 'No multi-expert findings from the critics that answered. The rest was not assessed.';
             } else {
                 summaryLine = 'No critical multi-expert findings — strong security posture.';
             }
@@ -1740,7 +1750,9 @@ class Dashboard {
             moeOverviewSummary = '<div style="background:var(--primary-color)0e; border:1px solid var(--primary-color)44; border-radius:8px; padding:0.75rem 1rem; margin-bottom:1.25rem;">'
                 + '<div style="display:flex; align-items:center; gap:0.5rem; margin-bottom:0.35rem;">'
                 + '<span style="font-size:0.9375rem;">🧑‍🏫</span>'
-                + '<span style="font-size:0.8125rem; font-weight:700; color:var(--primary-color);">Expert Review validated — ' + validatedConf.toFixed(1) + '% confidence</span>'
+                + '<span style="font-size:0.8125rem; font-weight:700; color:var(--primary-color);">' + (ovCoreMissing
+                    ? 'NOT CRITIC-VALIDATED — ' + ovCoverage
+                    : 'Expert Review validated — ' + validatedConf.toFixed(1) + '% confidence' + (ovFailed.length ? ' (' + ovCoverage + ')' : '')) + '</span>'
                 + '</div>'
                 + '<div style="font-size:0.875rem; color:var(--text-color); line-height:1.55;">' + summaryLine + '</div>'
                 + '<div style="font-size:0.75rem; color:var(--text-tertiary); margin-top:0.5rem;">Full details → <strong style="cursor:pointer; color:var(--primary-color);" onclick="window.dashboard?.switchTab(\'expert-review\')">Expert Review tab</strong></div>'
@@ -1773,7 +1785,9 @@ class Dashboard {
 
         // Score cards (always visible — top-line KPIs)
         const confDelta = validatedConf !== null ? (validatedConf - foundationConf).toFixed(1) : null;
-        const confDeltaLabel = confDelta !== null
+        const confDeltaLabel = ovCoreMissing
+            ? `<div style="font-size:0.75rem; color:var(--warning-color); font-weight:600;">Not critic-validated (${ovCoverage})</div>`
+            : confDelta !== null
             ? (parseFloat(confDelta) >= 0
                 ? `<div style="font-size:0.75rem; color:var(--secondary-color); font-weight:600;">Expert validated: ${validatedConf.toFixed(1)}% (+${confDelta}%)</div>`
                 : `<div style="font-size:0.75rem; color:var(--warning-color); font-weight:600;">Expert validated: ${validatedConf.toFixed(1)}% (${confDelta}%)</div>`)
@@ -1831,7 +1845,7 @@ class Dashboard {
         )}
         </div>
         <div style="flex:1; min-width:240px;">
-        ${_ovSection('top-actions', '⚡', 'Highest Impact Controls', `Ranked by paths covered × risk score${validatedConf !== null ? ' · expert-validated boost applied' : ''}`,
+        ${_ovSection('top-actions', '⚡', 'Highest Impact Controls', `Ranked by paths covered × risk score${validatedConf !== null && !ovFailed.length ? ' · critic-validated boost applied' : ''}`,
             `${top3.length > 0 ? top3.map((c, i) => {
                     const rankColor = i === 0 ? 'var(--danger-color)' : i === 1 ? 'var(--warning-color)' : 'var(--primary-color)';
                     const priColor = c.priority === 'critical' ? 'var(--danger-color)' : c.priority === 'high' ? 'var(--warning-color)' : 'var(--primary-color)';
@@ -1886,7 +1900,7 @@ class Dashboard {
         </div>
         </div>
         ${_ovSection('tiers', '🗺️', 'Investment Tiers',
-            !hasMoe ? 'Run Expert Review to unlock cost estimates and diagrams' : `Validated at ${validatedConf ? validatedConf.toFixed(1) + '%' : '—'} confidence · tier markers on the bars above show where each level lands`,
+            !hasMoe ? 'Run Expert Review to unlock cost estimates and diagrams' : `${ovCoreMissing ? `Not critic-validated (${ovCoverage})` : `Validated at ${validatedConf ? validatedConf.toFixed(1) + '%' : '—'} confidence`} · tier markers on the bars above show where each level lands`,
             `<div style="display:flex; gap:1rem; flex-wrap:wrap;">${tierCards}</div>`
         )}
         `;
@@ -2151,6 +2165,7 @@ class Dashboard {
             'MINOR_GAPS':  { color: 'var(--warning-color)',   label: 'MINOR GAPS',  tip: 'Small gaps found — low exploitability' },
             'MAJOR_GAPS':  { color: 'var(--danger-color)',    label: 'MAJOR GAPS',  tip: 'Significant issues — high exploitability risk' },
             'FAIL':        { color: 'var(--danger-color)',    label: 'FAIL',         tip: 'Critical failures — immediate action required' },
+            'ERROR':       { color: 'var(--text-tertiary)',   label: 'NOT ASSESSED', tip: 'The critic gave no usable answer — this part was not reviewed' },
         };
 
         // Legend
@@ -2184,7 +2199,7 @@ class Dashboard {
             const adjPct = parseFloat(((adj[def.key] || 0) * 100).toFixed(1));
             const adjStr = adjPct === 0 ? '±0%' : (adjPct > 0 ? '+' : '') + adjPct + '%';
             const adjColor = adjPct < 0 ? 'var(--warning-color)' : adjPct === 0 ? 'var(--text-tertiary)' : 'var(--secondary-color)';
-            const score  = v.original_score ?? '–';
+            const score  = status === 'ERROR' ? '–' : (v.original_score ?? '–');
             // Verdict text: use the critic's own "so what" reasoning as primary text.
             // Fall back to a terse gap count + strength summary only if reasoning is absent
             // (legacy assessments run before the reasoning field was added).
@@ -3330,6 +3345,11 @@ class Dashboard {
         label.textContent = `${score} ${sev}`;
     }
 
+    // A core critic with no answer means the review did not validate anything
+    _coreCriticFailed(validations) {
+        return ['architect', 'tester', 'red_team'].some(k => (validations || {})[k]?.validation_status === 'ERROR');
+    }
+
     // Call after MoE completes to update the MoE status pill with final confidence + mode
     _updateMoePill(moeData) {
         const moeEl = document.getElementById('status-moe');
@@ -3339,7 +3359,8 @@ class Dashboard {
             : (moeData.confidence?.final ?? 0).toFixed(1);
         const mode = typeof moeData === 'number' ? '' : (moeData.critic_mode || '');
         const modeLabel = mode === 'sequential' ? 'seq' : mode === 'parallel' ? 'par' : mode === 'partial_parallel' ? 'partial' : mode;
-        moeEl.textContent = '🧠 MoE ' + finalConf + '%' + (modeLabel ? ' · ' + modeLabel : '');
+        const unvalidated = this._coreCriticFailed(moeData.expert_validations);
+        moeEl.textContent = '🧠 MoE ' + (unvalidated ? 'not validated' : finalConf + '%') + (modeLabel ? ' · ' + modeLabel : '');
         moeEl.style.display = 'inline-flex';
     }
 
@@ -5570,7 +5591,8 @@ class Dashboard {
             const breakdown = bh.breakdown || bh;
             const score = bh.score || 0;
             const chains = (breakdown.chained_exploit_findings || []).length;
-            bhSummary.textContent = `Score ${score}/100 · ${chains} chained path(s) found`;
+            const scoreText = bh.rating === 'ERROR' ? 'Not assessed' : `Score ${score}/100`;
+            bhSummary.textContent = `${scoreText} · ${chains} chained path(s) found`;
             bhCard.style.display = 'block';
         }
 
@@ -6192,7 +6214,8 @@ class Dashboard {
         const shared = breakdown.shared_nodes || {};
         const unique = (breakdown.uniqueness_vs_critics || {}).new_findings_not_in_redteam || [];
         const score = bh.score || 0;
-        const scoreColor = score <= 30 ? '#32CD32' : score <= 60 ? '#FF8C00' : '#DC143C';
+        const unjudged = bh.rating === 'ERROR';
+        const scoreColor = unjudged ? 'var(--text-tertiary)' : score <= 30 ? '#32CD32' : score <= 60 ? '#FF8C00' : '#DC143C';
 
         let html = `<div style="margin-bottom:1.5rem;">
             <div style="font-size:1.05rem; font-weight:700; margin-bottom:0.5rem;">Blackhat Cross-Path Analysis</div>
@@ -6200,7 +6223,7 @@ class Dashboard {
                 Analyses all attack paths together — the only critic that reasons about attacker pivoting across paths via shared nodes.
             </div>
             <div style="display:flex; gap:1.5rem; margin-bottom:1rem;">
-                <div><span style="font-size:0.7rem; color:var(--text-tertiary);">Cross-chain score</span><br><b style="font-size:1.1rem; color:${scoreColor};">${score}/100</b></div>
+                <div><span style="font-size:0.7rem; color:var(--text-tertiary);">Cross-chain score</span><br><b style="font-size:1.1rem; color:${scoreColor};">${unjudged ? 'Not assessed' : score + '/100'}</b></div>
                 <div><span style="font-size:0.7rem; color:var(--text-tertiary);">Stealth techniques</span><br><b style="font-size:1.1rem;">${stealth}</b></div>
                 <div><span style="font-size:0.7rem; color:var(--text-tertiary);">Chained paths</span><br><b style="font-size:1.1rem;">${chains.length}</b></div>
             </div>
@@ -9036,7 +9059,7 @@ class Dashboard {
                 'FULL PIPELINE', 'var(--primary-color)',
                 'Analysis → Report → Critics → ScrumMaster',
                 'Extends api_only by running MoE expert critics (Architect, Tester, Red Team, optionally Purple Team, Blackhat) and ScrumMaster harmony synthesis after reports are generated. Produces all report files plus critic JSON files and 08_scrum_master.json.',
-                'Deep security assessment. Use when you want AI-validated confidence, cross-critic consensus, and ScrumMaster-driven prioritisation on top of the deterministic analysis.',
+                'Deep security assessment. Use when you want critic-validated confidence, cross-critic consensus, and ScrumMaster-driven prioritisation on top of the deterministic analysis.',
                 'Run Expert Review from the dashboard after an api_only analysis, OR pass <code>scenario="full_moe"</code> directly to the harness for a single end-to-end call.',
                 'Expert Review SSE route: <code>GET /api/v1/expert-review?architecture_name=…</code> (runs MoE then SM). Or <code>ThreatAssessorHarness(scenario="full_moe").run(…)</code>.',
                 'MoE critics need <code>ground_truth.json</code> and report files to exist first. If <code>MissingPrerequisiteError</code> appears, run api_only first. ScrumMaster is skipped if <code>scrum_master.enabled</code> is false in config.') +
@@ -10766,7 +10789,9 @@ class Dashboard {
 
             // Count how many critics actually ran (have an entry in expert_validations)
             const expertValidationsForCount = moe.expert_validations || {};
-            const ranCriticKeys = ['architect', 'tester', 'red_team', 'purple_team', 'blackhat', 'scrum_master'].filter(k => expertValidationsForCount[k]);
+            const ranCriticKeys = ['architect', 'tester', 'red_team', 'purple_team', 'blackhat', 'scrum_master']
+                .filter(k => expertValidationsForCount[k] && expertValidationsForCount[k].validation_status !== 'ERROR');
+            const failedCriticCount = Object.values(expertValidationsForCount).filter(v => v.validation_status === 'ERROR').length;
             const ranCriticLabels = { architect: 'Architect', tester: 'Coverage Auditor', red_team: 'Exploit Analyst', purple_team: 'Purple Team', blackhat: 'Blackhat', scrum_master: 'ScrumMaster' };
             const criticCountLabel = ranCriticKeys.length + ' critic' + (ranCriticKeys.length !== 1 ? 's' : '');
             const criticNamesLabel = ranCriticKeys.map(k => ranCriticLabels[k]).join(', ');
@@ -10852,7 +10877,12 @@ class Dashboard {
                     + '<div class="er-panel-body" style="padding: 0 1.25rem 1.25rem;">' + cards + '</div>'
                     + '</div>';
             } else {
-                if (isParallelResult) {
+                if (failedCriticCount) {
+                    // A failed critic cannot agree with anyone: no consensus claim
+                    contradictionsHtml = '<div class="er-panel er-synth-panel" data-synth-key="contradictions" style="background: var(--card-bg); border-radius:2px; margin-bottom: 1rem; border: 1px solid var(--border-color); padding: 1rem 1.25rem;">'
+                        + '<h3 style="margin: 0 0 0.15rem; color: var(--warning-color); font-size: 1rem;">Expert Disagreements (not assessed)</h3>'
+                        + '<p style="font-size: 0.875rem; color: var(--text-secondary); margin: 0;">' + failedCriticCount + ' critic(s) gave no usable answer, so no contradictions found does not mean agreement.</p></div>';
+                } else if (isParallelResult) {
                     // Parallel mode: contradiction detection is structurally N/A — grey out the panel
                     contradictionsHtml = '<div class="er-panel er-synth-panel" data-synth-key="contradictions" style="background: var(--card-bg); border-radius:2px; margin-bottom: 1rem; border: 1px solid var(--border-color); overflow:hidden; opacity:0.55;">'
                         + '<div style="padding: 1rem 1.25rem; display:flex; justify-content:space-between; align-items:center;">'
@@ -11388,6 +11418,7 @@ class Dashboard {
                 'MINOR_GAPS': 'var(--warning-color)',
                 'MAJOR_GAPS': 'var(--danger-color)',
                 'FAIL': 'var(--danger-color)',
+                'ERROR': 'var(--text-tertiary)',
             };
 
             // Legend text and severity helpers
@@ -11397,6 +11428,7 @@ class Dashboard {
                 'MAJOR_GAPS': 'Significant issues found — high exploitability risk',
                 'FAIL': 'Critical failures — immediate action required',
                 'UNKNOWN': 'Status unavailable',
+                'ERROR': 'Not assessed — the critic gave no usable answer',
             };
             const severityColor = {
                 'CRITICAL': 'var(--danger-color)',
@@ -11527,7 +11559,7 @@ class Dashboard {
                 const status = v.validation_status || 'UNKNOWN';
                 const color = statusColor[status] || 'var(--text-secondary)';
                 const gapCount = (v.gaps || []).length;
-                const statusText = status.replace(/_/g, ' ') + (status === 'PASS' && gapCount > 0 ? ` (${gapCount} low finding${gapCount > 1 ? 's' : ''})` : '');
+                const statusText = status === 'ERROR' ? 'NOT ASSESSED' : status.replace(/_/g, ' ') + (status === 'PASS' && gapCount > 0 ? ` (${gapCount} low finding${gapCount > 1 ? 's' : ''})` : '');
                 const statusExplain = statusDesc[status] || '';
                 const gaps = v.gaps || [];
                 // SSP governance keywords — controls that have no MITRE runtime technique but
@@ -11819,7 +11851,7 @@ class Dashboard {
                         + reasoningHtml
                         + techLegend
                         + breakdownBars
-                        + '<div style="font-size:0.8125rem; color:var(--text-tertiary);">No findings — criteria passed.</div>'
+                        + '<div style="font-size:0.8125rem; color:var(--text-tertiary);">' + (status === 'ERROR' ? 'Not assessed: the critic gave no usable answer.' : 'No findings — criteria passed.') + '</div>'
                         + '</div>';
 
                 // Header subtitle: always shows what this critic looks out for (role); verdict is in the body
@@ -12172,7 +12204,7 @@ class Dashboard {
                 + '<div style="color: var(--text-tertiary); font-size: 1.1rem;">→</div>'
                 + '<div style="text-align: center; min-width: 70px;">'
                 + '<div style="font-size: 1.1rem; font-weight: 700; color: var(--primary-color);">' + finalConf + '%</div>'
-                + '<div style="font-size: 0.7rem; color: var(--text-secondary);">Validated</div>'
+                + '<div style="font-size: 0.7rem; color: var(--text-secondary);">' + (this._coreCriticFailed(expertValidations) ? 'Not validated' : 'Validated') + '</div>'
                 + '</div></div>'
                 + (interp ? '<p style="margin: 0.5rem 0 0; font-size: 0.8rem; color: var(--text-secondary);">' + interp + '</p>' : '')
                 + '</div>'
@@ -12230,7 +12262,9 @@ class Dashboard {
 
             const secC_body = synthFilterPills + consensusHtml + blindspotsHtml + contradictionsHtml + tiersHtml + scrumMasterHtml + synthFooterHtml;
             const hasScrumMaster = !!(expertValidations['scrum_master'] || smResult);
-            const secC_sub = hasScrumMaster
+            const secC_sub = failedCriticCount
+                ? 'Incomplete review: ' + failedCriticCount + ' critic(s) not assessed'
+                : hasScrumMaster
                 ? 'MoE consensus · ScrumMaster harmony synthesis'
                 : 'MoE consensus · ScrumMaster not run';
             const secC = _section('c', '⚙️', 'Synthesis Assessment',
@@ -12397,13 +12431,14 @@ class Dashboard {
 
     // Build a live critic result card HTML from a critic_result SSE event payload
     _buildLiveCriticCard(data) {
+        const failed = data.validation_status === 'ERROR';
         const labels = { architect: '🏛️ Architect', tester: '🔬 Coverage Auditor', red_team: '🎯 Exploit Analyst', purple_team: '🟣 Purple Team', blackhat: '⚔️ Blackhat' };
         const roles  = { architect: 'Architecture Review', tester: 'MITRE mapping, control effectiveness & configuration validation', red_team: 'Bypass paths, attack feasibility & control evasion', purple_team: 'Detection depth, coverage gaps & ADR operability', blackhat: 'Cross-path chain exploitation & pivot hacking' };
-        const statusColor = data.status_color || 'var(--secondary-color)';
+        const statusColor = failed ? 'var(--text-tertiary)' : (data.status_color || 'var(--secondary-color)');
         const adjPct = parseFloat(data.confidence_adjustment_pct);
         const adjLabel = adjPct === 0 ? 'No adjustment' : (adjPct > 0 ? '+' : '') + adjPct + '% confidence';
         const adjColor = adjPct < 0 ? 'var(--warning-color)' : adjPct === 0 ? 'var(--text-tertiary)' : 'var(--secondary-color)';
-        const statusText = (data.validation_status || '').replace(/_/g, ' ');
+        const statusText = failed ? 'NOT ASSESSED' : (data.validation_status || '').replace(/_/g, ' ');
         const sevColor = { CRITICAL: 'var(--danger-color)', HIGH: 'var(--danger-color)', MEDIUM: 'var(--warning-color)', LOW: 'var(--text-tertiary)' };
 
         // Gap rows
@@ -12435,8 +12470,8 @@ class Dashboard {
             + '<div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:0.25rem; flex-wrap:wrap; gap:0.25rem;">'
             + '<div style="font-weight:700; color:var(--text-color); font-size:0.9375rem;">' + (labels[data.critic] || data.critic) + ' <span style="font-weight:400; font-size:0.8125rem; color:var(--text-tertiary);">' + (roles[data.critic] || '') + '</span></div>'
             + '<div style="display:flex; align-items:center; gap:0.75rem; flex-shrink:0;">'
-            + '<span style="font-size:0.8125rem; color:var(--text-secondary);">' + data.score + '/100</span>'
-            + '<span style="font-size:0.8125rem; font-weight:600; color:' + adjColor + ';">' + adjLabel + '</span>'
+            + '<span style="font-size:0.8125rem; color:var(--text-secondary);">' + (failed ? (data.failure || 'no usable answer') : data.score + '/100') + '</span>'
+            + '<span style="font-size:0.8125rem; font-weight:600; color:' + adjColor + ';">' + (failed ? '' : adjLabel) + '</span>'
             + '<span style="font-size:0.8rem; font-weight:700; color:' + statusColor + '; background:' + statusColor + '18; border:1px solid ' + statusColor + '44; border-radius:2px; padding:1px 7px;">' + statusText + '</span>'
             + '</div></div>'
             + liveReasoningHtml
@@ -12612,15 +12647,16 @@ class Dashboard {
     _erpApplyCriticResult(data) {
         if (!this._erpState) return;
         const critic = data.critic;
-        const statusColor = data.status_color || 'var(--secondary-color)';
+        const failed = data.validation_status === 'ERROR';
+        const statusColor = failed ? 'var(--text-tertiary)' : (data.status_color || 'var(--secondary-color)');
         const adjPct2 = parseFloat(data.confidence_adjustment_pct);
         const adjLabel2 = adjPct2 === 0 ? 'No adjustment' : (adjPct2 > 0 ? '+' : '') + adjPct2 + '% conf';
         const statusHtml =
-            '<span style="color:' + statusColor + '; font-weight:600;">' + (data.validation_status || '') + '</span>'
-            + ' &nbsp;<span style="color:var(--text-tertiary);">' + data.score + '/100</span>';
+            '<span style="color:' + statusColor + '; font-weight:600;">' + (failed ? 'NOT ASSESSED' : (data.validation_status || '')) + '</span>'
+            + (failed ? '' : ' &nbsp;<span style="color:var(--text-tertiary);">' + data.score + '/100</span>');
         let previewHtml = '<div style="color:var(--text-secondary);">'
-            + adjLabel2
-            + ' &nbsp;&bull;&nbsp; ' + data.gap_count + ' gap' + (data.gap_count !== 1 ? 's' : '')
+            + (failed ? (data.failure || 'no usable answer')
+                : adjLabel2 + ' &nbsp;&bull;&nbsp; ' + data.gap_count + ' gap' + (data.gap_count !== 1 ? 's' : ''))
             + '</div>';
         if (data.top_gaps && data.top_gaps.length > 0) {
             const g = data.top_gaps[0];

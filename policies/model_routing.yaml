@@ -92,8 +92,9 @@ tested_models:
     notes: "RT-1 interim cloud/web_app/microservices/iot primary and full_moe fallback. 2026-12-19 format probe: valid 2 of 2 first try, ~14s. Quality on critics NOT benched. Free (RT-5 caveats)."
   hetzner_qwen4:
     model_id: "openai/Qwen/Qwen4-35B-A3B"
-    status: "partial"        # paid (author's Hetzner key, 2026-12-19). Not in any ladder yet; proposed paid rung for critics.
+    status: "partial"        # paid (author's Hetzner key, 2026-12-19). Primary in the full_moe ladders below; quality not benched.
     provider: "hetzner"
+    min_output_tokens: 16000  # 2026-12-25 (Entry 341): reasons at length; red team was cut off at 6000, architect at 8000. A ceiling, not a spend.
     notes: "Probe 2026-12-19: valid 2/2, 8-9 s. Real critic run (tester, purple_team via run-critic, 5 min cap): critiques written in ~90 s, no empty-JSON retries. Architect and red_team outputs not confirmed on disk, and the ScrumMaster re-harmonise step after each critic ran past the cap. Quality NOT benched."
   hetzner_bienenelfe:
     model_id: "openai/Aleph-Alpha/Bienenelfe-1"
@@ -152,6 +153,14 @@ tatb_labeller_models:
 # microservices     | minimax   | 0.807  | hetzner      | 0.679  |
 # generic/web_app/  |                                             | not in bench → use defaults
 # iot               |           |                                 |
+# ── A failed critic gets one more attempt (Entry 346) ────────────────────────
+# The first model here that is not the one that failed. Cheapest first. Costs extra only on failure.
+# Sends the architecture to that provider. Set TA_CRITIC_RECOVERY_MODELS=off to disable.
+critic_recovery:
+  models:
+    - "openai/Qwen/Qwen4-35B-A3B"   # Hetzner: EUR 0.055/0.33 per M excl. VAT, zero retention (checked 2026-12-25)
+    - "gemini/gemini-3.6-flash"      # Google AI Studio key, direct: $0.75/$3.75 per M (doubles 2027-01-01)
+
 model_selection:
   # full_moe: critics run — model quality matters most
   # minimax excluded (no longer free) — nemotron_super interim for breadth-heavy arches

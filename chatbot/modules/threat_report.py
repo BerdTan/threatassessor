@@ -74,7 +74,7 @@ def generate_executive_summary(ground_truth: Dict) -> str:
     report += f"**Architecture:** {arch_name} | **Date:** {datetime.now().strftime('%B %d, %Y')}\n\n"
 
     # Dashboard reference (Phase 3D)
-    report += "> 📊 **Primary Report:** See [`01_executive_summary.md`](01_executive_summary.md) for AI-validated analysis with confidence scoring.\n"
+    report += "> 📊 **Primary Report:** See [`01_executive_summary.md`](01_executive_summary.md) for the analysis. Critic validation, if it has been run, is in `00_executive_dashboard.md`.\n"
     report += "> This file provides deterministic threat assessment details.\n\n"
     report += "---\n\n"
 
@@ -796,7 +796,7 @@ def generate_action_plan(ground_truth: Dict) -> str:
     report += "> 📊 **Primary Report:** See [`01_executive_summary.md`](01_executive_summary.md) for validated recommendations.\n"
     report += "> **Threat analysis:** [`09_threat_model.md`](09_threat_model.md) — what is at risk and why.\n"
     report += "> **Control decisions:** [`10_adr_report.md`](10_adr_report.md) — per-path decision rationale.\n"
-    report += "> **MoE validation:** [`08_improvement_summary.md`](08_improvement_summary.md) — expert-validated priority order.\n\n"
+    report += "> **MoE validation:** [`08_improvement_summary.md`](08_improvement_summary.md) — priority order after critic review.\n\n"
     report += "---\n\n"
 
     # Drive phases from control_recommendations (covers all controls with correct priority)

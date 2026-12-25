@@ -4,6 +4,92 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 347 — Review of PR #3: keys, leftover verdicts, export fields (2026-12-25)
+
+**Problem:** a code review of PR #3 found eight faults. A backup call to a provider with no key could carry another provider's key. The dashboard Overview, exported report, live card, synthesis prompt and benchmark script still showed a failed critic as a verdict. A failed Tester could be re-rated by gap filtering. The export's `confidence` did not match its schema.
+
+**Decided:** a provider with no key is never called with another's, and recovery skips it (and says so when no backup is usable). Recovery stays on by default (user decision: a failed critic should get a second attempt, not nothing). Every surface named shows a failed critic as not assessed. Export `confidence` is the final number, null when a core critic is missing; per-critic `confidence` is renamed `confidence_adjustment` (it was never populated before this PR).
+
+**Known and accepted:** with recovery on, a failed critic's prompt can go to Hetzner or Google even when the primary provider is local or in-region. `TA_CRITIC_RECOVERY_MODELS=off` stops it.
+
+**Tests:** `tests/unit/test_recovery_review_fixes.py`, one case in `test_critic_truncation_review.py`. Then opened in a browser on two stubbed copies (all critics failed, one failed): the Overview crashed for every report (`ovFailed` used before declared; the syntax check passed), and a failed critic card read "criteria passed". Both fixed, with the header pill, waterfall label, tier subtitle and synthesis heading.
+
+---
+
+### Entry 346 — One more attempt for a failed critic, on a different model (2026-12-25)
+
+**What:** A failed critic was visible after Entry 345 but not recovered.
+
+**Decision:** (1) `critic_recovery.models` in `model_routing.yaml`: Qwen4 first, then Gemini 3.6 Flash direct; the first that is not the model that failed gets one attempt. The report names the backup and why it was needed; a second failure names both. (2) The export gate lists critics not assessed under `warnings` and does not block. (3) A dashboard or summary that fails to generate is replaced by a note, so the previous run's page cannot pass as current.
+
+**Why:** Cheapest first (Hetzner lists Qwen4 at EUR 0.055/0.33 per M, Gemini 3.6 Flash is USD 0.75/3.75), and it costs extra only on failure. Qwen4 is the full_moe primary, so its failures go to Gemini.
+
+**Alternatives rejected:** retrying the same model (the usual causes repeat); a longer chain (cost and run time grow while the review stays unfinished); Aleph-Alpha Bienenelfe (cheap, but only format-probed); blocking the export on a missing critic.
+
+**Live comparison (06, one run each, Qwen4 failure simulated, backups real):** Gemini recovered 5 of 5 critics in 111 s for about USD 0.10; Bienenelfe recovered 4 of 5 (Tester cut off at 8,000 and 16,000) in 219 s for about EUR 0.015, with one thin gap or none per critic. Gemini stays.
+
+**Found by that run:** the control counter for `after.mmd` skipped names with an underscore, so Architect and Tester were told controls were missing (31 of 88 saved diagrams). Fixed; reviews made before the fix may carry that false finding.
+
+**Limits:** live recovery was run on one diagram. A failed call may add up to one more critic time limit (300 s). Recovery sends the architecture to a second provider; `TA_CRITIC_RECOVERY_MODELS=off` disables it. Gemini's free tier uses content to improve Google products.
+
+### Entry 345 — A failed critic is a visible gap with a recorded reason (2026-12-25)
+
+**What:** With every critic stubbed to fail, the report still said "90.0%, EXCELLENT", "validated by three independent AI security experts", "Defense Strength 100/100" and "well-defended". Entry 344 had checked the critic results, not what the reports did with them.
+
+**Decision:** (1) Every failed critic records why (cut off, unreadable, no score, timeout, or the model error's class name). (2) A failed model call marks that critic failed instead of ending the review. (3) The dashboard, summary, dashboard UI and export say how many critics reviewed and which did not. (4) Without Architect, Tester and Red Team there is no "AI-validated" rating, overall score or defence score. (5) The confidence number is unchanged and labelled as the engine's.
+
+**Why:** A missing review is a gap in the assessment. Showing it comes first; the recorded reasons are how to find out whether the cause is the prompt, the budget, the provider or our logic.
+
+**Wording:** reports say "critic-validated", not "AI-validated", so the claim names what did the checking. ScrumMaster no longer reads as "Harmony reached" when the review is incomplete.
+
+**Also fixed:** the export read a `critics` key that the review file does not have, so it never carried critic results.
+
+**Alternatives rejected:** lowering confidence by a set penalty per failed critic (an invented number that still looks reviewed); hiding the report (the engine findings are still valid).
+
+**Not done:** rerunning a failed critic on a stronger model; a tally of failure reasons across runs; ScrumMaster's own analysis when critics are missing.
+
+### Entry 344 — Failure paths the review found in Entries 341 to 343 (2026-12-25)
+
+**What:** A code review of the branch found ten problems. Three saved Purple Team files passed the blank filter because model-free fields had been added to them, so "old blank files are not reused" was false, and at least 17 critic files were blank, not 14.
+
+**Decision:** (1) A blank UNKNOWN file is judged without its `breakdown`. (2) A failed Purple Team or Blackhat keeps the findings computed without a model; only the model's score and verdict are dropped ("not assessed"). (3) A failed critic removes the earlier run's file, and its score is never adjusted or shown to a later critic. (4) A retry that raises, or is unlikely to finish inside the critic's time limit, is not allowed to fail the review. (5) An empty cut-off answer is retried. (6) The instruction about unpathed components is outside the data fence; only the names are inside.
+
+**Alternatives rejected:** saving ERROR results with their findings (every reader of those files would have to know score 0 means nothing); raising the 300 s limit for retries (lets one slow model stretch every run).
+
+**Limits:** the time check assumes the retry takes 1.5 times the first call, from two measurements. Tested with stubs, including a whole expert review in three modes where every answer was unusable; no model calls.
+
+### Entry 343 — Nemotron fallback moves from Ultra to Super VL (2026-12-25)
+
+**What:** Ultra returned 404 on both calls in the 06 comparison; Super VL completed both and named both known misses once told of them. The code's fallback for a failed Nemotron critic is now Super VL.
+
+**Alternatives rejected:** keeping Ultra (failed both calls); Nano Omni (thin review); Lightning (about 15 minutes and 65k output tokens, Red Team still cut off).
+
+**Limits:** one failure window for Ultra, which OpenRouter still lists, and one run of Super VL. The `model_routing.yaml` ladders and `TMAgent`'s default still name Ultra and are unchanged.
+
+### Entry 342 — Tell the reviewers which components no attack path reaches (2026-12-25)
+
+**What:** On 06_azure_hub_spoke the engine leaves VPN and App2 off every path. The report lists such components, but Architect and Red Team were not given the list. Before the change, Qwen4 noted both (App2 only by count), Gemini 3.6 Flash only VPN, Nemotron Super VL neither.
+
+**Decision:** `artifact_extractor` computes the list and both prompts carry it, fenced as diagram data. No model is needed to find the gap, so none is asked to.
+
+**Alternatives rejected:** leaving the models to notice the gap (they did so unevenly); sending every such diagram to Qwen4 (21 of 31 would qualify).
+
+**Checked:** 06, one run per model, judged by reading. With the list, Gemini, Super VL, Nano Omni and Lightning each named both components in at least one reviewer. Lightning's Red Team stayed cut off at 12,000 tokens and was marked ERROR; its Architect needed 32,000. This shows the reviewers pass on what they are told, not that their reviews are good. Nemotron Ultra returned 404 on both calls earlier the same day.
+
+**Not done:** routing by engine signals (unpathed components, unread lines); replacing Ultra as the Nemotron fallback.
+
+### Entry 341 — A cut-off critic answer is a failed critic, not a verdict (2026-12-25)
+
+**What:** On a re-run of ad002, id001 and on_prem_ad the Red Team returned score 50 with no gaps and no reasoning, and still lowered confidence. Raw answers showed it had written a full review that was cut off at its 6,000-token cap; the parse failed and a default score was used. The Architect hit its 8,000 cap. Across saved reports 14 critic files were blank, from four different models.
+
+**Decision:** (1) The model client records `finish_reason=length`; a cut-off answer is retried once with double the budget, then treated as failed. (2) Red Team, Purple Team and Blackhat without a usable `score` are rating ERROR with no confidence change, as Tester and Architect already were; ERROR results are not saved, and old blank files are not reused on resume. (3) A model can set `min_output_tokens` in `model_routing.yaml`; Qwen4 gets 16,000.
+
+**Why:** A budget is a ceiling, so raising it for a model that reasons at length costs less than a cut-off call plus a retry.
+
+**Alternatives rejected:** one larger cap for every model (hides which models need it); repairing truncated JSON (would accept half a review as a whole one).
+
+**Checked:** on a copy of id001, Red Team finished at 8,742 completion tokens (score 74, 8 gaps) and Architect at 10,408 (score 59, 9 gaps). One run each; review quality is not benchmarked. Saved reports are not repaired.
+
 ### Entry 340 — First answer keys for FW-J, and what they showed (2026-12-24)
 
 **What:** The author supplied three expected threats each for 03_aws_3tier, 12_microservices and 21_agentic_ai_system (`docs/judge/answer_key/`), saying they had not seen the engine's output. Whether the text was drafted with a model is not yet confirmed. Compared by reading, not by script: 6 of 9 rows covered, 3 partly, 0 missed.

@@ -42,8 +42,8 @@ import logging
 from typing import Dict, List, Optional
 from pathlib import Path
 
-from chatbot.modules.agent_framework import CriticAgent, CritiqueScore
-from chatbot.modules.artifact_extractor import ArtifactSet
+from chatbot.modules.agent_framework import CriticAgent, CritiqueScore, failed_critique
+from chatbot.modules.artifact_extractor import ArtifactSet, unpathed_note
 from chatbot.modules.prompt_safety import as_data
 
 logger = logging.getLogger(__name__)
@@ -474,7 +474,7 @@ REMEMBER: Low score = hard to exploit = GOOD defense (we want this!)
         import time as _t
         logger.info(f"{self.role}: Calling LLM for exploit assessment")
         _wall_start = _t.time()
-        response = self.llm_client.generate(
+        response = self._generate_complete(
             prompt=prompt,
             system_message=self.system_prompt,
             model=self.model,
@@ -487,7 +487,7 @@ REMEMBER: Low score = hard to exploit = GOOD defense (we want this!)
         raw_score = self._parse_response_wrapper(response)
 
         # Stamp perf telemetry onto the score
-        raw_score.llm_calls     = 1
+        raw_score.llm_calls     = getattr(response, 'calls', 1)
         raw_score.llm_tokens    = getattr(response, 'tokens_used',    0) or 0
         raw_score.llm_cost_usd  = round(getattr(response, 'cost_usd',       0.0) or 0.0, 6)
         raw_score.llm_latency_s = round(getattr(response, 'latency_seconds',0.0) or 0.0, 3)
@@ -496,6 +496,8 @@ REMEMBER: Low score = hard to exploit = GOOD defense (we want this!)
 
         # POST-PROCESSING VALIDATION (4 checks) - Red Team specific
         logger.info(f"{self.role}: Starting post-processing validation")
+        if raw_score.rating == "ERROR":
+            return raw_score  # nothing was judged, so there is nothing to adjust
         validated_score = self._validate_and_adjust(raw_score, ground_truth, tester_critique)
 
         logger.info(f"{self.role}: Critique complete - Score: {validated_score.score}/100 ({validated_score.rating})")
@@ -522,6 +524,7 @@ REMEMBER: Low score = hard to exploit = GOOD defense (we want this!)
             controls_text = "NONE - Architecture is completely vulnerable!"
 
         # Format attack paths — include story corroboration signal
+        unpathed = unpathed_note(artifacts.tier1_critical['artifact_1_attack_paths'])
         paths_text = ""
         story_index = artifacts.indexes.get("story_index", {})
         attacker_only_ids = {
@@ -590,7 +593,8 @@ Adjust your difficulty score accordingly (increase score = easier to exploit).
         # Build final prompt
         prompt = self.prompt_template.format(
             deployed_controls=as_data(controls_text, 'controls_present'),
-            attack_paths=as_data(paths_text, 'attack_paths'),
+            attack_paths=(as_data(paths_text, 'attack_paths')
+                          + (f"\n\n{unpathed}" if unpathed else "")),
             tester_validation=ssp_text + (as_data(tester_text, 'tester_findings') if tester_text else '')
         )
 
@@ -606,19 +610,9 @@ Adjust your difficulty score accordingly (increase score = easier to exploit).
         # Use parent's JSON parsing (handles markdown blocks, etc.)
         data = self._parse_llm_response(response)
 
-        if not data:
-            # Return default score if parsing failed
-            logger.warning(f"{self.role}: Using default score due to parse failure")
-            return CritiqueScore(
-                role=self.role,
-                score=50,
-                max_score=100,
-                rating="UNKNOWN",
-                breakdown={},
-                gaps=[],
-                strengths=[],
-                improvement_roadmap=[]
-            )
+        if "score" not in data:
+            logger.warning(f"{self.role}: no usable answer; marking the critic as failed")
+            return failed_critique(self.role, self._failure_of(response, data))
 
         # Build CritiqueScore with full data in breakdown
         breakdown = data.get("breakdown", {})

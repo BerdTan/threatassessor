@@ -105,7 +105,8 @@ import logging
 from collections import defaultdict
 from typing import Dict, List, Optional, Set
 
-from chatbot.modules.agent_framework import CriticAgent, CritiqueScore
+from chatbot.modules.agent_framework import CriticAgent, CritiqueScore, failed_critique
+from chatbot.modules.review_coverage import failure_reason
 from chatbot.modules.artifact_extractor import ArtifactSet
 
 logger = logging.getLogger(__name__)
@@ -376,19 +377,26 @@ class PurpleTeamerCritic(CriticAgent):
         import time as _t
         logger.info("PurpleTeamerCritic: Calling LLM")
         _wall_start = _t.time()
-        response = self.llm_client.generate(
-            prompt=prompt,
-            system_message=self.system_prompt,
-            model=self.model,
-            temperature=0.3,
-            max_tokens=8000,  # thinking models (Qwen3) use ~4k on reasoning before JSON
-        )
+        # A failed call still leaves the findings computed above without a model
+        response, call_error = None, ""
+        try:
+            response = self._generate_complete(
+                prompt=prompt,
+                system_message=self.system_prompt,
+                model=self.model,
+                temperature=0.3,
+                max_tokens=8000,  # thinking models (Qwen3) use ~4k on reasoning before JSON
+            )
+        except Exception as exc:
+            call_error = failure_reason(exc)
+            logger.warning("%s: %s", self.role, call_error)
         _wall_elapsed = _t.time() - _wall_start
 
-        raw_score = self._parse_response_wrapper(response)
+        raw_score = (failed_critique(self.role, call_error) if call_error
+                     else self._parse_response_wrapper(response))
 
         # Stamp perf telemetry onto the score
-        raw_score.llm_calls     = 1
+        raw_score.llm_calls     = getattr(response, 'calls', 1)
         raw_score.llm_tokens    = getattr(response, 'tokens_used',    0) or 0
         raw_score.llm_cost_usd  = round(getattr(response, 'cost_usd',       0.0) or 0.0, 6)
         raw_score.llm_latency_s = round(getattr(response, 'latency_seconds',0.0) or 0.0, 3)
@@ -428,12 +436,9 @@ class PurpleTeamerCritic(CriticAgent):
 
     def _parse_response_wrapper(self, response) -> CritiqueScore:
         data = self._parse_llm_response(response)
-        if not data:
-            logger.warning("PurpleTeamerCritic: parse failure — using default score")
-            return CritiqueScore(
-                role=self.role, score=50, max_score=100, rating="UNKNOWN",
-                breakdown={}, gaps=[], strengths=[], improvement_roadmap=[],
-            )
+        if "score" not in data:
+            logger.warning("PurpleTeamerCritic: no usable answer; marking the critic as failed")
+            return failed_critique(self.role, self._failure_of(response, data))
         return CritiqueScore(
             role=self.role,
             score=data.get("score", 50),

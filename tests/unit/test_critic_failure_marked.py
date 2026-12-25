@@ -20,14 +20,16 @@ def _agent(role="tester"):
     return a
 
 
-def test_nemotron_super_falls_back_to_ultra(monkeypatch):
+def test_other_nemotrons_fall_back_to_super_vl(monkeypatch):
     monkeypatch.delenv("AGENT_MODEL_TESTER_FALLBACK", raising=False)
-    assert "ultra" in _agent()._fallback_model("openrouter/nvidia/nemotron-3.5-super-vl:free")
+    for model in ("openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
+                  "openrouter/nvidia/nemotron-3.5-lightning:free"):
+        assert "super-vl" in _agent()._fallback_model(model)
 
 
-def test_ultra_and_non_nemotron_have_no_default_fallback(monkeypatch):
+def test_super_vl_and_non_nemotron_have_no_default_fallback(monkeypatch):
     monkeypatch.delenv("AGENT_MODEL_TESTER_FALLBACK", raising=False)
-    assert _agent()._fallback_model("openrouter/nvidia/nemotron-3-ultra-550b-a55b:free") is None
+    assert _agent()._fallback_model("openrouter/nvidia/nemotron-3.5-super-vl:free") is None
     assert _agent()._fallback_model("openai/qwen/qwen3.6-35b") is None
 
 

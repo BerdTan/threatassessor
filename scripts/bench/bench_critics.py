@@ -292,7 +292,8 @@ def _sm_quality_score(sm_report: dict) -> Optional[float]:
 def _depth(moe: dict, sm_report: Optional[dict] = None) -> dict:
     ev = moe.get("expert_validations", {})
     result = {name: round(ev.get(name, {}).get("original_score", 0) / 100 * 12, 1)
-              if ev.get(name, {}).get("original_score") is not None else None
+              if ev.get(name, {}).get("original_score") is not None
+              and ev[name].get("validation_status") != "ERROR" else None
               for name in CRITIC_NAMES}
     # ScrumMaster: use quality composite when the full SM report is available;
     # fall back to inherited final_confidence for backwards compatibility.

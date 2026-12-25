@@ -935,6 +935,8 @@ class TesterCritic:
         Also reclassifies chain-prerequisite gaps (e.g. MFA → T1485 via T1078)
         as informational rather than scoring penalties.
         """
+        if score.rating == "ERROR":   # removing a gap must not turn a failed critic into a rating
+            return score
         from chatbot.modules.mitre import get_mitre_helper
 
         controls = artifacts.tier1_critical["artifact_2_controls"]["controls"]

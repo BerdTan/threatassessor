@@ -19,6 +19,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from chatbot.modules.review_coverage import review_coverage
+
 
 # ── helpers ──────────────────────────────────────────────────────────────────
 
@@ -58,7 +60,7 @@ def _build_architecture(arch_name: str, gt: Dict) -> Dict:
     }
 
 
-def _build_gate(gov: Dict, ocsf: List[Dict]) -> Dict:
+def _build_gate(gov: Dict, ocsf: List[Dict], moe: Optional[Dict] = None) -> Dict:
     exp = gov.get("exploitation", {})
     blocked = exp.get("blocked", False) or exp.get("severity") == "CRITICAL"
     risk = gov.get("overall_risk_level", "UNKNOWN")
@@ -78,7 +80,14 @@ def _build_gate(gov: Dict, ocsf: List[Dict]) -> Dict:
         "result":           "BLOCK" if blocked else "PASS",
         "risk_level":       risk,
         "blocking_signals": list(dict.fromkeys(blocking)),  # dedupe, preserve order
+        "warnings":         _review_warnings(moe),
     }
+
+
+def _review_warnings(moe: Optional[Dict]) -> List[str]:
+    """Critics that gave no answer: said on the gate, but a missing review does not block."""
+    coverage = review_coverage((moe or {}).get("expert_validations"))
+    return [f"critic_not_assessed:{name}" for name in coverage["failed"]]
 
 
 def _attack_paths(gt: Dict) -> List[Dict]:
@@ -239,18 +248,30 @@ def _build_posture_signal(gt: Dict, gov: Dict) -> Optional[Dict]:
 def _build_moe_consensus(moe: Dict) -> Dict:
     if not moe:
         return {}
+    coverage = review_coverage(moe.get("expert_validations"))
+    confidence = moe.get("confidence")
+    if isinstance(confidence, dict):
+        confidence = confidence.get("final")
     return {
-        "confidence":        moe.get("confidence"),
+        # null when a core critic gave no answer: the figure would be the engine's, not the critics'
+        "confidence":        None if coverage["core_missing"] else confidence,
         "redesign_required": moe.get("redesign_required", False),
+        "review_coverage":   coverage,
         "critics": {
             k: {
-                "status":     v.get("status"),
-                "confidence": v.get("confidence"),
-                "top_gap":    (v.get("gaps") or [{}])[0].get("description") if v.get("gaps") else None,
+                "status":     v.get("validation_status"),
+                "confidence_adjustment": v.get("confidence_adjustment"),
+                "top_gap":    _gap_text((v.get("gaps") or [None])[0]),
             }
-            for k, v in (moe.get("critics") or {}).items()
+            for k, v in (moe.get("expert_validations") or {}).items()
         },
     }
+
+
+def _gap_text(gap) -> Optional[str]:
+    if isinstance(gap, dict):
+        return gap.get("description")
+    return str(gap) if gap else None
 
 
 def _build_otm(gt: Dict, arch_name: str) -> Dict:
@@ -339,7 +360,7 @@ def build_export(
         "schema":       "ta-export/1.0",
         "exported_at":  datetime.now(timezone.utc).isoformat(),
         "architecture": _build_architecture(arch_name, gt),
-        "gate":         _build_gate(gov, ocsf),
+        "gate":         _build_gate(gov, ocsf, moe),
         "assessment":   _build_assessment(gt),
         "tatb":         _build_tatb(tatb_scores, arch_name),
         "brain_quality": brain_quality or {},

@@ -676,6 +676,7 @@ async def expert_review_with_progress(
                 "critic": critic_stage,
                 "validation_status": vr.validation_status,
                 "score": vr.original_score,
+                "failure": getattr(vr, "failure", ""),
                 "confidence_adjustment_pct": round(vr.confidence_adjustment * 100, 1),
                 "gap_count": len(vr.gaps or []),
                 "strength_count": len(vr.strengths or []),

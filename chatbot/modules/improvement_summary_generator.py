@@ -20,6 +20,8 @@ from pathlib import Path
 from typing import Dict, List, Optional
 from datetime import datetime
 
+from chatbot.modules.review_coverage import coverage_line, recovery_line, review_coverage
+
 logger = logging.getLogger(__name__)
 
 
@@ -68,6 +70,8 @@ def generate_summary(report_dir: str, orchestrator_result: Optional[Dict] = None
         red_exploit = expert_validations.get("red_team", {}).get("original_score", 0)
         red_defense = 100 - red_exploit
 
+        coverage = review_coverage(expert_validations)
+
         # Use confidence as composite equivalent
         composite_score = int(confidence)
         composite_rating = confidence_data.get("interpretation", "GOOD").split(" - ")[0]
@@ -85,6 +89,19 @@ def generate_summary(report_dir: str, orchestrator_result: Optional[Dict] = None
         red_defense = red_team.get("defense_score", 0)
 
         confidence = orchestrator_result.get("confidence", {}).get("final", 0)
+
+    # A failed critic has no score: its placeholder 0 must not read as a result
+    coverage = coverage if "expert_validations" in orchestrator_result else review_coverage({})
+    failed = coverage["failed"]
+    unscored = coverage["core_missing"]   # no overall score without the three core critics
+    arch_text = "not assessed" if "architect" in failed else f"{arch_score}/100"
+    test_text = "not assessed" if "tester" in failed else f"{test_score}/100"
+    defense_text = ("not assessed" if "red_team" in failed
+                    else f"{red_defense}/100 (exploit difficulty: {red_exploit}/100)")
+    gap_note = coverage_line(coverage)
+    review_banner = f"\n> ⚠️ **Review incomplete.** {gap_note}\n" if gap_note else ""
+    if recovery_line(coverage):
+        review_banner += f"\n> ℹ️ {recovery_line(coverage)}\n"
 
     # Get roadmap items
     unified_roadmap = orchestrator_result.get("unified_roadmap", [])
@@ -116,9 +133,9 @@ def generate_summary(report_dir: str, orchestrator_result: Optional[Dict] = None
 
 **Architecture:** {arch_name}
 **Generated:** {datetime.now().strftime('%Y-%m-%d %H:%M')}
-**Analysis Confidence:** {confidence:.1f}%
-
-> This report summarises what the MoE expert panel validated and which improvements to prioritise.
+**Analysis Confidence:** {confidence:.1f}%{" (engine only, not critic-validated)" if unscored else ""}
+{review_banner}
+> This report summarises what the critics reviewed and which improvements to prioritise.
 > For the underlying threat analysis, see [`09_threat_model.md`](09_threat_model.md) (RAPIDS scores,
 > threat actors, trust boundaries) and [`10_adr_report.md`](10_adr_report.md) (per-path control decisions).
 > For the phased implementation schedule, see [`03_action_plan.md`](03_action_plan.md).
@@ -129,11 +146,11 @@ def generate_summary(report_dir: str, orchestrator_result: Optional[Dict] = None
 
 **Overall Assessment:**
 - **Final Confidence:** {confidence:.1f}% — {composite_rating}
-- **Design Quality (Architect):** {arch_score}/100
-- **MITRE Validation (Tester):** {test_score}/100
-- **Defense Strength (Red Team):** {red_defense}/100 (exploit difficulty: {red_exploit}/100)
+- **Design Quality (Architect):** {arch_text}
+- **MITRE Validation (Tester):** {test_text}
+- **Defense Strength (Red Team):** {defense_text}
 
-**Key Insight:** {_generate_key_finding(composite_score, arch_score, test_score, red_defense)}
+**Key Insight:** {"No overall judgement: the review is incomplete." if unscored else _generate_key_finding(composite_score, arch_score, test_score, red_defense)}
 
 **Recommended Next Step:** Review [{len(consensus_recs.get('critical', []))} critical items](00_executive_dashboard.md#-critical-all-3-experts-agree--high-confidence) in executive dashboard
 
@@ -153,7 +170,7 @@ def generate_summary(report_dir: str, orchestrator_result: Optional[Dict] = None
 
 ## Improvement Paths
 
-{_generate_improvement_paths(orchestrator_result, unified_roadmap, composite_score)}
+{"Not scored: the review is incomplete. The controls to apply are in [`03_action_plan.md`](03_action_plan.md)." if unscored else _generate_improvement_paths(orchestrator_result, unified_roadmap, composite_score)}
 
 ---
 
@@ -167,7 +184,7 @@ Items all 3 agents agree on (highest confidence):
 
 ## Implementation Roadmap
 
-{_generate_roadmap(unified_roadmap, composite_score, recommended_target)}
+{"Not scored: the review is incomplete." if unscored else _generate_roadmap(unified_roadmap, composite_score, recommended_target)}
 
 ---
 
@@ -175,14 +192,14 @@ Items all 3 agents agree on (highest confidence):
 
 **Before (Current State):**
 - Controls present: {len(controls_present)}
-- Composite score: {composite_score}/100
-- Exploit difficulty: {red_exploit}/100 ({_interpret_exploit_score(red_exploit)})
+- Composite score: {"not assessed" if unscored else f"{composite_score}/100"}
+- Exploit difficulty: {"not assessed" if "red_team" in failed else f"{red_exploit}/100 ({_interpret_exploit_score(red_exploit)})"}
 
 **After (Recommended Target):**
 - Additional controls: {len(control_recommendations)}
 - Target composite: {recommended_target.get('score', 'N/A')}/100
 - Target exploit: {recommended_target.get('exploit_score', 'N/A')}/100
-- Risk reduction: {_calculate_risk_reduction(composite_score, recommended_target.get('score', composite_score))}%
+- Risk reduction: {"not assessed" if unscored else f"{_calculate_risk_reduction(composite_score, recommended_target.get('score', composite_score))}%"}
 
 ---
 
@@ -207,10 +224,17 @@ Generated by: ThreatAssessor v1.3
 
     # --- Layer 2E: Blackhat section (appended when 06c_blackhat_critique.json exists) ---
     bh_path = report_path / "06c_blackhat_critique.json"
-    if bh_path.exists():
+    # A failed Blackhat saves no file; its model-free findings are in ground_truth, marked ERROR
+    bh_unjudged = ground_truth.get("blackhat_critique") or {}
+    if bh_unjudged.get("rating") != "ERROR":
+        bh_unjudged = {}
+    if bh_path.exists() or bh_unjudged:
         try:
-            with open(bh_path) as f:
-                bh = json.load(f)
+            if bh_unjudged:
+                bh = {"score": 0, "rating": "ERROR", "breakdown": bh_unjudged}
+            else:
+                with open(bh_path) as f:
+                    bh = json.load(f)
             bh_score = bh.get("score", 0)
             bh_rating = bh.get("rating", "UNKNOWN")
             breakdown = bh.get("breakdown", {})
@@ -223,7 +247,9 @@ Generated by: ThreatAssessor v1.3
             shared_nodes = breakdown.get("shared_nodes", {})
 
             # Confidence impact sentence
-            if bh_adjustment is not None and bh_adjustment != 0.0:
+            if bh_unjudged:
+                conf_impact = "No confidence adjustment applied."
+            elif bh_adjustment is not None and bh_adjustment != 0.0:
                 adj_pct = abs(bh_adjustment * 100)
                 conf_impact = (
                     f"This finding reduced final confidence by **{adj_pct:.0f}%** "
@@ -242,6 +268,13 @@ Generated by: ThreatAssessor v1.3
             else:
                 chain_framing = "high — attacker can chain paths with minimal additional effort"
 
+            score_line = (
+                "**Cross-chain score:** not assessed. The reviewer gave no usable answer; "
+                "the findings below are computed without a model."
+                if bh_unjudged else
+                f"**Cross-chain score:** {bh_score}/100 ({bh_rating}) — chain risk is {chain_framing}."
+            )
+
             bh_section = f"""
 ---
 
@@ -251,7 +284,7 @@ Generated by: ThreatAssessor v1.3
 > that single-path critics (Architect, Tester, Red Team) cannot see. It is the only agent
 > that reasons about an attacker pivoting from one path to another via shared nodes.
 
-**Cross-chain score:** {bh_score}/100 ({bh_rating}) — chain risk is {chain_framing}.
+{score_line}
 {conf_impact}
 
 """
@@ -369,6 +402,7 @@ Generated by: ThreatAssessor v1.3
             sm_bf     = sm.get("baseline_feedback") or {}
 
             harmony_label = (
+                "◑ Not judged: the critic review is incomplete" if unscored else
                 "🔴 Redesign recommended" if sm_redesign else
                 "✅ Harmony reached (≥90%)" if sm_confF >= 90 else
                 "◑ Near-harmony"

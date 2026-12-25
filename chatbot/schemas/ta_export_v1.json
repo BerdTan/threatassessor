@@ -194,7 +194,7 @@
           "default": null,
           "title": "Status"
         },
-        "confidence": {
+        "confidence_adjustment": {
           "anyOf": [
             {
               "type": "number"
@@ -204,7 +204,7 @@
             }
           ],
           "default": null,
-          "title": "Confidence"
+          "title": "Confidence Adjustment"
         },
         "top_gap": {
           "anyOf": [
@@ -224,6 +224,12 @@
     },
     "GateResult": {
       "properties": {
+        "warnings": {
+          "default": [],
+          "items": {"type": "string"},
+          "title": "Warnings",
+          "type": "array"
+        },
         "result": {
           "enum": [
             "PASS",
@@ -359,6 +365,11 @@
     },
     "MoEConsensus": {
       "properties": {
+        "review_coverage": {
+          "anyOf": [{"type": "object"}, {"type": "null"}],
+          "default": null,
+          "title": "Review Coverage"
+        },
         "confidence": {
           "anyOf": [
             {

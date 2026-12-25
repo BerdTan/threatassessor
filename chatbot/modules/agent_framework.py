@@ -74,6 +74,9 @@ class CritiqueScore:
     llm_latency_s: float = 0.0  # wall-clock seconds for all LLM calls combined
     llm_model: str = ""          # exact model string used
     wall_clock_s: float = 0.0   # total time for the full critique() call (parse + LLM)
+    failure: str = ""           # why there is no verdict (rating ERROR only)
+    recovered_by: str = ""      # backup model that answered after the first one failed
+    first_failure: str = ""     # why the first one failed
 
     def to_dict(self) -> Dict:
         return asdict(self)
@@ -82,6 +85,15 @@ class CritiqueScore:
 # ============================================================================
 # CRITIC AGENT (Reusable for all 3 roles)
 # ============================================================================
+
+def failed_critique(role: str, why: str = "no usable answer") -> CritiqueScore:
+    """The result of a critic that never produced a usable answer: no verdict, no confidence change."""
+    return CritiqueScore(
+        role=role, score=0, max_score=100, rating="ERROR", breakdown={}, gaps=[], strengths=[],
+        improvement_roadmap=[], failure=why,
+        reasoning=f"CRITIC FAILED: {why} (score 0 is a placeholder, not a judgement).",
+    )
+
 
 class CriticAgent(BaseAgent):
     """
@@ -207,7 +219,7 @@ class CriticAgent(BaseAgent):
                 # before the JSON; the 4k cap made it fail every time (Entry 285).
                 if "nemotron" in _model_lower:
                     _max_tok = 16000
-                response = self.llm_client.generate(
+                response = self._generate_complete(
                     prompt=_retry_prefix + prompt,
                     system_message=_sys,
                     model=self.model,  # None = use .env config
@@ -216,7 +228,7 @@ class CriticAgent(BaseAgent):
                     max_tokens=_max_tok,
                     **_extra,
                 )
-                _llm_calls             += 1
+                _llm_calls             += getattr(response, 'calls', 1)
                 _llm_tokens            += getattr(response, 'tokens_used',       0)   or 0
                 _llm_prompt_tokens     += getattr(response, 'prompt_tokens',      0)   or 0
                 _llm_completion_tokens += getattr(response, 'completion_tokens',  0)   or 0
@@ -242,6 +254,9 @@ class CriticAgent(BaseAgent):
 
             if critique_data:
                 break
+            # Still cut off after the larger budget: asking again the same way only costs more
+            if getattr(response, "truncated", False) is True:
+                break
             if _attempt < _MAX_RETRIES:
                 logger.warning(f"{self.role}: Empty parse on attempt {_attempt+1} — retrying with JSON reminder")
 
@@ -249,7 +264,7 @@ class CriticAgent(BaseAgent):
         if not self._validate_output(critique_data):
             logger.warning(f"{self.role}: Output validation failed, using defaults")
             # Entry 286: same-family fallback. A nemotron model that produced no valid output gets one
-            # more try on nemotron-3-ultra (or AGENT_MODEL_<ROLE>_FALLBACK). Not recursive.
+            # more try on nemotron-3.5-super-vl (or AGENT_MODEL_<ROLE>_FALLBACK). Not recursive.
             _fb = None if getattr(self, "_fallback_active", False) else self._fallback_model(_model_lower)
             if _fb:
                 logger.warning(f"{self.role}: no valid output from {_eff_model}; retrying once on fallback {_fb}")
@@ -264,11 +279,13 @@ class CriticAgent(BaseAgent):
                 logger.warning(f"{self.role}: fallback {_fb} also failed")
             # TC-1: a failed critic must not look like a real score of 0. Mark it so the
             # report and any reader can tell "judged and scored 0" from "never produced output".
+            _why = ("answer cut off at the token limit" if getattr(response, "truncated", False) is True
+                    else "answer did not match the rubric" if critique_data else "answer was not readable JSON")
             critique_data = dict(critique_data or {})
             critique_data["rating"] = "ERROR"
             critique_data.setdefault("reasoning", "")
             critique_data["reasoning"] = (
-                "CRITIC FAILED: no valid output after retries (score 0 is a placeholder, not a judgement). "
+                f"CRITIC FAILED: {_why} (score 0 is a placeholder, not a judgement). "
                 + (critique_data["reasoning"] or "")
             ).strip()
 
@@ -290,6 +307,7 @@ class CriticAgent(BaseAgent):
             strengths=critique_data.get("strengths", []),
             improvement_roadmap=normalized_roadmap,
             reasoning=critique_data.get("reasoning", ""),
+            failure=_why if critique_data.get("rating") == "ERROR" else "",
             llm_calls=_llm_calls,
             llm_tokens=_llm_tokens,
             llm_prompt_tokens=_llm_prompt_tokens,
@@ -500,13 +518,13 @@ SCORING GUIDANCE:
         """Parse LLM response (delegates to BaseAgent._parse_llm_response)."""
         return self._parse_llm_response(response)
 
-    NEMOTRON_FALLBACK = "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free"
+    NEMOTRON_FALLBACK = "openrouter/nvidia/nemotron-3.5-super-vl:free"
 
     def _fallback_model(self, current_model_lower: str) -> Optional[str]:
         """Model to retry once on when this critic gets no valid output, else None.
 
-        AGENT_MODEL_<ROLE>_FALLBACK wins; otherwise any nemotron model other than ultra falls back
-        to ultra (same family, measured working for the tester, Entry 285).
+        AGENT_MODEL_<ROLE>_FALLBACK wins; otherwise any nemotron model other than Super VL falls back
+        to Super VL (Entry 343: Ultra, the earlier choice, returned 404).
         """
         import os
         env = os.environ.get(f"AGENT_MODEL_{self.role.upper()}_FALLBACK", "").strip()
