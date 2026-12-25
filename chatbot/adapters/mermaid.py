@@ -35,6 +35,7 @@ class MermaidAdapter(BaseAdapter):
         if isinstance(content, bytes):
             content = content.decode("utf-8", errors="replace")
 
+        unread = []
         try:
             from chatbot.modules.ground_truth_generator import parse_mermaid_file
             import tempfile, os
@@ -45,6 +46,7 @@ class MermaidAdapter(BaseAdapter):
                 parsed = parse_mermaid_file(tmp_path)
             finally:
                 os.unlink(tmp_path)
+            unread = parsed.get("unread_lines", [])
 
             nodes = [
                 ArchNode(
@@ -74,13 +76,14 @@ class MermaidAdapter(BaseAdapter):
             nodes=nodes,
             edges=edges,
             source_format="mmd",
-            fidelity=1.0,
+            fidelity=0.5 if unread else 1.0,  # 0.5: known to be partial, amount unknown
             source_component_count=len(nodes),
             source_trust="verified",
             adapter_metadata={
                 "filename": filename,
                 "node_count": len(nodes),
                 "edge_count": len(edges),
+                "unread_lines": unread[:10],
             },
         )
 

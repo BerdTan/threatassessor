@@ -56,6 +56,9 @@ _LINK_TOKEN = (
 _TOKEN = re.compile(f'{_NODE_TOKEN}|{_LINK_TOKEN}')
 _HEADER = re.compile(r'(?:flowchart(?:-elk)?|graph)(?=\s|;|$)')
 _LINK_LIKE = re.compile(r'--|==|-\.')
+# A shape or @{...} that was opened on a line but not read as a node
+_UNREAD_SHAPE = re.compile(r'\w[\[({]|@\{')
+_KEYWORD_AS_NODE = re.compile(r'\w+\s{0,10}(?:--|==|-\.|<-|:::|&)')
 _NOT_STRUCTURE = {'style', 'classDef', 'class', 'click', 'linkStyle', 'direction', 'title', 'accTitle', 'accDescr'}
 
 
@@ -95,21 +98,33 @@ class MermaidParser:
 
         lines = mermaid_text.strip().split('\n')
         current_subgraph = None
+        # Front matter and accDescr blocks are prose; a line that closes them ends the skip
+        closing = '---' if lines and lines[0].strip() == '---' else None
+        if closing:
+            lines = lines[1:]
 
         for line in lines:
             line = line.strip()
 
-            # Skip empty lines and comments
-            if not line or line.startswith('%%'):
+            if closing:
+                if line == closing:
+                    closing = None
                 continue
 
-            # A bare "---" opens or closes Mermaid front matter
-            if line == '---':
+            # Skip empty lines and comments
+            if not line or line.startswith('%%') or line == '---':
+                continue
+
+            if line.startswith('accDescr') and '{' in line and '}' not in line:
+                closing = '}'
                 continue
 
             # Parse flowchart direction
             if _HEADER.match(line):
-                self.direction = self._parse_direction(line)
+                self.direction = self._parse_direction(line.split(';')[0])
+                # Statements after the header are not parsed; say so rather than drop them
+                if _LINK_LIKE.search(line.partition(';')[2]):
+                    self.unread_lines.append(line)
                 continue
 
             # Parse subgraph start
@@ -122,8 +137,9 @@ class MermaidParser:
                 current_subgraph = None
                 continue
 
-            # Styling and interaction lines carry no structure
-            if line.split()[0] in _NOT_STRUCTURE:
+            # Styling and interaction lines carry no structure. A component may share the
+            # keyword's name (title --> B), so skip only when no link follows the word.
+            if line.split()[0] in _NOT_STRUCTURE and not _KEYWORD_AS_NODE.match(line):
                 continue
 
             self._parse_statement(line.rstrip(';'), current_subgraph)
@@ -171,6 +187,8 @@ class MermaidParser:
         known = self.nodes.get(node_id, {}).get("subgraph")
         subgraph = known if known and (node_id in self._defined or not current_subgraph) else current_subgraph
         self._defined.add(node_id)
+        if known and known != subgraph and node_id in self.subgraphs.get(known, {}).get("nodes", []):
+            self.subgraphs[known]["nodes"].remove(node_id)
         self.nodes[node_id] = {"label": label, "shape": shape, "subgraph": subgraph}
         members = self.subgraphs.get(subgraph, {}).get("nodes")
         if members is not None and node_id not in members:
@@ -205,13 +223,13 @@ class MermaidParser:
         segments.append(current + line[end:])
 
         if not links:
-            if _LINK_LIKE.search(segments[0]):
+            if _LINK_LIKE.search(segments[0]) or _UNREAD_SHAPE.search(segments[0]):
                 self.unread_lines.append(line)
             return
 
         groups = []
         for segment in segments:
-            ids = [re.sub(r':::\w+', '', part).strip() for part in segment.split('&')]
+            ids = [re.sub(r':::[\w-]+', '', part).strip() for part in segment.split('&')]
             if not all(_NODE_ID.fullmatch(i) for i in ids):
                 self.unread_lines.append(line)
                 return

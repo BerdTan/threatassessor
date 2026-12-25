@@ -61,3 +61,56 @@ def test_repeating_a_shape_keeps_the_subgraph():
 @pytest.mark.parametrize("name", ["graphql", "flowchartSvc", "subgraphDB"])
 def test_a_name_that_starts_like_a_keyword_is_still_read(name):
     assert _links(_parse(f"{name}[Service] --> db")) == [(name, "db")]
+
+
+# Second review
+
+def test_a_hyphenated_style_class_is_not_a_component():
+    graph = _parse("A[Web]:::internet-facing --> B[DB]")
+    assert set(graph["nodes"]) == {"A", "B"} and _links(graph) == [("A", "B")]
+
+
+@pytest.mark.parametrize("name", ["title", "direction", "style", "class", "click"])
+def test_a_component_named_like_a_keyword_keeps_its_link(name):
+    assert _links(_parse(f"{name} --> B")) == [(name, "B")]
+
+
+@pytest.mark.parametrize("body", [
+    "X[" + "a" * 2500 + "]", 'DB@{ shape: cyl, label: "Customer DB" }',
+])
+def test_a_definition_that_cannot_be_read_is_reported(body):
+    assert _parse(body)["unread_lines"]
+
+
+def test_statements_on_the_header_line_are_reported():
+    assert MermaidParser().parse("graph TD;A-->B;B-->C")["unread_lines"]
+
+
+def test_a_node_moves_out_of_the_subgraph_that_only_mentioned_it():
+    graph = _parse("subgraph Pub\nApp --> DB\nend\nsubgraph Priv\nDB[(Database)]\nend")
+    assert graph["subgraphs"]["Pub"]["nodes"] == ["App"] and graph["subgraphs"]["Priv"]["nodes"] == ["DB"]
+
+
+@pytest.mark.parametrize("text", [
+    "---\ntitle: Web -- App tier\n---\nflowchart TB\nA --> B",
+    "flowchart TB\naccDescr {\n  flow -- of data\n}\nA --> B",
+])
+def test_prose_blocks_are_not_reported(text):
+    graph = MermaidParser().parse(text)
+    assert graph["unread_lines"] == [] and _links(graph) == [("A", "B")]
+
+
+def test_the_adapter_says_when_lines_were_not_read():
+    from chatbot.adapters.mermaid import MermaidAdapter
+
+    result = MermaidAdapter().extract("flowchart TB\nA --> B\nC --> |x|", "d.mmd")
+    assert result.fidelity < 1.0 and result.adapter_metadata["unread_lines"]
+
+
+def test_an_unread_line_cannot_break_out_of_its_code_span():
+    from chatbot.modules.threat_report import generate_threat_model_report
+
+    line = "A --> `![x](https://example.invalid/p.png)`"
+    report = generate_threat_model_report({"metadata": {"unread_lines": [line]}})
+    listed = next(l for l in report.splitlines() if l.startswith("- `A -->"))
+    assert listed.count("`") == 2
