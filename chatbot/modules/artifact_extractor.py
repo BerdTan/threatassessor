@@ -512,7 +512,7 @@ class ArtifactExtractor:
         if after_mmd:
             # Count unique NEW_ node definitions (lines with pattern: NEW_NAME[...)
             import re
-            node_pattern = r'^\s*NEW_([A-Z]+)\['
+            node_pattern = r'^\s*NEW_([A-Z0-9_]+)\['   # names like ZERO_TRUST count too
             unique_nodes = set()
             for line in after_mmd.split('\n'):
                 match = re.match(node_pattern, line)

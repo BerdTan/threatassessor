@@ -14,7 +14,11 @@ Read this file at the start of every session. After any significant decision abo
 
 **Alternatives rejected:** retrying the same model (the usual causes repeat); a longer chain (cost and run time grow while the review stays unfinished); Aleph-Alpha Bienenelfe (cheap, but only format-probed); blocking the export on a missing critic.
 
-**Limits:** no live model call has exercised recovery. A failed call may add up to one more critic time limit (300 s). Recovery sends the architecture to a second provider; `TA_CRITIC_RECOVERY_MODELS=off` disables it. Gemini's free tier uses content to improve Google products.
+**Live comparison (06, one run each, Qwen4 failure simulated, backups real):** Gemini recovered 5 of 5 critics in 111 s for about USD 0.10; Bienenelfe recovered 4 of 5 (Tester cut off at 8,000 and 16,000) in 219 s for about EUR 0.015, with one thin gap or none per critic. Gemini stays.
+
+**Found by that run:** the control counter for `after.mmd` skipped names with an underscore, so Architect and Tester were told controls were missing (31 of 88 saved diagrams). Fixed; reviews made before the fix may carry that false finding.
+
+**Limits:** live recovery was run on one diagram. A failed call may add up to one more critic time limit (300 s). Recovery sends the architecture to a second provider; `TA_CRITIC_RECOVERY_MODELS=off` disables it. Gemini's free tier uses content to improve Google products.
 
 ### Entry 345 — A failed critic is a visible gap with a recorded reason (2026-12-25)
 
