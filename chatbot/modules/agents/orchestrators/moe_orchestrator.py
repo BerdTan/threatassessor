@@ -273,7 +273,7 @@ class MoEResult:
                    "blackhat": self.blackhat_result}
         coverage = review_coverage({k: r.to_dict() for k, r in results.items() if r is not None})
         if coverage["core_missing"]:
-            return (f"NOT AI-VALIDATED - engine figure only "
+            return (f"NOT CRITIC-VALIDATED - engine figure only "
                     f"({coverage['reviewed']} of {coverage['total']} critics reviewed)")
         if coverage["failed"]:
             return f"{self._band()} ({coverage['reviewed']} of {coverage['total']} critics reviewed)"

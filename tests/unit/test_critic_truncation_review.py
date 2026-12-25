@@ -144,20 +144,22 @@ def test_the_reports_do_not_present_a_failed_critic_as_a_result(tmp_path):
     from chatbot.modules import executive_dashboard_generator as dash
     from chatbot.modules import improvement_summary_generator as summary
     report = {"architecture": "a", "confidence": {"final": 90.0, "base": 90.0, "adjustments": {},
-              "interpretation": "NOT AI-VALIDATED - engine figure only"},
+              "interpretation": "NOT CRITIC-VALIDATED - engine figure only"},
               "expert_validations": _validations(red_team="answer cut off at the token limit")}
     for name in ("07_moe_orchestrator.json", "07_orchestrator_report.json"):
         (tmp_path / name).write_text(json.dumps(report))
     (tmp_path / "ground_truth.json").write_text("{}")
+    (tmp_path / "08_scrum_master.json").write_text(json.dumps({"final_confidence": 95.0, "initial_confidence": 95.0}))
     dash.generate_executive_dashboard(str(tmp_path))
     summary.generate_summary(str(tmp_path))
     board = (tmp_path / "00_executive_dashboard.md").read_text()
     guide = (tmp_path / "08_improvement_summary.md").read_text()
     for text in (board, guide):
         assert "Review incomplete" in text and "Red Team (answer cut off at the token limit)" in text
-    assert "validated by three independent" not in board and "Production Ready" not in board
+    assert "validated by three critics" not in board and "AI-validated" not in board and "Production Ready" not in board
     assert "**Defense Strength (Red Team):** not assessed" in guide and "100/100" not in guide
-    assert "well-defended" not in guide
+    assert "well-defended" not in guide and "Harmony reached" not in guide
+    assert "Not judged: the critic review is incomplete" in guide
 
 
 def test_the_export_carries_the_coverage():

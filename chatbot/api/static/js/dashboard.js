@@ -1831,7 +1831,7 @@ class Dashboard {
         )}
         </div>
         <div style="flex:1; min-width:240px;">
-        ${_ovSection('top-actions', '⚡', 'Highest Impact Controls', `Ranked by paths covered × risk score${validatedConf !== null ? ' · expert-validated boost applied' : ''}`,
+        ${_ovSection('top-actions', '⚡', 'Highest Impact Controls', `Ranked by paths covered × risk score${validatedConf !== null ? ' · critic-validated boost applied' : ''}`,
             `${top3.length > 0 ? top3.map((c, i) => {
                     const rankColor = i === 0 ? 'var(--danger-color)' : i === 1 ? 'var(--warning-color)' : 'var(--primary-color)';
                     const priColor = c.priority === 'critical' ? 'var(--danger-color)' : c.priority === 'high' ? 'var(--warning-color)' : 'var(--primary-color)';
@@ -9039,7 +9039,7 @@ class Dashboard {
                 'FULL PIPELINE', 'var(--primary-color)',
                 'Analysis → Report → Critics → ScrumMaster',
                 'Extends api_only by running MoE expert critics (Architect, Tester, Red Team, optionally Purple Team, Blackhat) and ScrumMaster harmony synthesis after reports are generated. Produces all report files plus critic JSON files and 08_scrum_master.json.',
-                'Deep security assessment. Use when you want AI-validated confidence, cross-critic consensus, and ScrumMaster-driven prioritisation on top of the deterministic analysis.',
+                'Deep security assessment. Use when you want critic-validated confidence, cross-critic consensus, and ScrumMaster-driven prioritisation on top of the deterministic analysis.',
                 'Run Expert Review from the dashboard after an api_only analysis, OR pass <code>scenario="full_moe"</code> directly to the harness for a single end-to-end call.',
                 'Expert Review SSE route: <code>GET /api/v1/expert-review?architecture_name=…</code> (runs MoE then SM). Or <code>ThreatAssessorHarness(scenario="full_moe").run(…)</code>.',
                 'MoE critics need <code>ground_truth.json</code> and report files to exist first. If <code>MissingPrerequisiteError</code> appears, run api_only first. ScrumMaster is skipped if <code>scrum_master.enabled</code> is false in config.') +

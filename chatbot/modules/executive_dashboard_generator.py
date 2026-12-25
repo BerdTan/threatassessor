@@ -151,12 +151,12 @@ def _format_dashboard(
     def cell(critic: str) -> str:
         return "—" if critic in failed else f"{confidence.get('adjustments', {}).get(critic, 0)*100:+.1f}%"
 
-    assessments = ("deterministic threat modeling; the AI review did not complete" if core_missing
-                   else "deterministic threat modeling with AI-validated assessments")
-    validated_line = ("**Validated (AI):** not validated — see the review note above" if core_missing else
-                      f"**Validated (AI):** {confidence.get('final', 0):.1f}% — After design, technical, "
+    assessments = ("deterministic threat modeling; the critic review did not complete" if core_missing
+                   else "deterministic threat modeling with critic-validated assessments")
+    validated_line = ("**Validated (critics):** not validated — see the review note above" if core_missing else
+                      f"**Validated (critics):** {confidence.get('final', 0):.1f}% — After design, technical, "
                       "and offensive security review")
-    experts_line = gap_note or "Our analysis was validated by three independent AI security experts:"
+    experts_line = gap_note or "Our analysis was validated by three critics (Architect, Tester, Red Team):"
 
     # Build dashboard
     dashboard = f"""# Executive Security Dashboard
@@ -182,7 +182,7 @@ Layer 1: Deterministic Analysis (99.5% confidence)
          └─> Identified threats, attack paths, and recommended controls
          └─> Output: ground_truth.json (source of truth)
               ↓
-Layer 2: AI Validation (3 independent experts)
+Layer 2: Critic Validation (Architect, Tester, Red Team)
          ├─> Architect: design quality ({adjusted('architect')})
          ├─> Tester: MITRE M-ID→T-ID accuracy + reporting completeness ({adjusted('tester')})
          └─> Red Team: per-control bypass difficulty + required tooling ({adjusted('red_team')})
@@ -221,7 +221,7 @@ Layer 3: This Dashboard (Final: {confidence.get('final', 0):.1f}% confidence)
 
 ## 📊 Consensus Recommendations
 
-Our experts agree on the following priority actions:
+Priority actions from the critics that answered:
 
 ### 🔴 Critical — **KNOWN (≥2 experts independently agree)**
 

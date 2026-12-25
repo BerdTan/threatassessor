@@ -12,11 +12,13 @@ Read this file at the start of every session. After any significant decision abo
 
 **Why:** A missing review is a gap in the assessment. Showing it comes first; the recorded reasons are how to find out whether the cause is the prompt, the budget, the provider or our logic.
 
+**Wording:** reports say "critic-validated", not "AI-validated", so the claim names what did the checking. ScrumMaster no longer reads as "Harmony reached" when the review is incomplete.
+
 **Also fixed:** the export read a `critics` key that the review file does not have, so it never carried critic results.
 
 **Alternatives rejected:** lowering confidence by a set penalty per failed critic (an invented number that still looks reviewed); hiding the report (the engine findings are still valid).
 
-**Not done:** rerunning a failed critic on a stronger model; a tally of failure reasons across runs; ScrumMaster wording when critics are missing.
+**Not done:** rerunning a failed critic on a stronger model; a tally of failure reasons across runs; ScrumMaster's own analysis when critics are missing.
 
 ### Entry 344 — Failure paths the review found in Entries 341 to 343 (2026-12-25)
 
