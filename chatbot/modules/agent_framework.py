@@ -74,6 +74,7 @@ class CritiqueScore:
     llm_latency_s: float = 0.0  # wall-clock seconds for all LLM calls combined
     llm_model: str = ""          # exact model string used
     wall_clock_s: float = 0.0   # total time for the full critique() call (parse + LLM)
+    failure: str = ""           # why there is no verdict (rating ERROR only)
 
     def to_dict(self) -> Dict:
         return asdict(self)
@@ -83,12 +84,12 @@ class CritiqueScore:
 # CRITIC AGENT (Reusable for all 3 roles)
 # ============================================================================
 
-def failed_critique(role: str) -> CritiqueScore:
+def failed_critique(role: str, why: str = "no usable answer") -> CritiqueScore:
     """The result of a critic that never produced a usable answer: no verdict, no confidence change."""
     return CritiqueScore(
         role=role, score=0, max_score=100, rating="ERROR", breakdown={}, gaps=[], strengths=[],
-        improvement_roadmap=[],
-        reasoning="CRITIC FAILED: no usable answer (score 0 is a placeholder, not a judgement).",
+        improvement_roadmap=[], failure=why,
+        reasoning=f"CRITIC FAILED: {why} (score 0 is a placeholder, not a judgement).",
     )
 
 
@@ -276,11 +277,13 @@ class CriticAgent(BaseAgent):
                 logger.warning(f"{self.role}: fallback {_fb} also failed")
             # TC-1: a failed critic must not look like a real score of 0. Mark it so the
             # report and any reader can tell "judged and scored 0" from "never produced output".
+            _why = ("answer cut off at the token limit" if getattr(response, "truncated", False) is True
+                    else "answer did not match the rubric" if critique_data else "answer was not readable JSON")
             critique_data = dict(critique_data or {})
             critique_data["rating"] = "ERROR"
             critique_data.setdefault("reasoning", "")
             critique_data["reasoning"] = (
-                "CRITIC FAILED: no valid output after retries (score 0 is a placeholder, not a judgement). "
+                f"CRITIC FAILED: {_why} (score 0 is a placeholder, not a judgement). "
                 + (critique_data["reasoning"] or "")
             ).strip()
 
@@ -302,6 +305,7 @@ class CriticAgent(BaseAgent):
             strengths=critique_data.get("strengths", []),
             improvement_roadmap=normalized_roadmap,
             reasoning=critique_data.get("reasoning", ""),
+            failure=_why if critique_data.get("rating") == "ERROR" else "",
             llm_calls=_llm_calls,
             llm_tokens=_llm_tokens,
             llm_prompt_tokens=_llm_prompt_tokens,

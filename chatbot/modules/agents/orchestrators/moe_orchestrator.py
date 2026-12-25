@@ -45,7 +45,8 @@ from chatbot.modules.agents.critics.red_teamer_critic import RedTeamerCritic
 from chatbot.modules.agents.critics.purple_teamer_critic import PurpleTeamerCritic
 from chatbot.modules.artifact_extractor import extract_artifacts, ArtifactSet
 from chatbot.harness.registry import _DEFAULT_REGISTRY
-from chatbot.modules.agent_framework import CritiqueScore
+from chatbot.modules.agent_framework import CritiqueScore, failed_critique
+from chatbot.modules.review_coverage import failure_reason, review_coverage
 from chatbot.modules.base_agent import BaseAgent
 from chatbot.modules.prompt_safety import sanitise_arch_name
 from agentic.llm_client import LLMClient
@@ -116,6 +117,7 @@ class ValidationResult:
     original_score: int  # Original expert score (for reference)
     breakdown: Dict = None  # Sub-dimension scores (for UI display)
     reasoning: str = ""  # 2-3 sentence "so what" topliner for the dashboard card
+    failure: str = ""    # why there is no verdict (validation_status ERROR only)
     # Performance telemetry carried from CritiqueScore
     perf: Dict = None   # {llm_calls, llm_tokens, llm_cost_usd, llm_latency_s, llm_model, wall_clock_s}
 
@@ -266,6 +268,18 @@ class MoEResult:
 
     def _interpret_confidence(self) -> str:
         """Interpret final confidence score."""
+        results = {"architect": self.architect_result, "tester": self.tester_result,
+                   "red_team": self.red_team_result, "purple_team": self.purple_team_result,
+                   "blackhat": self.blackhat_result}
+        coverage = review_coverage({k: r.to_dict() for k, r in results.items() if r is not None})
+        if coverage["core_missing"]:
+            return (f"NOT AI-VALIDATED - engine figure only "
+                    f"({coverage['reviewed']} of {coverage['total']} critics reviewed)")
+        if coverage["failed"]:
+            return f"{self._band()} ({coverage['reviewed']} of {coverage['total']} critics reviewed)"
+        return self._band()
+
+    def _band(self) -> str:
         if self.final_confidence >= 95:
             return "EXCEPTIONAL - High confidence in analysis"
         elif self.final_confidence >= 90:
@@ -300,6 +314,7 @@ def _timeout_score(fn, timeout: int) -> "CritiqueScore":
     return CritiqueScore(
         role=role, score=0, max_score=100, rating="ERROR", breakdown={}, gaps=[], strengths=[],
         improvement_roadmap=[],
+        failure=f"timed out after {timeout}s",
         reasoning=f"CRITIC FAILED: timed out after {timeout}s (score 0 is a placeholder, not a judgement).",
     )
 
@@ -307,6 +322,15 @@ def _timeout_score(fn, timeout: int) -> "CritiqueScore":
 def _usable(critique):
     """A failed critic's placeholder score 0 is not an input for the next one."""
     return None if getattr(critique, "rating", "") == "ERROR" else critique
+
+
+def _attempt(role: str, fn, *args, **kwargs) -> "CritiqueScore":
+    """Run a critic inline; a model call that fails marks that critic failed instead of ending the review."""
+    try:
+        return fn(*args, **kwargs)
+    except Exception as exc:
+        logger.warning("MoE Pipeline: %s failed: %s", role, type(exc).__name__)
+        return failed_critique(role, failure_reason(exc))
 
 
 def _isolation_worker(fn, args, result_queue: "_mp.Queue", timeout: int) -> None:
@@ -554,8 +578,8 @@ class MoEOrchestrator:
                 logger.info("MoE Pipeline: Layer 2D — Loading saved Purple Team critique (resume)")
                 purple_team_critique_score = saved_pt
             else:
-                purple_team_critique_score = self.purple_team.critique(
-                    artifacts, ground_truth,
+                purple_team_critique_score = _attempt(
+                    "PurpleTeam", self.purple_team.critique, artifacts, ground_truth,
                     architect_critique=_usable(architect_critique),
                     tester_critique=_usable(tester_critique),
                     red_team_critique=_usable(red_team_critique),
@@ -648,8 +672,8 @@ class MoEOrchestrator:
                 if blackhat_critic is None:
                     from chatbot.modules.agents.critics.blackhat_critic import BlackhatCritic
                     blackhat_critic = BlackhatCritic(model=_bh_model)
-                blackhat_critique_score = blackhat_critic.critique(
-                    artifacts, ground_truth,
+                blackhat_critique_score = _attempt(
+                    "Blackhat", blackhat_critic.critique, artifacts, ground_truth,
                     red_team_critique=_usable(red_team_critique),
                     purple_team_critique=purple_team_critique_score,
                 )
@@ -934,7 +958,7 @@ class MoEOrchestrator:
                 architect_critique = _run_isolated(self.architect.critique, artifacts)
             except RuntimeError as exc:
                 logger.warning("MoE Pipeline: Layer 2A isolation failure — falling back inline: %s", exc)
-                architect_critique = self.architect.critique(artifacts)
+                architect_critique = _attempt("Architect", self.architect.critique, artifacts)
             self._save_validation(architect_critique, arch_path)
         architect_result = self._process_architect_validation(architect_critique)
         logger.info(f"MoE Pipeline: ✓ Layer 2A complete - {architect_result.validation_status} "
@@ -953,7 +977,7 @@ class MoEOrchestrator:
                 tester_critique = _run_isolated(self.tester.critique, artifacts, _usable(architect_critique))
             except RuntimeError as exc:
                 logger.warning("MoE Pipeline: Layer 2B isolation failure — falling back inline: %s", exc)
-                tester_critique = self.tester.critique(artifacts, _usable(architect_critique))
+                tester_critique = _attempt("Tester", self.tester.critique, artifacts, _usable(architect_critique))
             self._save_validation(tester_critique, test_path)
         tester_result = self._process_tester_validation(tester_critique)
         logger.info(f"MoE Pipeline: ✓ Layer 2B complete - {tester_result.validation_status} "
@@ -970,11 +994,11 @@ class MoEOrchestrator:
             logger.info("MoE Pipeline: Layer 2C - Running Red Team validation...")
             try:
                 red_team_critique = _run_isolated(
-                    self.red_team.critique, artifacts, ground_truth, tester_critique
+                    self.red_team.critique, artifacts, ground_truth, _usable(tester_critique)
                 )
             except RuntimeError as exc:
                 logger.warning("MoE Pipeline: Layer 2C isolation failure — falling back inline: %s", exc)
-                red_team_critique = self.red_team.critique(artifacts, ground_truth, tester_critique)
+                red_team_critique = _attempt("Red Team", self.red_team.critique, artifacts, ground_truth, _usable(tester_critique))
             self._save_validation(red_team_critique, red_path)
         red_team_result = self._process_red_team_validation(red_team_critique)
         logger.info(f"MoE Pipeline: ✓ Layer 2C complete - {red_team_result.validation_status} "
@@ -1022,7 +1046,7 @@ class MoEOrchestrator:
                 )
             except RuntimeError as exc:
                 logger.warning("MoE Pipeline: Red Team isolation failure — falling back inline: %s", exc)
-                red_team_critique = self.red_team.critique(artifacts, ground_truth, tester_critique=None)
+                red_team_critique = _attempt("Red Team", self.red_team.critique, artifacts, ground_truth, tester_critique=None)
             self._save_validation(red_team_critique, red_path)
         else:
             logger.info("MoE Pipeline: Partial-parallel — running Architect ∥ Red Team (blind)...")
@@ -1033,12 +1057,12 @@ class MoEOrchestrator:
                     architect_critique = f_arch.result()
                 except RuntimeError as exc:
                     logger.warning("MoE Pipeline: Architect isolation failure — falling back inline: %s", exc)
-                    architect_critique = self.architect.critique(artifacts)
+                    architect_critique = _attempt("Architect", self.architect.critique, artifacts)
                 try:
                     red_team_critique = f_red.result()
                 except RuntimeError as exc:
                     logger.warning("MoE Pipeline: Red Team isolation failure — falling back inline: %s", exc)
-                    red_team_critique = self.red_team.critique(artifacts, ground_truth, None)
+                    red_team_critique = _attempt("Red Team", self.red_team.critique, artifacts, ground_truth, None)
             self._save_validation(architect_critique, arch_path)
             self._save_validation(red_team_critique, red_path)
 
@@ -1057,7 +1081,7 @@ class MoEOrchestrator:
                 tester_critique = _run_isolated(self.tester.critique, artifacts, _usable(architect_critique))
             except RuntimeError as exc:
                 logger.warning("MoE Pipeline: Tester isolation failure — falling back inline: %s", exc)
-                tester_critique = self.tester.critique(artifacts, _usable(architect_critique))
+                tester_critique = _attempt("Tester", self.tester.critique, artifacts, _usable(architect_critique))
             self._save_validation(tester_critique, test_path)
         tester_result = self._process_tester_validation(tester_critique)
         logger.info(f"MoE Pipeline: ✓ Tester (partial-parallel) - {tester_result.validation_status}")
@@ -1131,9 +1155,9 @@ class MoEOrchestrator:
                     self.progress_callback(k, vr)
 
         if to_run:
-            def _arch():   return self.architect.critique(artifacts)
-            def _tester(): return self.tester.critique(artifacts, architect_critique=None)
-            def _red():    return self.red_team.critique(artifacts, ground_truth, tester_critique=None)
+            def _arch():   return _attempt("Architect", self.architect.critique, artifacts)
+            def _tester(): return _attempt("Tester", self.tester.critique, artifacts, architect_critique=None)
+            def _red():    return _attempt("Red Team", self.red_team.critique, artifacts, ground_truth, tester_critique=None)
             fns = {"architect": _arch, "tester": _tester, "red_team": _red}
 
             with ThreadPoolExecutor(max_workers=3) as pool:
@@ -1170,7 +1194,7 @@ class MoEOrchestrator:
         return self._attach_perf(ValidationResult(
             expert_name=name, validation_status="ERROR", confidence_adjustment=0.0, gaps=[], strengths=[],
             recommendations=[], original_score=0, reasoning=critique.reasoning or "CRITIC FAILED",
-            breakdown=critique.breakdown or {},
+            breakdown=critique.breakdown or {}, failure=getattr(critique, "failure", "") or "",
         ), critique)
 
     def _process_architect_validation(self, critique: CritiqueScore) -> ValidationResult:

@@ -20,6 +20,8 @@ from pathlib import Path
 from typing import Dict, List, Optional
 from datetime import datetime
 
+from chatbot.modules.review_coverage import coverage_line, review_coverage
+
 logger = logging.getLogger(__name__)
 
 
@@ -68,6 +70,8 @@ def generate_summary(report_dir: str, orchestrator_result: Optional[Dict] = None
         red_exploit = expert_validations.get("red_team", {}).get("original_score", 0)
         red_defense = 100 - red_exploit
 
+        coverage = review_coverage(expert_validations)
+
         # Use confidence as composite equivalent
         composite_score = int(confidence)
         composite_rating = confidence_data.get("interpretation", "GOOD").split(" - ")[0]
@@ -85,6 +89,17 @@ def generate_summary(report_dir: str, orchestrator_result: Optional[Dict] = None
         red_defense = red_team.get("defense_score", 0)
 
         confidence = orchestrator_result.get("confidence", {}).get("final", 0)
+
+    # A failed critic has no score: its placeholder 0 must not read as a result
+    coverage = coverage if "expert_validations" in orchestrator_result else review_coverage({})
+    failed = coverage["failed"]
+    unscored = coverage["core_missing"]   # no overall score without the three core critics
+    arch_text = "not assessed" if "architect" in failed else f"{arch_score}/100"
+    test_text = "not assessed" if "tester" in failed else f"{test_score}/100"
+    defense_text = ("not assessed" if "red_team" in failed
+                    else f"{red_defense}/100 (exploit difficulty: {red_exploit}/100)")
+    gap_note = coverage_line(coverage)
+    review_banner = f"\n> ⚠️ **Review incomplete.** {gap_note}\n" if gap_note else ""
 
     # Get roadmap items
     unified_roadmap = orchestrator_result.get("unified_roadmap", [])
@@ -116,8 +131,8 @@ def generate_summary(report_dir: str, orchestrator_result: Optional[Dict] = None
 
 **Architecture:** {arch_name}
 **Generated:** {datetime.now().strftime('%Y-%m-%d %H:%M')}
-**Analysis Confidence:** {confidence:.1f}%
-
+**Analysis Confidence:** {confidence:.1f}%{" (engine only, not AI-validated)" if unscored else ""}
+{review_banner}
 > This report summarises what the MoE expert panel validated and which improvements to prioritise.
 > For the underlying threat analysis, see [`09_threat_model.md`](09_threat_model.md) (RAPIDS scores,
 > threat actors, trust boundaries) and [`10_adr_report.md`](10_adr_report.md) (per-path control decisions).
@@ -129,11 +144,11 @@ def generate_summary(report_dir: str, orchestrator_result: Optional[Dict] = None
 
 **Overall Assessment:**
 - **Final Confidence:** {confidence:.1f}% — {composite_rating}
-- **Design Quality (Architect):** {arch_score}/100
-- **MITRE Validation (Tester):** {test_score}/100
-- **Defense Strength (Red Team):** {red_defense}/100 (exploit difficulty: {red_exploit}/100)
+- **Design Quality (Architect):** {arch_text}
+- **MITRE Validation (Tester):** {test_text}
+- **Defense Strength (Red Team):** {defense_text}
 
-**Key Insight:** {_generate_key_finding(composite_score, arch_score, test_score, red_defense)}
+**Key Insight:** {"No overall judgement: the review is incomplete." if unscored else _generate_key_finding(composite_score, arch_score, test_score, red_defense)}
 
 **Recommended Next Step:** Review [{len(consensus_recs.get('critical', []))} critical items](00_executive_dashboard.md#-critical-all-3-experts-agree--high-confidence) in executive dashboard
 
@@ -153,7 +168,7 @@ def generate_summary(report_dir: str, orchestrator_result: Optional[Dict] = None
 
 ## Improvement Paths
 
-{_generate_improvement_paths(orchestrator_result, unified_roadmap, composite_score)}
+{"Not scored: the review is incomplete. The controls to apply are in [`03_action_plan.md`](03_action_plan.md)." if unscored else _generate_improvement_paths(orchestrator_result, unified_roadmap, composite_score)}
 
 ---
 
@@ -167,7 +182,7 @@ Items all 3 agents agree on (highest confidence):
 
 ## Implementation Roadmap
 
-{_generate_roadmap(unified_roadmap, composite_score, recommended_target)}
+{"Not scored: the review is incomplete." if unscored else _generate_roadmap(unified_roadmap, composite_score, recommended_target)}
 
 ---
 
@@ -175,14 +190,14 @@ Items all 3 agents agree on (highest confidence):
 
 **Before (Current State):**
 - Controls present: {len(controls_present)}
-- Composite score: {composite_score}/100
-- Exploit difficulty: {red_exploit}/100 ({_interpret_exploit_score(red_exploit)})
+- Composite score: {"not assessed" if unscored else f"{composite_score}/100"}
+- Exploit difficulty: {"not assessed" if "red_team" in failed else f"{red_exploit}/100 ({_interpret_exploit_score(red_exploit)})"}
 
 **After (Recommended Target):**
 - Additional controls: {len(control_recommendations)}
 - Target composite: {recommended_target.get('score', 'N/A')}/100
 - Target exploit: {recommended_target.get('exploit_score', 'N/A')}/100
-- Risk reduction: {_calculate_risk_reduction(composite_score, recommended_target.get('score', composite_score))}%
+- Risk reduction: {"not assessed" if unscored else f"{_calculate_risk_reduction(composite_score, recommended_target.get('score', composite_score))}%"}
 
 ---
 

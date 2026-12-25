@@ -130,6 +130,13 @@ class BaseAgent(ABC):
         second.calls = 2
         return second
 
+    @staticmethod
+    def _failure_of(response: Any, data: Dict) -> str:
+        """Why an answer gave no verdict."""
+        if getattr(response, "truncated", False) is True:
+            return "answer cut off at the token limit"
+        return "answer had no score" if data else "answer was not readable JSON"
+
     def _parse_llm_response(self, response: Any) -> Dict:
         """
         Parse LLM response into structured data.

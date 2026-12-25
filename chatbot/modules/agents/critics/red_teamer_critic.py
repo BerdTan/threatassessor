@@ -612,7 +612,7 @@ Adjust your difficulty score accordingly (increase score = easier to exploit).
 
         if "score" not in data:
             logger.warning(f"{self.role}: no usable answer; marking the critic as failed")
-            return failed_critique(self.role)
+            return failed_critique(self.role, self._failure_of(response, data))
 
         # Build CritiqueScore with full data in breakdown
         breakdown = data.get("breakdown", {})

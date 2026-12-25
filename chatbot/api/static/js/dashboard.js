@@ -2151,6 +2151,7 @@ class Dashboard {
             'MINOR_GAPS':  { color: 'var(--warning-color)',   label: 'MINOR GAPS',  tip: 'Small gaps found — low exploitability' },
             'MAJOR_GAPS':  { color: 'var(--danger-color)',    label: 'MAJOR GAPS',  tip: 'Significant issues — high exploitability risk' },
             'FAIL':        { color: 'var(--danger-color)',    label: 'FAIL',         tip: 'Critical failures — immediate action required' },
+            'ERROR':       { color: 'var(--text-tertiary)',   label: 'NOT ASSESSED', tip: 'The critic gave no usable answer — this part was not reviewed' },
         };
 
         // Legend
@@ -2184,7 +2185,7 @@ class Dashboard {
             const adjPct = parseFloat(((adj[def.key] || 0) * 100).toFixed(1));
             const adjStr = adjPct === 0 ? '±0%' : (adjPct > 0 ? '+' : '') + adjPct + '%';
             const adjColor = adjPct < 0 ? 'var(--warning-color)' : adjPct === 0 ? 'var(--text-tertiary)' : 'var(--secondary-color)';
-            const score  = v.original_score ?? '–';
+            const score  = status === 'ERROR' ? '–' : (v.original_score ?? '–');
             // Verdict text: use the critic's own "so what" reasoning as primary text.
             // Fall back to a terse gap count + strength summary only if reasoning is absent
             // (legacy assessments run before the reasoning field was added).
@@ -11390,6 +11391,7 @@ class Dashboard {
                 'MINOR_GAPS': 'var(--warning-color)',
                 'MAJOR_GAPS': 'var(--danger-color)',
                 'FAIL': 'var(--danger-color)',
+                'ERROR': 'var(--text-tertiary)',
             };
 
             // Legend text and severity helpers
@@ -11399,6 +11401,7 @@ class Dashboard {
                 'MAJOR_GAPS': 'Significant issues found — high exploitability risk',
                 'FAIL': 'Critical failures — immediate action required',
                 'UNKNOWN': 'Status unavailable',
+                'ERROR': 'Not assessed — the critic gave no usable answer',
             };
             const severityColor = {
                 'CRITICAL': 'var(--danger-color)',
@@ -11529,7 +11532,7 @@ class Dashboard {
                 const status = v.validation_status || 'UNKNOWN';
                 const color = statusColor[status] || 'var(--text-secondary)';
                 const gapCount = (v.gaps || []).length;
-                const statusText = status.replace(/_/g, ' ') + (status === 'PASS' && gapCount > 0 ? ` (${gapCount} low finding${gapCount > 1 ? 's' : ''})` : '');
+                const statusText = status === 'ERROR' ? 'NOT ASSESSED' : status.replace(/_/g, ' ') + (status === 'PASS' && gapCount > 0 ? ` (${gapCount} low finding${gapCount > 1 ? 's' : ''})` : '');
                 const statusExplain = statusDesc[status] || '';
                 const gaps = v.gaps || [];
                 // SSP governance keywords — controls that have no MITRE runtime technique but

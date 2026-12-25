@@ -11,6 +11,7 @@ from chatbot.modules.agent_framework import CritiqueScore, failed_critique
 from chatbot.modules.agents.critics.red_teamer_critic import RedTeamerCritic
 from chatbot.modules.agents.orchestrators import moe_orchestrator as moe
 from chatbot.modules.base_agent import BaseAgent
+from chatbot.modules.review_coverage import coverage_line, failure_reason, review_coverage
 
 
 def _orchestrator():
@@ -104,3 +105,77 @@ def test_the_summary_says_not_assessed_and_keeps_the_findings(tmp_path):
     gen.generate_summary(str(tmp_path))
     text = "".join(p.read_text() for p in tmp_path.glob("*.md"))
     assert "not assessed" in text and "AP-1 into AP-2 via DB" in text and "Cross-chain score:** 0" not in text
+
+
+def _validations(**failed):
+    return {name: ({"validation_status": "ERROR", "failure": failed[name], "original_score": 0} if name in failed
+                   else {"validation_status": "PASS", "original_score": 80, "gaps": [], "strengths": []})
+            for name in ("architect", "tester", "red_team", "purple_team", "blackhat")}
+
+
+def test_coverage_names_what_was_not_reviewed_and_why():
+    coverage = review_coverage(_validations(red_team="timed out after 300s"))
+    assert (coverage["reviewed"], coverage["total"], coverage["core_missing"]) == (4, 5, True)
+    assert "Red Team (timed out after 300s)" in coverage_line(coverage)
+    assert not review_coverage(_validations(blackhat="x"))["core_missing"]
+    assert coverage_line(review_coverage(_validations())) == ""
+
+
+def test_a_failed_model_call_fails_that_critic_and_names_only_the_error_class():
+    def boom():
+        raise RuntimeError("All LLM providers failed. Last error: litellm.NotFoundError: url=https://x?key=abc")
+    result = moe._attempt("Red Team", boom)
+    assert result.rating == "ERROR" and result.failure == "model call failed: NotFoundError"
+    assert "abc" not in result.reasoning
+
+
+@pytest.mark.parametrize("response,reason", [
+    (_response(True), "answer cut off at the token limit"),
+    (SimpleNamespace(content="no json here", truncated=False), "answer was not readable JSON"),
+    (SimpleNamespace(content='{"reasoning": "x"}', truncated=False), "answer had no score"),
+])
+def test_the_reason_a_critic_failed_is_recorded(response, reason):
+    critic = RedTeamerCritic.__new__(RedTeamerCritic)
+    critic.role = "Red Teamer"
+    assert critic._parse_response_wrapper(response).failure == reason
+
+
+def test_the_reports_do_not_present_a_failed_critic_as_a_result(tmp_path):
+    from chatbot.modules import executive_dashboard_generator as dash
+    from chatbot.modules import improvement_summary_generator as summary
+    report = {"architecture": "a", "confidence": {"final": 90.0, "base": 90.0, "adjustments": {},
+              "interpretation": "NOT AI-VALIDATED - engine figure only"},
+              "expert_validations": _validations(red_team="answer cut off at the token limit")}
+    for name in ("07_moe_orchestrator.json", "07_orchestrator_report.json"):
+        (tmp_path / name).write_text(json.dumps(report))
+    (tmp_path / "ground_truth.json").write_text("{}")
+    dash.generate_executive_dashboard(str(tmp_path))
+    summary.generate_summary(str(tmp_path))
+    board = (tmp_path / "00_executive_dashboard.md").read_text()
+    guide = (tmp_path / "08_improvement_summary.md").read_text()
+    for text in (board, guide):
+        assert "Review incomplete" in text and "Red Team (answer cut off at the token limit)" in text
+    assert "validated by three independent" not in board and "Production Ready" not in board
+    assert "**Defense Strength (Red Team):** not assessed" in guide and "100/100" not in guide
+    assert "well-defended" not in guide
+
+
+def test_the_export_carries_the_coverage():
+    from chatbot.modules.ta_exporter import _build_moe_consensus
+    out = _build_moe_consensus({"confidence": {}, "expert_validations": _validations(tester="x")})
+    assert out["review_coverage"]["failed"] == {"tester": "x"} and out["critics"]["tester"]["status"] == "ERROR"
+
+
+@pytest.mark.parametrize("name", ["purple_teamer_critic.PurpleTeamerCritic", "blackhat_critic.BlackhatCritic"])
+def test_model_free_findings_survive_a_failed_call(name, monkeypatch):
+    import importlib
+    module, cls = name.split(".")
+    critic = getattr(importlib.import_module(f"chatbot.modules.agents.critics.{module}"), cls)()
+    monkeypatch.setattr(critic, "llm_client", _Client(RuntimeError("litellm.NotFoundError: x")))
+    paths = [{"id": f"AP-{i}", "path": ["Web", "DB", f"T{i}"], "techniques": ["T1078"], "criticality_tier": "HIGH",
+              "per_node_techniques": {"DB": ["T1078"]}, "target": f"T{i}"} for i in (1, 2)]
+    ground_truth = {"expected_attack_paths": paths, "control_recommendations": []}
+    artifacts = SimpleNamespace(tier1_critical={}, tier2_important={}, indexes={})
+    result = critic.critique(artifacts, ground_truth)
+    assert result.rating == "ERROR" and result.failure == "model call failed: NotFoundError"
+    assert any(result.breakdown.get(key) for key in ("coverage_gaps", "shared_nodes"))

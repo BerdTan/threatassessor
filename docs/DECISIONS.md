@@ -4,6 +4,20 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 345 — A failed critic is a visible gap with a recorded reason (2026-12-25)
+
+**What:** With every critic stubbed to fail, the report still said "90.0%, EXCELLENT", "validated by three independent AI security experts", "Defense Strength 100/100" and "well-defended". Entry 344 had checked the critic results, not what the reports did with them.
+
+**Decision:** (1) Every failed critic records why (cut off, unreadable, no score, timeout, or the model error's class name). (2) A failed model call marks that critic failed instead of ending the review. (3) The dashboard, summary, dashboard UI and export say how many critics reviewed and which did not. (4) Without Architect, Tester and Red Team there is no "AI-validated" rating, overall score or defence score. (5) The confidence number is unchanged and labelled as the engine's.
+
+**Why:** A missing review is a gap in the assessment. Showing it comes first; the recorded reasons are how to find out whether the cause is the prompt, the budget, the provider or our logic.
+
+**Also fixed:** the export read a `critics` key that the review file does not have, so it never carried critic results.
+
+**Alternatives rejected:** lowering confidence by a set penalty per failed critic (an invented number that still looks reviewed); hiding the report (the engine findings are still valid).
+
+**Not done:** rerunning a failed critic on a stronger model; a tally of failure reasons across runs; ScrumMaster wording when critics are missing.
+
 ### Entry 344 — Failure paths the review found in Entries 341 to 343 (2026-12-25)
 
 **What:** A code review of the branch found ten problems. Three saved Purple Team files passed the blank filter because model-free fields had been added to them, so "old blank files are not reused" was false, and at least 17 critic files were blank, not 14.

@@ -359,6 +359,11 @@
     },
     "MoEConsensus": {
       "properties": {
+        "review_coverage": {
+          "anyOf": [{"type": "object"}, {"type": "null"}],
+          "default": null,
+          "title": "Review Coverage"
+        },
         "confidence": {
           "anyOf": [
             {

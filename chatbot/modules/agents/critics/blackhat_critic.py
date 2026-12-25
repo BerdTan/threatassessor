@@ -99,6 +99,7 @@ from collections import defaultdict
 from typing import Dict, List, Optional, Tuple
 
 from chatbot.modules.agent_framework import CriticAgent, CritiqueScore, failed_critique
+from chatbot.modules.review_coverage import failure_reason
 from chatbot.modules.artifact_extractor import ArtifactSet
 from chatbot.modules.prompt_safety import as_data
 
@@ -430,16 +431,23 @@ class BlackhatCritic(CriticAgent):
         import time as _t
         logger.info("BlackhatCritic: Calling LLM for cross-path chain assessment")
         _wall_start = _t.time()
-        response = self._generate_complete(
-            prompt=prompt,
-            system_message=self.system_prompt,
-            model=self.model,
-            temperature=0.3,
-            max_tokens=8000,  # thinking models (Qwen3) use ~4k on reasoning before JSON
-        )
+        # A failed call still leaves the findings computed above without a model
+        response, call_error = None, ""
+        try:
+            response = self._generate_complete(
+                prompt=prompt,
+                system_message=self.system_prompt,
+                model=self.model,
+                temperature=0.3,
+                max_tokens=8000,  # thinking models (Qwen3) use ~4k on reasoning before JSON
+            )
+        except Exception as exc:
+            call_error = failure_reason(exc)
+            logger.warning("%s: %s", self.role, call_error)
         _wall_elapsed = _t.time() - _wall_start
 
-        raw_score = self._parse_response_wrapper(response)
+        raw_score = (failed_critique(self.role, call_error) if call_error
+                     else self._parse_response_wrapper(response))
 
         # Stamp perf telemetry onto the score
         raw_score.llm_calls     = getattr(response, 'calls', 1)
@@ -514,7 +522,7 @@ class BlackhatCritic(CriticAgent):
 
         if "score" not in data:
             logger.warning("BlackhatCritic: no usable answer; marking the critic as failed")
-            return failed_critique(self.role)
+            return failed_critique(self.role, self._failure_of(response, data))
 
         return CritiqueScore(
             role=self.role,

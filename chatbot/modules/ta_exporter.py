@@ -19,6 +19,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from chatbot.modules.review_coverage import review_coverage
+
 
 # ── helpers ──────────────────────────────────────────────────────────────────
 
@@ -242,15 +244,22 @@ def _build_moe_consensus(moe: Dict) -> Dict:
     return {
         "confidence":        moe.get("confidence"),
         "redesign_required": moe.get("redesign_required", False),
+        "review_coverage":   review_coverage(moe.get("expert_validations")),
         "critics": {
             k: {
-                "status":     v.get("status"),
-                "confidence": v.get("confidence"),
-                "top_gap":    (v.get("gaps") or [{}])[0].get("description") if v.get("gaps") else None,
+                "status":     v.get("validation_status"),
+                "confidence": v.get("confidence_adjustment"),
+                "top_gap":    _gap_text((v.get("gaps") or [None])[0]),
             }
-            for k, v in (moe.get("critics") or {}).items()
+            for k, v in (moe.get("expert_validations") or {}).items()
         },
     }
+
+
+def _gap_text(gap) -> Optional[str]:
+    if isinstance(gap, dict):
+        return gap.get("description")
+    return str(gap) if gap else None
 
 
 def _build_otm(gt: Dict, arch_name: str) -> Dict:
