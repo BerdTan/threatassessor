@@ -43,7 +43,7 @@ from typing import Dict, List, Optional
 from pathlib import Path
 
 from chatbot.modules.agent_framework import CriticAgent, CritiqueScore, failed_critique
-from chatbot.modules.artifact_extractor import ArtifactSet
+from chatbot.modules.artifact_extractor import ArtifactSet, unpathed_note
 from chatbot.modules.prompt_safety import as_data
 
 logger = logging.getLogger(__name__)
@@ -536,6 +536,10 @@ REMEMBER: Low score = hard to exploit = GOOD defense (we want this!)
             paths_text += f"\nPath #{i} ({ap_id}){baseline_note}: {' → '.join(path['path'])}\n"
             paths_text += f"  Techniques: {', '.join(path.get('techniques', []))}\n"
             paths_text += f"  Hop count: {len(path['path']) - 1}\n"
+
+        note = unpathed_note(artifacts.tier1_critical['artifact_1_attack_paths'])
+        if note:
+            paths_text += f"\n{note}\n"
 
         # Declared attack surface from high-risk user journeys
         high_risk = story_index.get("high_risk", [])

@@ -62,6 +62,22 @@ class ArtifactSet:
     user_stories: Dict[str, Any] = field(default_factory=dict)
 
 
+def unpathed_note(attack_paths: Dict) -> str:
+    """Tell a critic which components no attack path reaches; "" when every one is covered.
+
+    The engine knows this without a model, so the critic should not have to notice it.
+    Component names come from the diagram: the caller must fence the result as data.
+    """
+    missing = attack_paths.get("unpathed") or []
+    if not missing:
+        return ""
+    names = "; ".join(name[:80] for name in missing[:30])
+    more = f" (and {len(missing) - 30} more)" if len(missing) > 30 else ""
+    return (f"COMPONENTS IN NO ATTACK PATH ({len(missing)}): {names}{more}\n"
+            "Paths are deduplicated and capped, so this is not a finding that these are safe. "
+            "For each one that an attacker could enter through or reach, report the missing path as a gap.")
+
+
 # ============================================================================
 # ARTIFACT EXTRACTOR
 # ============================================================================
@@ -226,7 +242,11 @@ class ArtifactExtractor:
                     technique_to_paths[technique_id] = []
                 technique_to_paths[technique_id].append(path_idx)
 
+        nodes = gt.get("metadata", {}).get("parsed_nodes", {})
+        pathed = {node for path in paths for node in path.get("path", [])}
+
         return {
+            "unpathed": [f"{n} ({data.get('label', n)})" for n, data in nodes.items() if n not in pathed],
             "paths": paths,
             "count": len(paths),
             "node_to_paths": node_to_paths,

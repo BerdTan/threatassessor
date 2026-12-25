@@ -4,6 +4,16 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 342 — Tell the reviewers which components no attack path reaches (2026-12-25)
+
+**What:** On 06_azure_hub_spoke the engine leaves VPN and App2 off every path. The report lists such components, but Architect and Red Team were not given the list. Before the change, Qwen4 noted both (App2 only by count), Gemini 3.6 Flash only VPN, Nemotron Super VL neither.
+
+**Decision:** `artifact_extractor` computes the list and both prompts carry it, fenced as diagram data. No model is needed to find the gap, so none is asked to.
+
+**Checked:** 06, one run per model, judged by reading. With the list, Gemini, Super VL, Nano Omni and Lightning each named both components in at least one reviewer. Lightning's Red Team stayed cut off at 12,000 tokens and was marked ERROR; its Architect needed 32,000. This shows the reviewers pass on what they are told, not that their reviews are good. Nemotron Ultra returned 404 on both calls earlier the same day.
+
+**Not done:** routing by engine signals (unpathed components, unread lines); replacing Ultra as the Nemotron fallback.
+
 ### Entry 341 — A cut-off critic answer is a failed critic, not a verdict (2026-12-25)
 
 **What:** On a re-run of ad002, id001 and on_prem_ad the Red Team returned score 50 with no gaps and no reasoning, and still lowered confidence. Raw answers showed it had written a full review that was cut off at its 6,000-token cap; the parse failed and a default score was used. The Architect hit its 8,000 cap. Across saved reports 14 critic files were blank, from four different models.

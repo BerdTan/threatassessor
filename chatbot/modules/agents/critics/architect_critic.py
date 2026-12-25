@@ -34,7 +34,7 @@ import logging
 from typing import Dict, List, Optional
 
 from chatbot.modules.agent_framework import CriticAgent, AgentTool
-from chatbot.modules.artifact_extractor import ArtifactSet
+from chatbot.modules.artifact_extractor import ArtifactSet, unpathed_note
 
 logger = logging.getLogger(__name__)
 
@@ -439,6 +439,9 @@ class EnhancedArchitectCritic:
         control_gap = abs(after_mmd_controls - control_count)
         control_status = "✅ COMPLETE" if control_gap <= 2 else f"❌ GAP: {control_gap} controls missing"
 
+        note = unpathed_note(tier1["artifact_1_attack_paths"])
+        unpathed_text = as_data(note, 'unpathed_components') if note else ""
+
         prompt = f"""RESPONSE FORMAT: You must reply with a single ```json code block. No prose before or after it. Your entire response is the JSON object described at the bottom of this prompt.
 
 {'='*70}
@@ -449,6 +452,7 @@ TIER 1: CRITICAL ARTIFACTS (80 points weight)
 
 ARTIFACT 1: ATTACK PATHS ({path_count} paths)
 {self._format_attack_paths(tier1["artifact_1_attack_paths"])}
+{unpathed_text}
 
 ARTIFACT 2: CONTROL RECOMMENDATIONS ({control_count} controls)
 {self._format_controls(tier1["artifact_2_controls"])}
