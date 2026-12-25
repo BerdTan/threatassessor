@@ -178,12 +178,13 @@ async def _run_taclaw_job(
                     None,
                     lambda a=art: a.adapter.extract(a.content, str(a.path)),
                 )
-                if graph.nodes:
+                # A file with nothing readable still carries the lines that were not read
+                if graph.nodes or graph.unread_lines:
                     graphs.append(graph)
             except Exception as exc:
                 logger.warning("TAclaw: failed to extract %s: %s", art.path, exc)
 
-        if not graphs:
+        if not any(g.nodes for g in graphs):
             store.update(
                 job.job_id,
                 status="failed",

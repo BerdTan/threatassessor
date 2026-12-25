@@ -128,7 +128,7 @@ def check(gt, moe=None, sm=None):
 
     unread = meta.get("unread_lines") or []
     if unread:
-        doubtful.append(f"{len(unread)} diagram line(s) could not be read, so links may be missing")
+        doubtful.append(f"{len(unread)} diagram line(s) could not be read, so components or links may be missing")
 
     support = set((moe or {}).get("technique_support") or {})
     if support:

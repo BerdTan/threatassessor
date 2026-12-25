@@ -37,6 +37,8 @@ _SHAPES = [
     ('rounded_', r'\("', r'.{1,2000}?', r'"\)'),
     ('rounded', r'\(', r'[^)]{1,2000}', r'\)'),
     ('diamond', r'\{', r'[^}]{1,2000}', r'\}'),
+    ('asymmetric_', r'>"', r'.{1,2000}?', r'"\]'),
+    ('asymmetric', r'>', r'[^\]]{1,2000}', r'\]'),
 ]
 _SHAPE_NAMES = [name for name, *_ in _SHAPES]
 _NODE_TOKEN = (
@@ -59,6 +61,11 @@ _LINK_LIKE = re.compile(r'--|==|-\.')
 # A shape or @{...} that was opened on a line but not read as a node
 _UNREAD_SHAPE = re.compile(r'\w[\[({]|@\{')
 _KEYWORD_AS_NODE = re.compile(r'\w+\s{0,10}(?:--|==|-\.|<-|:::|&)')
+_ACC_BLOCK = re.compile(r'accDescr\s{0,10}\{')
+_ACC_LINE = re.compile(r'acc(?:Title|Descr)\s{0,10}:')
+# Written by ArchitectureGraph.to_mmd() so lines an adapter could not read survive the round trip
+UNREAD_MARK = '%% ta-unread:'
+_NOTHING_READ = 'no component could be read from this diagram'
 _NOT_STRUCTURE = {'style', 'classDef', 'class', 'click', 'linkStyle', 'direction', 'title', 'accTitle', 'accDescr'}
 
 
@@ -98,32 +105,48 @@ class MermaidParser:
 
         lines = mermaid_text.strip().split('\n')
         current_subgraph = None
-        # Front matter and accDescr blocks are prose; a line that closes them ends the skip
-        closing = '---' if lines and lines[0].strip() == '---' else None
-        if closing:
-            lines = lines[1:]
+        lines = [line.strip() for line in lines]
+        # Front matter and accDescr blocks are prose. Skip one only if it really closes;
+        # otherwise the rest of the diagram would vanish without a word.
+        if lines[0] == '---' and '---' in lines[1:]:
+            lines = lines[lines.index('---', 1) + 1:]
+        last_brace = max((i for i, line in enumerate(lines) if '}' in line), default=-1)
+        in_block = False
 
-        for line in lines:
-            line = line.strip()
-
-            if closing:
-                if line == closing:
-                    closing = None
-                continue
+        for index, line in enumerate(lines):
+            if in_block:
+                if '}' not in line:
+                    continue
+                # As in Mermaid, the first closing brace ends the block; read what follows it
+                in_block, line = False, line.partition('}')[2].strip()
 
             # Skip empty lines and comments
-            if not line or line.startswith('%%') or line == '---':
+            if line.startswith(UNREAD_MARK):
+                self.unread_lines.append(line[len(UNREAD_MARK):].strip())
+                continue
+            if not line or line.startswith('%%') or line == '---' or _ACC_LINE.match(line):
                 continue
 
-            if line.startswith('accDescr') and '{' in line and '}' not in line:
-                closing = '}'
-                continue
+            block = _ACC_BLOCK.match(line)
+            if block:
+                rest = line[block.end():]
+                if '}' in rest:
+                    line = rest.partition('}')[2].strip()
+                    if not line:
+                        continue
+                elif last_brace > index:
+                    in_block = True
+                    continue
+                else:
+                    self.unread_lines.append(line)
+                    continue
 
             # Parse flowchart direction
             if _HEADER.match(line):
                 self.direction = self._parse_direction(line.split(';')[0])
                 # Statements after the header are not parsed; say so rather than drop them
-                if _LINK_LIKE.search(line.partition(';')[2]):
+                after = line.partition(';')[2].strip()
+                if after and not after.startswith('%%'):
                     self.unread_lines.append(line)
                 continue
 
@@ -143,6 +166,11 @@ class MermaidParser:
                 continue
 
             self._parse_statement(line.rstrip(';'), current_subgraph)
+
+        # Backstop for losses no rule above foresaw: text in, no components out
+        if not self.nodes and any(
+                line and not line.startswith('%%') and not _HEADER.match(line) for line in lines):
+            self.unread_lines.append(_NOTHING_READ)
 
         return {
             "nodes": self.nodes,

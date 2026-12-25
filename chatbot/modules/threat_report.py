@@ -1862,7 +1862,7 @@ def generate_threat_model_report(ground_truth: Dict) -> str:
     if unread:
         lines.append(
             f"> **Warning: {len(unread)} line(s) of the diagram could not be read.** "
-            "Links on them are missing from this analysis. Fix the diagram and run it again.\n"
+            "What was on them is missing from this analysis. Fix the diagram and run it again.\n"
         )
         # Diagram text is untrusted: a backtick would end the code span and let a link or image render
         lines.extend("- `" + line.replace("`", "'")[:200] + "`" for line in unread[:10])

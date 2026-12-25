@@ -144,6 +144,7 @@ class RepoCrawler:
             edges=merged_edges,
             source_format="composite",
             fidelity=composite_fidelity,
+            unread_lines=[line for g in graphs for line in g.unread_lines],
             adapter_metadata={
                 "source_formats": source_formats,
                 "source_count": len(graphs),
