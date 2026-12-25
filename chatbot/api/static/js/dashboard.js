@@ -1460,6 +1460,12 @@ class Dashboard {
             }
         } catch (_) {}
 
+        // A failed critic is a gap in the review, not a clean result
+        const ovCritics = Object.keys(moeExpertValidationsOuter);
+        const ovFailed = ovCritics.filter(k => moeExpertValidationsOuter[k].validation_status === 'ERROR');
+        const ovCoreMissing = ovFailed.some(k => ['architect', 'tester', 'red_team'].includes(k));
+        const ovCoverage = `${ovCritics.length - ovFailed.length} of ${ovCritics.length} critics reviewed`;
+
         // Gate badge — fetch export bundle for CI/CD gate status
         let gateBadgeHtml = '';
         try {
@@ -1663,11 +1669,6 @@ class Dashboard {
 
         // Improvement tier cards — use real MoE data if available, fall back to generic estimates
         const hasMoe = validatedConf !== null;
-        // A failed critic is a gap in the review, not a clean result
-        const ovCritics = Object.keys(moeExpertValidationsOuter);
-        const ovFailed = ovCritics.filter(k => moeExpertValidationsOuter[k].validation_status === 'ERROR');
-        const ovCoreMissing = ovFailed.some(k => ['architect', 'tester', 'red_team'].includes(k));
-        const ovCoverage = `${ovCritics.length - ovFailed.length} of ${ovCritics.length} critics reviewed`;
         // Map MoE tier keys to display config
         const tierMoeKey = { 'Quick Wins': 'quick_wins', 'Recommended': 'recommended', 'Maximum': 'maximum' };
         const tiers = [
@@ -1899,7 +1900,7 @@ class Dashboard {
         </div>
         </div>
         ${_ovSection('tiers', '🗺️', 'Investment Tiers',
-            !hasMoe ? 'Run Expert Review to unlock cost estimates and diagrams' : `Validated at ${validatedConf ? validatedConf.toFixed(1) + '%' : '—'} confidence · tier markers on the bars above show where each level lands`,
+            !hasMoe ? 'Run Expert Review to unlock cost estimates and diagrams' : `${ovCoreMissing ? `Not critic-validated (${ovCoverage})` : `Validated at ${validatedConf ? validatedConf.toFixed(1) + '%' : '—'} confidence`} · tier markers on the bars above show where each level lands`,
             `<div style="display:flex; gap:1rem; flex-wrap:wrap;">${tierCards}</div>`
         )}
         `;
@@ -3344,6 +3345,11 @@ class Dashboard {
         label.textContent = `${score} ${sev}`;
     }
 
+    // A core critic with no answer means the review did not validate anything
+    _coreCriticFailed(validations) {
+        return ['architect', 'tester', 'red_team'].some(k => (validations || {})[k]?.validation_status === 'ERROR');
+    }
+
     // Call after MoE completes to update the MoE status pill with final confidence + mode
     _updateMoePill(moeData) {
         const moeEl = document.getElementById('status-moe');
@@ -3353,7 +3359,8 @@ class Dashboard {
             : (moeData.confidence?.final ?? 0).toFixed(1);
         const mode = typeof moeData === 'number' ? '' : (moeData.critic_mode || '');
         const modeLabel = mode === 'sequential' ? 'seq' : mode === 'parallel' ? 'par' : mode === 'partial_parallel' ? 'partial' : mode;
-        moeEl.textContent = '🧠 MoE ' + finalConf + '%' + (modeLabel ? ' · ' + modeLabel : '');
+        const unvalidated = this._coreCriticFailed(moeData.expert_validations);
+        moeEl.textContent = '🧠 MoE ' + (unvalidated ? 'not validated' : finalConf + '%') + (modeLabel ? ' · ' + modeLabel : '');
         moeEl.style.display = 'inline-flex';
     }
 
@@ -11844,7 +11851,7 @@ class Dashboard {
                         + reasoningHtml
                         + techLegend
                         + breakdownBars
-                        + '<div style="font-size:0.8125rem; color:var(--text-tertiary);">No findings — criteria passed.</div>'
+                        + '<div style="font-size:0.8125rem; color:var(--text-tertiary);">' + (status === 'ERROR' ? 'Not assessed: the critic gave no usable answer.' : 'No findings — criteria passed.') + '</div>'
                         + '</div>';
 
                 // Header subtitle: always shows what this critic looks out for (role); verdict is in the body
@@ -12197,7 +12204,7 @@ class Dashboard {
                 + '<div style="color: var(--text-tertiary); font-size: 1.1rem;">→</div>'
                 + '<div style="text-align: center; min-width: 70px;">'
                 + '<div style="font-size: 1.1rem; font-weight: 700; color: var(--primary-color);">' + finalConf + '%</div>'
-                + '<div style="font-size: 0.7rem; color: var(--text-secondary);">Validated</div>'
+                + '<div style="font-size: 0.7rem; color: var(--text-secondary);">' + (this._coreCriticFailed(expertValidations) ? 'Not validated' : 'Validated') + '</div>'
                 + '</div></div>'
                 + (interp ? '<p style="margin: 0.5rem 0 0; font-size: 0.8rem; color: var(--text-secondary);">' + interp + '</p>' : '')
                 + '</div>'
@@ -12255,7 +12262,9 @@ class Dashboard {
 
             const secC_body = synthFilterPills + consensusHtml + blindspotsHtml + contradictionsHtml + tiersHtml + scrumMasterHtml + synthFooterHtml;
             const hasScrumMaster = !!(expertValidations['scrum_master'] || smResult);
-            const secC_sub = hasScrumMaster
+            const secC_sub = failedCriticCount
+                ? 'Incomplete review: ' + failedCriticCount + ' critic(s) not assessed'
+                : hasScrumMaster
                 ? 'MoE consensus · ScrumMaster harmony synthesis'
                 : 'MoE consensus · ScrumMaster not run';
             const secC = _section('c', '⚙️', 'Synthesis Assessment',
