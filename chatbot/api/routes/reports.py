@@ -1286,6 +1286,9 @@ async def get_briefing(architecture_name: str, fmt: str = "md"):
             adj_pct = round((adj.get(key, 0)) * 100, 1)
             adj_str = (f"+{adj_pct}%" if adj_pct > 0 else f"{adj_pct}%") if adj_pct != 0 else "±0%"
             top_gap = (v.get("gaps") or [{}])[0].get("description", "No gaps identified")
+            if status_str == "ERROR":
+                status_str, adj_str = "NOT ASSESSED", "n/a"
+                top_gap = f"Critic failed: {v.get('failure') or 'reason not recorded'}"
             expert_rows.append(f"| {lbl} | {emoji} {status_str} | {adj_str} | {top_gap[:120]}{'…' if len(top_gap) > 120 else ''} |")
 
         if expert_rows:

@@ -111,7 +111,7 @@ class OTMSection(BaseModel):
 
 class CriticSummary(BaseModel):
     status: Optional[str] = None
-    confidence: Optional[float] = None
+    confidence_adjustment: Optional[float] = None
     top_gap: Optional[str] = None
 
 

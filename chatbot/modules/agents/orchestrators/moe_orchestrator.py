@@ -47,7 +47,7 @@ from chatbot.modules.agents.critics.purple_teamer_critic import PurpleTeamerCrit
 from chatbot.modules.artifact_extractor import extract_artifacts, ArtifactSet
 from chatbot.harness.registry import _DEFAULT_REGISTRY
 from chatbot.modules.agent_framework import CritiqueScore, failed_critique
-from chatbot.modules.review_coverage import failure_reason, recovery_models, review_coverage
+from chatbot.modules.review_coverage import failure_reason, has_key, recovery_models, review_coverage
 from chatbot.modules.base_agent import BaseAgent
 from chatbot.modules.prompt_safety import sanitise_arch_name
 from agentic.llm_client import LLMClient
@@ -334,6 +334,14 @@ def _attempt(role: str, fn, *args, **kwargs) -> "CritiqueScore":
     except Exception as exc:
         logger.warning("MoE Pipeline: %s failed: %s", role, type(exc).__name__)
         return failed_critique(role, failure_reason(exc))
+
+
+_NOT_ASSESSED = "not assessed (the critic failed: draw no conclusion, good or bad, from this block)"
+
+
+def _score_text(result) -> str:
+    """A failed critic's score is a placeholder 0, which on an inverted scale would read as the best result."""
+    return _NOT_ASSESSED if result.validation_status == "ERROR" else f"{result.original_score}/100"
 
 
 def _default_model(critic) -> str:
@@ -1239,8 +1247,12 @@ class MoEOrchestrator:
         target = getattr(critic, "agent", None) or critic   # Architect and Tester wrap the agent that calls
         configured = getattr(target, "model", None) or _default_model(target)
         used = (getattr(critique, "llm_model", ""), configured)
-        model = next((m for m in recovery_models() if m not in used), None)
+        backups = [m for m in recovery_models() if m not in used]
+        model = next((m for m in backups if has_key(m)), None)
         if model is None:
+            if backups:   # recovery is on but cannot run: say so
+                critique.failure = f"{critique.failure}; no backup model has an API key set"
+                critique.reasoning = f"CRITIC FAILED: {critique.failure} (score 0 is a placeholder, not a judgement)."
             return critique
         logger.warning("MoE Pipeline: %s failed (%s); one attempt on %s", role, critique.failure, model)
         original, fallback_active = target.model, getattr(target, "_fallback_active", False)
@@ -1703,7 +1715,9 @@ class MoEOrchestrator:
 
             # Serialize critic outputs compactly
             def _gap_list(v: ValidationResult) -> str:
-                return json.dumps(v.gaps, indent=2) if v.gaps else "[]"
+                if v.gaps:
+                    return json.dumps(v.gaps, indent=2)
+                return _NOT_ASSESSED if v.validation_status == "ERROR" else "[]"
 
             def _roadmap(v: ValidationResult) -> str:
                 return json.dumps(v.recommendations, indent=2) if v.recommendations else "[]"
@@ -1728,7 +1742,7 @@ class MoEOrchestrator:
                 pt_block = f"""
 {'═'*59}
 PURPLE TEAM OUTPUT  (Layer 2D — Detection Depth, Coverage Gaps, ADR Operability)
-Score: {purple_team_result.original_score}/100  |  Status: {purple_team_result.validation_status}
+Score: {_score_text(purple_team_result)}  |  Status: {purple_team_result.validation_status}
 Coverage gaps (unmapped techniques): {pt_counts.get('coverage_gaps', 0)}
 Detection blindspots (high-value paths, no SOC visibility): {pt_counts.get('detection_blindspots', 0)}
 ADR coherence failures (controls that don't close the gap): {pt_counts.get('adr_coherence_failures', 0)}
@@ -1743,7 +1757,7 @@ Gaps:
                 bh_block = f"""
 {'═'*59}
 BLACKHAT OUTPUT  (Layer 2E — Cross-Path Chain Exploitation — Supreme Critic)
-Score: {blackhat_result.original_score}/100 (INVERTED: high = bad)  |  Status: {blackhat_result.validation_status}
+Score: {_score_text(blackhat_result)} (INVERTED: high = bad)  |  Status: {blackhat_result.validation_status}
 Sequential chains (AP-i target → AP-j mid-node): {seq_count}
 Pivot-diverge chains (shared node fans to multiple targets): {pivot_count}
 Gaps:
@@ -1817,7 +1831,7 @@ You are synthesising a security assessment for architecture: "{arch_name}"
 
 ═══════════════════════════════════════════════════════════
 ARCHITECT CRITIC OUTPUT  (Layer 2A)
-Score: {architect.original_score}/100  |  Status: {architect.validation_status}
+Score: {_score_text(architect)}  |  Status: {architect.validation_status}
 Gaps:
 {_gap_list(architect)}
 Recommendations:
@@ -1825,7 +1839,7 @@ Recommendations:
 
 ═══════════════════════════════════════════════════════════
 TESTER CRITIC OUTPUT  (Layer 2B)
-Score: {tester.original_score}/100  |  Status: {tester.validation_status}
+Score: {_score_text(tester)}  |  Status: {tester.validation_status}
 Gaps:
 {_gap_list(tester)}
 Recommendations:
@@ -1833,7 +1847,7 @@ Recommendations:
 
 ═══════════════════════════════════════════════════════════
 RED TEAM CRITIC OUTPUT  (Layer 2C)
-Score: {red_team.original_score}/100  |  Status: {red_team.validation_status}
+Score: {_score_text(red_team)}  |  Status: {red_team.validation_status}
 Gaps (exploit feasibility):
 {_gap_list(red_team)}
 Exploit Mitigation Roadmap (use these cost/effort fields verbatim — do not invent):

@@ -59,6 +59,15 @@ def recovery_models() -> list:
         return []
 
 
+def has_key(model: str) -> bool:
+    """Whether the model's provider can be called: a backup with no key is not an attempt."""
+    from agentic.providers import get_manifest, infer_provider_from_model
+    provider = infer_provider_from_model(model)
+    manifest = (get_manifest(provider) if provider else None) or {}
+    env = manifest.get("api_key_env")
+    return not env or bool(manifest.get("region_env")) or bool(os.environ.get(env))
+
+
 def failure_reason(exc: Exception) -> str:
     """Why a model call failed, as error class names only: messages can carry request details."""
     import re

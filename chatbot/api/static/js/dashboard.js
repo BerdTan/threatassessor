@@ -1516,6 +1516,8 @@ class Dashboard {
         //   ×1.4 boost if expert-endorsed (exact name in RT roadmap / tier items, or mentioned in KNOWN text)
         //   ×0.8 penalty if mentioned only in UNSURE text (and not in endorsed set)
         const priorityWeight = { critical: 100, high: 75, medium: 50, low: 25 };
+        // An incomplete review neither boosts nor badges any control
+        if (ovFailed.length) { expertEndorsedControls = new Set(); moeKnownText = ''; moeUnsureText = ''; }
         const top3 = [...controlRecs]
             .filter(c => c.attack_paths && c.attack_paths.length > 0)
             .map(c => {
@@ -1661,6 +1663,11 @@ class Dashboard {
 
         // Improvement tier cards — use real MoE data if available, fall back to generic estimates
         const hasMoe = validatedConf !== null;
+        // A failed critic is a gap in the review, not a clean result
+        const ovCritics = Object.keys(moeExpertValidationsOuter);
+        const ovFailed = ovCritics.filter(k => moeExpertValidationsOuter[k].validation_status === 'ERROR');
+        const ovCoreMissing = ovFailed.some(k => ['architect', 'tester', 'red_team'].includes(k));
+        const ovCoverage = `${ovCritics.length - ovFailed.length} of ${ovCritics.length} critics reviewed`;
         // Map MoE tier keys to display config
         const tierMoeKey = { 'Quick Wins': 'quick_wins', 'Recommended': 'recommended', 'Maximum': 'maximum' };
         const tiers = [
@@ -1733,6 +1740,8 @@ class Dashboard {
                 summaryLine = `<strong>${biggestDropLabel}</strong> flagged: "${biggestDropDesc}" — this is pulling confidence down by <strong>${dropPct}%</strong>.`;
             } else if (topRec) {
                 summaryLine = `Top finding: "${topRec}"`;
+            } else if (ovFailed.length) {
+                summaryLine = 'No multi-expert findings from the critics that answered. The rest was not assessed.';
             } else {
                 summaryLine = 'No critical multi-expert findings — strong security posture.';
             }
@@ -1740,7 +1749,9 @@ class Dashboard {
             moeOverviewSummary = '<div style="background:var(--primary-color)0e; border:1px solid var(--primary-color)44; border-radius:8px; padding:0.75rem 1rem; margin-bottom:1.25rem;">'
                 + '<div style="display:flex; align-items:center; gap:0.5rem; margin-bottom:0.35rem;">'
                 + '<span style="font-size:0.9375rem;">🧑‍🏫</span>'
-                + '<span style="font-size:0.8125rem; font-weight:700; color:var(--primary-color);">Expert Review validated — ' + validatedConf.toFixed(1) + '% confidence</span>'
+                + '<span style="font-size:0.8125rem; font-weight:700; color:var(--primary-color);">' + (ovCoreMissing
+                    ? 'NOT CRITIC-VALIDATED — ' + ovCoverage
+                    : 'Expert Review validated — ' + validatedConf.toFixed(1) + '% confidence' + (ovFailed.length ? ' (' + ovCoverage + ')' : '')) + '</span>'
                 + '</div>'
                 + '<div style="font-size:0.875rem; color:var(--text-color); line-height:1.55;">' + summaryLine + '</div>'
                 + '<div style="font-size:0.75rem; color:var(--text-tertiary); margin-top:0.5rem;">Full details → <strong style="cursor:pointer; color:var(--primary-color);" onclick="window.dashboard?.switchTab(\'expert-review\')">Expert Review tab</strong></div>'
@@ -1773,7 +1784,9 @@ class Dashboard {
 
         // Score cards (always visible — top-line KPIs)
         const confDelta = validatedConf !== null ? (validatedConf - foundationConf).toFixed(1) : null;
-        const confDeltaLabel = confDelta !== null
+        const confDeltaLabel = ovCoreMissing
+            ? `<div style="font-size:0.75rem; color:var(--warning-color); font-weight:600;">Not critic-validated (${ovCoverage})</div>`
+            : confDelta !== null
             ? (parseFloat(confDelta) >= 0
                 ? `<div style="font-size:0.75rem; color:var(--secondary-color); font-weight:600;">Expert validated: ${validatedConf.toFixed(1)}% (+${confDelta}%)</div>`
                 : `<div style="font-size:0.75rem; color:var(--warning-color); font-weight:600;">Expert validated: ${validatedConf.toFixed(1)}% (${confDelta}%)</div>`)
@@ -1831,7 +1844,7 @@ class Dashboard {
         )}
         </div>
         <div style="flex:1; min-width:240px;">
-        ${_ovSection('top-actions', '⚡', 'Highest Impact Controls', `Ranked by paths covered × risk score${validatedConf !== null ? ' · critic-validated boost applied' : ''}`,
+        ${_ovSection('top-actions', '⚡', 'Highest Impact Controls', `Ranked by paths covered × risk score${validatedConf !== null && !ovFailed.length ? ' · critic-validated boost applied' : ''}`,
             `${top3.length > 0 ? top3.map((c, i) => {
                     const rankColor = i === 0 ? 'var(--danger-color)' : i === 1 ? 'var(--warning-color)' : 'var(--primary-color)';
                     const priColor = c.priority === 'critical' ? 'var(--danger-color)' : c.priority === 'high' ? 'var(--warning-color)' : 'var(--primary-color)';
@@ -10769,7 +10782,9 @@ class Dashboard {
 
             // Count how many critics actually ran (have an entry in expert_validations)
             const expertValidationsForCount = moe.expert_validations || {};
-            const ranCriticKeys = ['architect', 'tester', 'red_team', 'purple_team', 'blackhat', 'scrum_master'].filter(k => expertValidationsForCount[k]);
+            const ranCriticKeys = ['architect', 'tester', 'red_team', 'purple_team', 'blackhat', 'scrum_master']
+                .filter(k => expertValidationsForCount[k] && expertValidationsForCount[k].validation_status !== 'ERROR');
+            const failedCriticCount = Object.values(expertValidationsForCount).filter(v => v.validation_status === 'ERROR').length;
             const ranCriticLabels = { architect: 'Architect', tester: 'Coverage Auditor', red_team: 'Exploit Analyst', purple_team: 'Purple Team', blackhat: 'Blackhat', scrum_master: 'ScrumMaster' };
             const criticCountLabel = ranCriticKeys.length + ' critic' + (ranCriticKeys.length !== 1 ? 's' : '');
             const criticNamesLabel = ranCriticKeys.map(k => ranCriticLabels[k]).join(', ');
@@ -10855,7 +10870,12 @@ class Dashboard {
                     + '<div class="er-panel-body" style="padding: 0 1.25rem 1.25rem;">' + cards + '</div>'
                     + '</div>';
             } else {
-                if (isParallelResult) {
+                if (failedCriticCount) {
+                    // A failed critic cannot agree with anyone: no consensus claim
+                    contradictionsHtml = '<div class="er-panel er-synth-panel" data-synth-key="contradictions" style="background: var(--card-bg); border-radius:2px; margin-bottom: 1rem; border: 1px solid var(--border-color); padding: 1rem 1.25rem;">'
+                        + '<h3 style="margin: 0 0 0.15rem; color: var(--warning-color); font-size: 1rem;">Expert Disagreements (not assessed)</h3>'
+                        + '<p style="font-size: 0.875rem; color: var(--text-secondary); margin: 0;">' + failedCriticCount + ' critic(s) gave no usable answer, so no contradictions found does not mean agreement.</p></div>';
+                } else if (isParallelResult) {
                     // Parallel mode: contradiction detection is structurally N/A — grey out the panel
                     contradictionsHtml = '<div class="er-panel er-synth-panel" data-synth-key="contradictions" style="background: var(--card-bg); border-radius:2px; margin-bottom: 1rem; border: 1px solid var(--border-color); overflow:hidden; opacity:0.55;">'
                         + '<div style="padding: 1rem 1.25rem; display:flex; justify-content:space-between; align-items:center;">'
@@ -12402,13 +12422,14 @@ class Dashboard {
 
     // Build a live critic result card HTML from a critic_result SSE event payload
     _buildLiveCriticCard(data) {
+        const failed = data.validation_status === 'ERROR';
         const labels = { architect: '🏛️ Architect', tester: '🔬 Coverage Auditor', red_team: '🎯 Exploit Analyst', purple_team: '🟣 Purple Team', blackhat: '⚔️ Blackhat' };
         const roles  = { architect: 'Architecture Review', tester: 'MITRE mapping, control effectiveness & configuration validation', red_team: 'Bypass paths, attack feasibility & control evasion', purple_team: 'Detection depth, coverage gaps & ADR operability', blackhat: 'Cross-path chain exploitation & pivot hacking' };
-        const statusColor = data.status_color || 'var(--secondary-color)';
+        const statusColor = failed ? 'var(--text-tertiary)' : (data.status_color || 'var(--secondary-color)');
         const adjPct = parseFloat(data.confidence_adjustment_pct);
         const adjLabel = adjPct === 0 ? 'No adjustment' : (adjPct > 0 ? '+' : '') + adjPct + '% confidence';
         const adjColor = adjPct < 0 ? 'var(--warning-color)' : adjPct === 0 ? 'var(--text-tertiary)' : 'var(--secondary-color)';
-        const statusText = (data.validation_status || '').replace(/_/g, ' ');
+        const statusText = failed ? 'NOT ASSESSED' : (data.validation_status || '').replace(/_/g, ' ');
         const sevColor = { CRITICAL: 'var(--danger-color)', HIGH: 'var(--danger-color)', MEDIUM: 'var(--warning-color)', LOW: 'var(--text-tertiary)' };
 
         // Gap rows
@@ -12440,8 +12461,8 @@ class Dashboard {
             + '<div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:0.25rem; flex-wrap:wrap; gap:0.25rem;">'
             + '<div style="font-weight:700; color:var(--text-color); font-size:0.9375rem;">' + (labels[data.critic] || data.critic) + ' <span style="font-weight:400; font-size:0.8125rem; color:var(--text-tertiary);">' + (roles[data.critic] || '') + '</span></div>'
             + '<div style="display:flex; align-items:center; gap:0.75rem; flex-shrink:0;">'
-            + '<span style="font-size:0.8125rem; color:var(--text-secondary);">' + data.score + '/100</span>'
-            + '<span style="font-size:0.8125rem; font-weight:600; color:' + adjColor + ';">' + adjLabel + '</span>'
+            + '<span style="font-size:0.8125rem; color:var(--text-secondary);">' + (failed ? (data.failure || 'no usable answer') : data.score + '/100') + '</span>'
+            + '<span style="font-size:0.8125rem; font-weight:600; color:' + adjColor + ';">' + (failed ? '' : adjLabel) + '</span>'
             + '<span style="font-size:0.8rem; font-weight:700; color:' + statusColor + '; background:' + statusColor + '18; border:1px solid ' + statusColor + '44; border-radius:2px; padding:1px 7px;">' + statusText + '</span>'
             + '</div></div>'
             + liveReasoningHtml
@@ -12617,15 +12638,16 @@ class Dashboard {
     _erpApplyCriticResult(data) {
         if (!this._erpState) return;
         const critic = data.critic;
-        const statusColor = data.status_color || 'var(--secondary-color)';
+        const failed = data.validation_status === 'ERROR';
+        const statusColor = failed ? 'var(--text-tertiary)' : (data.status_color || 'var(--secondary-color)');
         const adjPct2 = parseFloat(data.confidence_adjustment_pct);
         const adjLabel2 = adjPct2 === 0 ? 'No adjustment' : (adjPct2 > 0 ? '+' : '') + adjPct2 + '% conf';
         const statusHtml =
-            '<span style="color:' + statusColor + '; font-weight:600;">' + (data.validation_status || '') + '</span>'
-            + ' &nbsp;<span style="color:var(--text-tertiary);">' + data.score + '/100</span>';
+            '<span style="color:' + statusColor + '; font-weight:600;">' + (failed ? 'NOT ASSESSED' : (data.validation_status || '')) + '</span>'
+            + (failed ? '' : ' &nbsp;<span style="color:var(--text-tertiary);">' + data.score + '/100</span>');
         let previewHtml = '<div style="color:var(--text-secondary);">'
-            + adjLabel2
-            + ' &nbsp;&bull;&nbsp; ' + data.gap_count + ' gap' + (data.gap_count !== 1 ? 's' : '')
+            + (failed ? (data.failure || 'no usable answer')
+                : adjLabel2 + ' &nbsp;&bull;&nbsp; ' + data.gap_count + ' gap' + (data.gap_count !== 1 ? 's' : ''))
             + '</div>';
         if (data.top_gaps && data.top_gaps.length > 0) {
             const g = data.top_gaps[0];

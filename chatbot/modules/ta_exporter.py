@@ -248,14 +248,19 @@ def _build_posture_signal(gt: Dict, gov: Dict) -> Optional[Dict]:
 def _build_moe_consensus(moe: Dict) -> Dict:
     if not moe:
         return {}
+    coverage = review_coverage(moe.get("expert_validations"))
+    confidence = moe.get("confidence")
+    if isinstance(confidence, dict):
+        confidence = confidence.get("final")
     return {
-        "confidence":        moe.get("confidence"),
+        # null when a core critic gave no answer: the figure would be the engine's, not the critics'
+        "confidence":        None if coverage["core_missing"] else confidence,
         "redesign_required": moe.get("redesign_required", False),
-        "review_coverage":   review_coverage(moe.get("expert_validations")),
+        "review_coverage":   coverage,
         "critics": {
             k: {
                 "status":     v.get("validation_status"),
-                "confidence": v.get("confidence_adjustment"),
+                "confidence_adjustment": v.get("confidence_adjustment"),
                 "top_gap":    _gap_text((v.get("gaps") or [None])[0]),
             }
             for k, v in (moe.get("expert_validations") or {}).items()

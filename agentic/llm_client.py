@@ -417,6 +417,11 @@ class LLMClient:
             _foreign_extra: dict = {}
             if _foreign_lp and _foreign_lp != provider:
                 _foreign_config = ProviderConfig.from_env(_foreign_lp)
+                _fm = _PM2.get(_foreign_lp.value, {})
+                # Without its own key LiteLLM would send whatever key the process-global holds,
+                # i.e. another provider's, to this endpoint. Bedrock (region_env) signs differently.
+                if _fm.get('api_key_env') and not _fm.get('region_env') and not _foreign_config.api_key:
+                    raise RuntimeError(f"No API key for {_foreign_lp.value}: set {_fm['api_key_env']}")
             elif _foreign_lp is None:
                 # Provider not in LLMProvider enum (e.g. 'gemini') but in PROVIDER_MANIFEST.
                 # litellm.api_key is a process-global; a previous Hetzner/OR call may have
@@ -428,6 +433,7 @@ class LLMClient:
                 if _resolved_key:
                     _foreign_extra["api_key"] = _resolved_key
                 else:
+                    litellm.api_key = None   # never hand this provider a key left by another one
                     import logging as _logging
                     _logging.getLogger(__name__).warning(
                         "No API key found for provider '%s' (model=%s). "

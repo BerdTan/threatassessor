@@ -14,6 +14,13 @@ from chatbot.modules.base_agent import BaseAgent
 from chatbot.modules.review_coverage import coverage_line, failure_reason, recovery_line, recovery_models, review_coverage
 
 
+@pytest.fixture(autouse=True)
+def _provider_keys(monkeypatch):
+    """Recovery skips a backup with no key, so these tests must not depend on the machine's .env."""
+    monkeypatch.setenv("HETZNER_API_KEY", "test-key")
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+
+
 def _orchestrator():
     return moe.MoEOrchestrator.__new__(moe.MoEOrchestrator)
 
@@ -215,6 +222,17 @@ def test_a_second_failure_stays_a_gap_and_names_both(monkeypatch):
     result = _orchestrator()._recover("Red Team", critic, failed_critique("Red Team", "timed out after 300s"))
     assert critic.tried == ["backup/one"] and result.rating == "ERROR"
     assert result.failure == "timed out after 300s; backup backup/one: answer had no score"
+
+
+def test_a_backup_without_a_key_is_skipped_and_none_usable_is_said(monkeypatch):
+    _with_backups(monkeypatch, "openai/Qwen/Qwen4-35B-A3B,gemini/gemini-3.6-flash")
+    monkeypatch.setenv("HETZNER_API_KEY", "")
+    critic = _Flaky("primary", "gemini/gemini-3.6-flash")
+    result = _orchestrator()._recover("Red Team", critic, failed_critique("Red Team", "timed out"))
+    assert critic.tried == ["gemini/gemini-3.6-flash"] and result.rating != "ERROR"
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    stuck = _orchestrator()._recover("Red Team", _Flaky("primary"), failed_critique("Red Team", "timed out"))
+    assert stuck.failure == "timed out; no backup model has an API key set"
 
 
 def test_recovery_can_be_switched_off(monkeypatch):

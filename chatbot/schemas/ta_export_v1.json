@@ -194,7 +194,7 @@
           "default": null,
           "title": "Status"
         },
-        "confidence": {
+        "confidence_adjustment": {
           "anyOf": [
             {
               "type": "number"
@@ -204,7 +204,7 @@
             }
           ],
           "default": null,
-          "title": "Confidence"
+          "title": "Confidence Adjustment"
         },
         "top_gap": {
           "anyOf": [

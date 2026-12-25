@@ -4,6 +4,18 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 347 — Review of PR #3: keys, leftover verdicts, export fields (2026-12-25)
+
+**Problem:** a code review of PR #3 found eight faults. A backup call to a provider with no key could carry another provider's key. The dashboard Overview, exported report, live card, synthesis prompt and benchmark script still showed a failed critic as a verdict. A failed Tester could be re-rated by gap filtering. The export's `confidence` did not match its schema.
+
+**Decided:** a provider with no key is never called with another's, and recovery skips it (and says so when no backup is usable). Recovery stays on by default (user decision: a failed critic should get a second attempt, not nothing). Every surface named shows a failed critic as not assessed. Export `confidence` is the final number, null when a core critic is missing; per-critic `confidence` is renamed `confidence_adjustment` (it was never populated before this PR).
+
+**Known and accepted:** with recovery on, a failed critic's prompt can go to Hetzner or Google even when the primary provider is local or in-region. `TA_CRITIC_RECOVERY_MODELS=off` stops it.
+
+**Tests:** `tests/unit/test_recovery_review_fixes.py`, one case in `test_critic_truncation_review.py`. Dashboard changes are syntax-checked only, not seen in a browser.
+
+---
+
 ### Entry 346 — One more attempt for a failed critic, on a different model (2026-12-25)
 
 **What:** A failed critic was visible after Entry 345 but not recovered.
