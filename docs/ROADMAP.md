@@ -8,11 +8,9 @@ The single source for "what is next". `/recall` reads this file. Finished items 
 Status: `todo`, `doing`, `review` (blog draft under the author's read: recall lists it in its own section, I do not edit or publish it). Order within a section is build order. Rules: audit against `docs/PRINCIPLES.md` before any item; prepend a DECISIONS entry for real choices; delete the line when done.
 
 ## Critic quality loose ends (added 2026-12-26; author leaning: close these before the next build)
-- [V-4] todo | Tally why critics fail on real runs (timeout, empty or cut answer, provider error, no key), then fix the causes, not only the reporting (PR #3, Entry 347) | report/*/0*_critique.json + chatbot/harness/ | needs: — | why: cap
-- [MQ-1] todo | Re-run the 17 blank critic files in 10 report folders (paid model calls; do after V-4) | report/ | needs: V-4 | why: cap
-- [MQ-2] todo | Flag saved reviews made before the control-counter fix, which may carry a false "missing controls" finding | report/ + chatbot/modules/ | needs: — | why: cap
-- [MQ-3] todo | ScrumMaster analysis when critics are missing: check what it says and that it does not speak for a critic that gave no answer | chatbot/modules/ | needs: — | why: cap
-- [MQ-4] todo | Ultra model still named in the routing ladders and the threat-model agent default: confirm it answers, else replace | policies/model_routing.yaml | needs: — | why: cap
+- [V-4] doing | Why critics fail. Tallied 2026-12-26 (Entry 348): of 14 blank files, 7 hit the output budget, 7 Red Team files recorded no completion tokens (now recorded). Left: tally again once real runs since PR #3 have recorded failure reasons | .claude/skills/taprover/scripts/report_checks.py | needs: — | why: cap
+- [MQ-1] todo | Re-run the 14 blank critic files in 10 report folders (paid model calls; `report_checks.py` lists them) | report/ | needs: V-4 | why: cap
+- [V-5] todo | Old saved reports: decide whether to regenerate (no model) the 37 without the off-path section, the 15 with empty headings and those with broken node names, then run the checks again | report/ | needs: — | why: cap
 
 ## Next build: ManagedAgentHarness (gates AgentBench and flywheel)
 First check whether managed-agent model-calling paths are spend-gated; apply Entry 226 constraints (bounded context, knowledge at rest) before the interface is set.
@@ -120,7 +118,6 @@ First check whether managed-agent model-calling paths are spend-gated; apply Ent
 ## Backlog (not priority)
 - [V-1] todo | Verifier source-existence check: a claim's cited Entry / commit / test / file must exist (enforcement side of PRINCIPLES #10) | scripts/validation/ + taprover | needs: TP-1 | why: cap
 - [V-2] todo | More --prove-docs claim types: route counts (18 spend routes), rule counts (74 DETECT) against code | taprover | needs: V-1 | why: cap
-- [V-3] todo | Report-vs-record checks: compare what a report or export SAYS with what happened, with TAprover's own code (no engine imports, no model), warn-only. Six checks: (1) every verdict has content behind it; (2) critics claimed as validating match critics that answered; (3) model named matches model called; (4) facts told to critics (e.g. missing-control count) are recounted first; (5) no report or export section is empty when its source is not; (6) every component is on an attack path or listed as not. A check that cannot run reports 'not assessed'. Each check must be shown to fail on a planted fault (TAregime). Step 1: run over the saved diagrams and reports, count how widespread each fault is, no model calls. Does not catch plausible but wrong judgement or unlisted threats (answer keys, FW-J) | .claude/skills/taprover/ | needs: — | why: cap, innov
 - [EW-1] todo | EvalWatch: ingest AI Risk Explorer evals catalogue to DETECT coverage view; gated on FW-D | chatbot/modules/evalwatch.py | needs: FW-D | adr: 253 | why: cap
 - [SQ-1] todo | Sequence Entries 243/244 (TMbench-gap pipeline roadmap, tiered arch weighting) into items | docs/DECISIONS.md | needs: — | adr: 243,244 | why: cap, innov
 - [EX-1] todo | ta-export version-stamp {model_id, routing_mode, skills_context} | chatbot/modules/ta_exporter.py | needs: — | adr: 225 | why: cap, adopt

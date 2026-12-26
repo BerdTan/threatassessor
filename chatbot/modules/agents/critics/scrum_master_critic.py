@@ -251,6 +251,11 @@ class ScrumMasterCritic:
 
         _run_start = _time.time()
         self._reset_perf()
+        # A critic that gave no answer is named in the note: nothing here speaks for it.
+        self._not_assessed = [
+            name for name, attr in _CRITIC_RESULT_ATTRS.items()
+            if getattr(getattr(moe_result, attr, None), "validation_status", None) == "ERROR"
+        ]
 
         arch_name = moe_result.architecture_name
         initial_confidence = moe_result.final_confidence
@@ -1453,11 +1458,15 @@ class ScrumMasterCritic:
         n_critical = sum(1 for i in impediments if i.severity in ("critical", "high"))
         n_unresolvable = sum(1 for i in impediments if not i.resolvable)
         n_resolvable = n_found - n_unresolvable
+        missing = getattr(self, "_not_assessed", [])
+        gap = (f"Incomplete review: no answer from {', '.join(missing)}, so nothing here speaks for "
+               f"{'it' if len(missing) == 1 else 'them'}. ") if missing else ""
+        label = "Engine confidence" if missing else "Confidence"
 
         if redesign:
             # Clarify: n_unresolvable is a subset of n_found, not additive
             unres_note = f"all {n_unresolvable}" if n_unresolvable == n_found else f"{n_unresolvable} of {n_found}"
-            return (
+            return gap + (
                 f"ScrumMaster found {n_found} impediments — {unres_note} are structurally unresolvable "
                 f"({n_critical} critical/high severity). "
                 f"{'No impediments can be addressed with incremental controls alone. ' if n_resolvable == 0 else f'{n_resolvable} can be addressed with immediate controls while structural changes are made. '}"
@@ -1466,22 +1475,22 @@ class ScrumMasterCritic:
             )
 
         if initial >= 90.0:
-            return (
-                f"Confidence {initial:.1f}% met the 90% target. ScrumMaster produced a "
+            return gap + (
+                f"{label} {initial:.1f}% met the 90% target. ScrumMaster produced a "
                 f"sharp prioritised action plan from {n_found} impediments without "
                 "re-triggering any critics."
             )
 
         delta = final - initial
         if iterations == 0:
-            return (
-                f"No re-triggering was needed. Confidence {initial:.1f}% with "
+            return gap + (
+                f"No re-triggering was needed. {label} {initial:.1f}% with "
                 f"{n_found} impediments found. Action plan produced from existing findings."
             )
 
         retrig_str = ", ".join(retriggered) if retriggered else "none"
-        return (
-            f"ScrumMaster ran {iterations} iteration(s). Confidence: "
+        return gap + (
+            f"ScrumMaster ran {iterations} iteration(s). {label}: "
             f"{initial:.1f}% → {final:.1f}% ({delta:+.1f}%). "
             f"Critics re-triggered: {retrig_str}. "
             f"Impediments found: {n_found} ({n_critical} critical/high). "
