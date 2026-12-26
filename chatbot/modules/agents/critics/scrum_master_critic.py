@@ -11,7 +11,7 @@ Algorithm:
 3. Harmony check: majority unresolvable → redesign_signal, no re-triggering
 4. Targeted re-trigger (up to max_iterations=2, max 2 critics/iteration)
 5. Stop early if delta < MIN_DELTA (further rounds won't help)
-6. Build sharp prioritised action plan (top-5 if confident, top-3 if redesign)
+6. Build the action plan: 5 items up front; on redesign the rest are kept and marked backlog
 7. Populate baseline_feedback for det-engine improvement when needed
 
 Does NOT duplicate MoE sequencing — calls MoEOrchestrator.run_targeted().
@@ -210,6 +210,9 @@ _CRITIC_FILES = {
 # ---------------------------------------------------------------------------
 # ScrumMasterCritic
 # ---------------------------------------------------------------------------
+
+PLAN_TOP = 5   # actions shown up front
+
 
 class ScrumMasterCritic:
     """Meta-critic — reads all ValidationResults and works towards harmony."""
@@ -781,11 +784,10 @@ class ScrumMasterCritic:
                             "priority": "critical",
                             "effort": "days",
                             "risk_reduction_estimate": "high",
+                            "tier": "immediate",
                             "confidence_gain": 2.0,
                             "is_antipattern": False,
                         })
-                _PRIO_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3}
-                recs.sort(key=lambda x: _PRIO_ORDER.get((x.get("priority") or "low").lower(), 3))
             # Also surface resolvable impediments as immediate actions alongside structural redesign items
             for imp in resolved_impediments:
                 if imp.proposed_resolution:
@@ -800,6 +802,11 @@ class ScrumMasterCritic:
                         "confidence_gain": 1.0,
                         "is_antipattern": False,
                     })
+            # Highest severity first; the first PLAN_TOP are the plan, the rest stay as backlog
+            _PRIO_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3}
+            recs.sort(key=lambda x: _PRIO_ORDER.get((x.get("priority") or "low").lower(), 3))
+            for i, rec in enumerate(recs):
+                rec["backlog"] = i >= PLAN_TOP
             return recs
 
         # ── Source material ───────────────────────────────────────────────────

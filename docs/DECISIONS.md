@@ -4,6 +4,18 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 353 — A redesign plan shows five actions; the rest are backlog (2026-12-26)
+
+**Problem:** the first run with Claude gave a small architecture 30 actions. The redesign path appended every proposal, unsorted.
+
+**Decided (author):** sort by severity and mark everything after the first five `backlog`. Nothing is dropped: `action_plan` still holds all items, so ADRs, "Add to ADR" and scoring see them. The dashboard and reports show the five, with the rest collapsed or listed briefly.
+
+**Also fixed:** the "add targeted controls" item for an uncovered critical path had no tier, so the dashboard's tiered view never showed it.
+
+**Rejected:** truncating the list, which would lose proposals.
+
+---
+
 ### Entry 352 — Claude Sonnet 5.6 can be the ScrumMaster, opt-in (2026-12-26)
 
 **Problem:** the author has Claude API credits. Setting a Claude model for one role would have failed: TA sends `temperature`, which current Claude models reject (from the docs); thinking counts toward the output limit; a refusal would read as a blank answer.

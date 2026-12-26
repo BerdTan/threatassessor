@@ -1079,7 +1079,8 @@ def generate_action_plan(ground_truth: Dict) -> str:
         report += "and implementation effort after cross-critic impediment analysis.\n\n"
 
         prio_labels = {"critical": "🔴 CRITICAL", "high": "🟠 HIGH", "medium": "🟡 MEDIUM", "low": "⚪ LOW"}
-        for i, item in enumerate(sm_plan, 1):
+        backlog = [item for item in sm_plan if item.get("backlog")]
+        for i, item in enumerate((item for item in sm_plan if not item.get("backlog")), 1):
             prio = item.get("priority", "medium").lower()
             label = prio_labels.get(prio, prio.upper())
             report += f"### {i}. {item.get('action', 'Action item')}\n\n"
@@ -1090,6 +1091,12 @@ def generate_action_plan(ground_truth: Dict) -> str:
                 report += f"**Risk reduction:** {item['risk_reduction_estimate']}  \n"
             if item.get("effort"):
                 report += f"**Estimated effort:** {item['effort']}\n\n"
+
+        if backlog:
+            report += f"\n\n#### Backlog ({len(backlog)} lower-severity items)\n\n"
+            for item in backlog:
+                report += f"- [{(item.get('priority') or 'medium').upper()}] {item.get('action', 'Action item')}\n"
+            report += "\n"
 
         sm_bf = ground_truth.get("scrum_master_baseline_feedback")
         if sm_bf:
