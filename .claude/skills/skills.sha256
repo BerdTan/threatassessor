@@ -182,7 +182,7 @@ ea8000274bbd0c280a0ffac66a464bb395af2e1233ad7a02deafa911ac08c4f8  .claude/skills
 c846fe0c01462f8b3d537c23eaadcbeb493dfa26a6fa2aa97244a09e29bf150d  .claude/skills/taskillgym/SKILL.md
 a3f503601a89793c73ebd767e9c3ac3b570ebcc4ee7b754c6fd7a304237c7e8f  .claude/skills/taskillgym/scripts/taskillgym.py
 a3d8f68083731a278461a8918f472ab381ca9fc7c08e9ba456834df9124fe5b4  .claude/skills/tatb-corpus/SKILL.md
-36724e782873df95f214a1aa0720322145c390dc669a28f7f09c1e0a6c9a49a8  .claude/skills/tatb-corpus/scripts/tatb-corpus.py
+a9556cbbfb30e927b8fc1fa6b2c1bb7ac0b6dc6fab1089ac070fbdfbdc29eb18  .claude/skills/tatb-corpus/scripts/tatb-corpus.py
 53f406bee97180e3b72135563c4fd481af6a5904cecf8cb3be0106540f9b86e9  .claude/skills/tatb-loop/SKILL.md
 2f209b0ff191cedac14b474d98c9ad65e9788f5b810c61a4a9d501860a419da2  .claude/skills/tatb-loop/scripts/tatb-loop.py
 edbc0fb662add133cea8acc1a416cb09b9fb8185b9b9842bf9d2116fb9d22e4b  .claude/skills/tatb-score/SKILL.md

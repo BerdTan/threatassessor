@@ -4,6 +4,22 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 349 — The TATB labeller could not label: fixed, and both models changed (2026-12-26)
+
+**Problem:** The live labeller was Nemotron 3.5 Lightning with Nemotron Ultra as fallback. On the four answer-key diagrams Lightning failed 4 of 4 at the 400-token cap, and Ultra returns 404. Three causes: the cap left reasoning models no room to answer; the parser took the first JSON-shaped text, which could be the prompt's own example repeated back; and IDs were checked for shape only, so invented ones (`T1021.17`) passed.
+
+**Decided:** Gemma 4 31B (free) as labeller, Mistral 5 Nano (paid, about $0.0001 a label) as fallback. The parser takes the last JSON answer that parses. IDs not in current ATT&CK are dropped and recorded as `rejected_ids`; none left means failure. Cap 4000; Mistral is asked for low reasoning. The LLM client's switch to another provider is off for the labeller, and the label records the model that answered.
+
+**Measured (the fixed code, four diagrams each):** Gemma 4 of 4 with 5 to 10 techniques; Mistral as forced fallback 4 of 4 with 1 to 3. This shows both answer, not that the labels are right.
+
+**Why:** the fallback is a different vendor, so one free-tier rate limit cannot stop both.
+
+**Rejected:** Gemma 26B as fallback (same vendor and limit, and already the `api_only` route model); keeping Nemotron (no free Nemotron managed all four within the cap).
+
+**Not done:** saved labels are not regenerated (20 are from Nova Pro, one holds a nonexistent ID, `T1563.007`). `.env` was changed by the author.
+
+---
+
 ### Entry 348 — Report-vs-record checks, and what they found in saved reports (2026-12-26)
 
 **Problem:** TA's own reports could say more than what happened, and nothing compared them (V-3).
