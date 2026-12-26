@@ -2424,7 +2424,7 @@ class Dashboard {
         const critHigh = imps.filter(i => ['critical','high'].includes(i.severity)).length;
 
         // Top action plan items — immediate tier first, cap at 5
-        const plan = (sm.action_plan || []).slice().sort((a, b) => {
+        const plan = (sm.action_plan || []).filter(p => !p.backlog).sort((a, b) => {
             const tierOrder = { immediate: 0, structural: 1 };
             return (tierOrder[a.tier] ?? 2) - (tierOrder[b.tier] ?? 2);
         }).slice(0, 5);
@@ -6164,7 +6164,8 @@ class Dashboard {
         if (smData && smData.action_plan && smData.action_plan.length) {
             const prioCol = {critical:'var(--danger-color)', high:'var(--danger-color)', medium:'var(--warning-color)', low:'var(--text-tertiary)'};
             let smItems = '';
-            smData.action_plan.forEach((item, i) => {
+            const smBacklog = smData.action_plan.filter(item => item.backlog).length;
+            smData.action_plan.filter(item => !item.backlog).forEach((item, i) => {
                 const pc = prioCol[item.priority] || 'var(--text-tertiary)';
                 smItems += `<div style="padding:0.45rem 0.65rem; margin-bottom:0.3rem; border-left:3px solid ${pc}; background:var(--nav-hover-bg); border-radius:4px;">
                     <div style="font-size:0.8rem; font-weight:600; color:var(--text-color);">${i+1}. ${this._esc(item.action||'')}</div>
@@ -6181,7 +6182,7 @@ class Dashboard {
             html += `<details style="margin-top:1rem;">
                 <summary style="cursor:pointer; font-size:0.8rem; font-weight:700; color:#a855f7; user-select:none; list-style:none; display:flex; align-items:center; gap:0.4rem;">
                     <span>🧩 ScrumMaster Priority Actions</span>
-                    <span style="font-size:0.68rem; color:var(--text-tertiary); font-weight:400;">(${smData.action_plan.length} items · click to expand)</span>
+                    <span style="font-size:0.68rem; color:var(--text-tertiary); font-weight:400;">(${smData.action_plan.length - smBacklog} items${smBacklog ? ` + ${smBacklog} in backlog` : ''} · click to expand)</span>
                 </summary>
                 <div style="margin-top:0.5rem; padding:0.5rem 0.75rem; background:var(--card-bg); border:1px solid #a855f733; border-radius:6px;">
                     ${smNoteHtml}${redesignBanner}${smItems}
@@ -10314,19 +10315,22 @@ class Dashboard {
                     + `<div class="er-panel-body" style="display:${open?'block':'none'}; padding:0.5rem 0.875rem 0.75rem;">`
                     + items.map(_smItem).join('') + `</div></div>`;
             };
+            const upFront = sm.action_plan.filter(p => !p.backlog);
+            const backlog = _smSection('back', sm.action_plan.filter(p => p.backlog), '🗂 Backlog — lower severity', 'var(--text-tertiary)', false);
             if (hasTiers) {
-                const immediate = sm.action_plan.filter(p => p.tier === 'immediate');
-                const structural = sm.action_plan.filter(p => p.tier === 'structural');
-                const anti = sm.action_plan.filter(p => !p.tier && p.is_antipattern);
+                const immediate = upFront.filter(p => p.tier === 'immediate');
+                const structural = upFront.filter(p => p.tier === 'structural');
+                const anti = upFront.filter(p => !p.tier && p.is_antipattern);
                 planHtml = _smSection('imm', immediate, '⚡ Immediate — apply controls now', 'var(--secondary-color)', true)
                          + _smSection('str', structural, '🏗 Structural — architecture changes', 'var(--danger-color)', true)
                          + _smSection('anti', anti, '⚠ Low-effectiveness (anti-patterns)', 'var(--text-tertiary)', false);
             } else {
-                const main = sm.action_plan.filter(p => !p.is_antipattern);
-                const anti = sm.action_plan.filter(p => p.is_antipattern);
+                const main = upFront.filter(p => !p.is_antipattern);
+                const anti = upFront.filter(p => p.is_antipattern);
                 planHtml = _smSection('main', main, '✅ Priority controls', 'var(--secondary-color)', true)
                          + _smSection('anti', anti, '⚠ Low-effectiveness (anti-patterns)', 'var(--text-tertiary)', false);
             }
+            planHtml += backlog;
         }
 
         // Baseline feedback

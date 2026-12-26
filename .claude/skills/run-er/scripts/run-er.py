@@ -191,7 +191,10 @@ def render_scrum_result(d: dict):
     items = d.get("action_plan", [])
     conf  = d.get("final_confidence", 0)
     note  = (d.get("synthesis_note") or "")[:120]
-    print(f"  {BOLD}ScrumMaster:{RESET}  {len(items)} action items  "
+    backlog = sum(1 for i in items if i.get("backlog"))
+    items = [i for i in items if not i.get("backlog")]
+    more = f" + {backlog} in backlog" if backlog else ""
+    print(f"  {BOLD}ScrumMaster:{RESET}  {len(items)} action items{more}  "
           f"final confidence → {GREEN}{conf:.1f}%{RESET}")
     if note:
         print(f"  {DIM}{note}…{RESET}")

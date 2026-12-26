@@ -144,7 +144,7 @@ d9cac88f01fa63f12cde09523e37f75feb281f4903e92300a50a3454f50f0924  .claude/skills
 bf16fc89341ac81179634718a4192ba13d8367d949ead284c0c34db14d979e30  .claude/skills/review-unsure/SKILL.md
 6957e780540eddc9988b1d171f84ccbfdb287fe3db77ffc34f09ea312c376c68  .claude/skills/review-unsure/scripts/review-unsure.py
 d152b8b3cfdacf324573559fb482871733b2d6949949de465087337b90e4172d  .claude/skills/run-er/SKILL.md
-feae7e3fbb55a5f2bd2634ef2b019374473525aff11603e2dcd05674b51fa2ba  .claude/skills/run-er/scripts/run-er.py
+40fce618b8ac7924fcc9623f2be8b0a5df61fd82689d9b09204d8ad2cb8bf201  .claude/skills/run-er/scripts/run-er.py
 805c57d2a8fe11ca3b313d5655a488d99a88c17036eae5bd00f8639df62281e5  .claude/skills/secret-scrub/SKILL.md
 bed29ecc704a2ddd7e6eb5f4844ca31e8f7c10e4a5d54bdf5245c5082c097abc  .claude/skills/secret-scrub/scripts/secret_scrub.py
 3e80aaf53ca29441f233734948b713b147cefe81c01d974d377ffc3476790a3d  .claude/skills/session-cleanup/SKILL.md
