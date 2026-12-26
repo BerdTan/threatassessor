@@ -123,24 +123,36 @@ tested_models:
 # Not benched against critic quality metrics — role is classification/labelling, not analysis.
 # Tracked here so model-audit DIM-1 can confirm registry coverage.
 tatb_labeller_models:
+  gemma_4_31b_labeller:
+    model_id: "openrouter/google/gemma-4-31b-it:free"
+    status: "confirmed"
+    provider: "openrouter"
+    role: "brain_labeller"
+    notes: "TATB labeller primary (Entry 349). 4/4 answer-key diagrams, 5-10 techniques, ~5s. Free. Its earlier exclusion was for critic work."
+  mistral_5_nano:
+    model_id: "openrouter/mistralai/mistral-5-nano"
+    status: "confirmed"
+    provider: "openrouter"
+    role: "brain_labeller"
+    notes: "TATB labeller fallback (Entry 349). Paid, about $0.0001 a label. Reasoning is mandatory: ask for effort low and allow 4000 tokens. 4/4, 1-6 techniques, so thinner than Gemma."
   gemini_flash_001:
     model_id: "openrouter/google/gemini-2.0-flash-001"
-    status: "confirmed"
+    status: "excluded"
     provider: "openrouter"
     role: "brain_labeller"
-    notes: "Default TATB labeller (.env.example). Fast, good classification accuracy."
+    notes: "No longer listed on OpenRouter (2026-12-26)."
   nemotron_lightning:
     model_id: "openrouter/nvidia/nemotron-3.5-lightning:free"
-    status: "confirmed"
+    status: "excluded"
     provider: "openrouter"
     role: "brain_labeller"
-    notes: "Live .env labeller (2026-09-20). Free tier. Acceptable classification speed."
+    notes: "Was live labeller. 2026-12-26: 0/4 answer-key diagrams at 400 tokens (Entry 349)."
   nemotron_ultra:
     model_id: "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free"
-    status: "confirmed"
+    status: "excluded"
     provider: "openrouter"
     role: "brain_labeller"
-    notes: "Live .env labeller fallback (2026-09-20). Large model — slower but higher accuracy."
+    notes: "Was live labeller fallback. 404 on 2026-12-25 and 2026-12-26."
 
 # ── Model selection by arch_type ──────────────────────────────────────────────
 # Derived from bench composite = 0.35*depth_norm + 0.25*defens_norm + 0.25*breadth_norm - 0.15*latency_norm

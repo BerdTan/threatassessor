@@ -227,7 +227,7 @@ def _resolve_labeller_model() -> str:
 
     Reads AGENT_MODEL_TATB_LABELLER from the environment.
     Default: bedrock/us.amazon.nova-pro-v1:0 (current Bedrock deployment).
-    Standby: openrouter/google/gemini-2.0-flash-001 (set in .env when switching).
+    Standby: openrouter/google/gemma-4-31b-it:free (set in .env when switching).
 
     The model string is returned as-is — no provider prefix is forced.
     Provider is inferred from the prefix in _labeller_provider().
@@ -241,15 +241,15 @@ def _labeller_fallback() -> str:
     primary = _resolve_labeller_model()
     # If primary is OpenRouter, default fallback should also be OpenRouter
     if primary.startswith('openrouter/'):
-        default_fallback = 'openrouter/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free'
+        default_fallback = 'openrouter/mistralai/mistral-5-nano'  # paid, about $0.0001 a label
     return os.getenv('AGENT_MODEL_TATB_LABELLER_FALLBACK', default_fallback)
 
 
-def _labeller_provider():
+def _labeller_provider(model: Optional[str] = None):
     """Infer LLMProvider from the model string prefix. Never hardcoded."""
     try:
         from agentic.llm_client import LLMProvider
-        model = _resolve_labeller_model()
+        model = model or _resolve_labeller_model()
         if model.startswith('openrouter/'):
             return LLMProvider.OPENROUTER
         if model.startswith('anthropic/'):
@@ -262,6 +262,65 @@ def _labeller_provider():
     except Exception:
         from agentic.llm_client import LLMProvider
         return LLMProvider.BEDROCK
+
+
+# Reasoning models spend most of the budget thinking before they answer (Entry 349).
+_LABEL_MAX_TOKENS = 4000
+# Models that cannot switch reasoning off and need to be told to keep it short.
+_LOW_REASONING_PREFIXES = ('openrouter/mistralai/mistral-5',)
+_STIX = Path(__file__).resolve().parents[4] / 'chatbot' / 'data' / 'enterprise-attack.json'
+
+
+def _known_technique_ids(stix_path: Path = _STIX) -> set:
+    """ATT&CK technique IDs that exist and are current. Raises if the data is missing."""
+    ids = set()
+    for obj in json.loads(Path(stix_path).read_text(encoding='utf-8'))['objects']:
+        if obj.get('type') != 'attack-pattern' or obj.get('revoked') or obj.get('x_mitre_deprecated'):
+            continue
+        ids.update(r['external_id'] for r in obj.get('external_references', [])
+                   if r.get('source_name') == 'mitre-attack')
+    return ids
+
+
+def _parse_label(text: str, known_ids: set) -> dict:
+    """Read the answer out of a model reply.
+
+    The last JSON object that parses wins: a model that thinks aloud often repeats
+    the example in the prompt before it answers. IDs that are not in ATT&CK are
+    moved to 'rejected_ids'. Raises ValueError when nothing usable is left.
+    """
+    found = re.findall(r'\{[^{}]*"techniques"\s*:\s*\[[^\]]*\][^{}]*\}', text or '', re.DOTALL)
+    for candidate in reversed(found):
+        try:
+            label = json.loads(candidate)
+        except json.JSONDecodeError:
+            continue
+        listed = sorted({str(t).strip().upper() for t in label['techniques']})
+        label['techniques'] = [t for t in listed if t in known_ids]
+        if not label['techniques']:
+            raise ValueError(f'No real ATT&CK technique ID in the answer: {listed[:5]}')
+        label['rejected_ids'] = [t for t in listed if t not in known_ids]
+        return label
+    raise ValueError(f'No valid JSON answer in response: {(text or "")[:160]!r}')
+
+
+def _ask_labeller(prompt: str, model: str, fallback: str, known_ids: set, client_for) -> dict:
+    """Try the model, then the fallback. Records which model actually answered."""
+    errors = []
+    for attempt_model in [model, fallback]:
+        try:
+            extra = {}
+            if attempt_model.startswith(_LOW_REASONING_PREFIXES):
+                extra['extra_body'] = {'reasoning': {'effort': 'low'}}
+            resp = client_for(attempt_model).generate(
+                prompt=prompt, model=attempt_model, max_tokens=_LABEL_MAX_TOKENS,
+                timeout=120, **extra)
+            label = _parse_label(resp.content, known_ids)
+            label['labeller_model'] = resp.model
+            return label
+        except Exception as e:
+            errors.append(f'{attempt_model.split("/")[-1]}: {str(e)[:90]}')
+    raise RuntimeError(' | '.join(errors))
 
 
 def _mmd_for_arch(arch_name: str, report_dir: Path) -> Optional[str]:
@@ -298,7 +357,14 @@ def auto_label(report_dir: Path, force: bool, use_color: bool):
 
     model    = _resolve_labeller_model()
     fallback = _labeller_fallback()
-    client   = LLMClient(primary_provider=_labeller_provider())
+    known_ids = _known_technique_ids()
+
+    def client_for(model_name):
+        client = LLMClient(primary_provider=_labeller_provider(model_name))
+        # No silent switch to another provider's model: the labeller has its own
+        # fallback, and it must stay independent of the pipeline.
+        client.fallback_providers = []
+        return client
 
     arch_dirs = sorted([d for d in report_dir.iterdir()
                         if d.is_dir() and (d / 'ground_truth.json').exists()])
@@ -334,38 +400,19 @@ Architecture diagram ({arch_dir.name}):
 {mmd[:6000]}"""
 
         try:
-            for attempt_model in [model, fallback]:
-                try:
-                    resp = client.generate(prompt=prompt, model=attempt_model, max_tokens=400)
-                    text = resp.content if hasattr(resp, 'content') else str(resp)
-                    # Extract JSON from response
-                    match = re.search(r'\{[^{}]*"techniques"\s*:\s*\[[^\]]*\][^{}]*\}', text, re.DOTALL)
-                    if not match:
-                        raise ValueError(f'No valid JSON found in response: {text[:200]}')
-                    label = json.loads(match.group(0))
-                    if not isinstance(label.get('techniques'), list):
-                        raise ValueError('techniques must be a list')
-                    # Normalise — uppercase, filter valid T-IDs
-                    label['techniques'] = sorted(set(
-                        t.upper() for t in label['techniques']
-                        if re.match(r'^T\d{4}(\.\d{3})?$', str(t).strip(), re.I)
-                    ))
-                    label['labeller_model'] = attempt_model
-                    label['arch']           = arch_dir.name
-                    label_path.write_text(json.dumps(label, indent=2))
-                    col = '\033[92m' if use_color else ''
-                    rst = '\033[0m'  if use_color else ''
-                    print(f"  {col}LABELLED{rst} {arch_dir.name} — {len(label['techniques'])} techniques via {attempt_model.split('/')[-1]}")
-                    labeled += 1
-                    break
-                except Exception as inner:
-                    if attempt_model == fallback:
-                        raise inner
-                    continue
+            label = _ask_labeller(prompt, model, fallback, known_ids, client_for)
+            label['arch'] = arch_dir.name
+            label_path.write_text(json.dumps(label, indent=2))
+            col = '\033[92m' if use_color else ''
+            rst = '\033[0m'  if use_color else ''
+            dropped = f" (dropped unknown IDs: {', '.join(label['rejected_ids'])})" if label['rejected_ids'] else ''
+            print(f"  {col}LABELLED{rst} {arch_dir.name} — {len(label['techniques'])} techniques "
+                  f"via {label['labeller_model'].split('/')[-1]}{dropped}")
+            labeled += 1
         except Exception as e:
             col = '\033[31m' if use_color else ''
             rst = '\033[0m'  if use_color else ''
-            print(f"  {col}FAILED{rst}  {arch_dir.name} — {str(e)[:120]}")
+            print(f"  {col}FAILED{rst}  {arch_dir.name} — {str(e)[:220]}")
             failed += 1
 
     print()
