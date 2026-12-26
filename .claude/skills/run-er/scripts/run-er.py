@@ -173,8 +173,10 @@ def render_complete(d: dict):
     delta_str = f"{delta:+.1f}pp" if delta else ""
     delta_col = GREEN if delta >= 0 else YELLOW if delta > -5 else RED
 
-    crit_items = len(d.get("critical_recommendations", []))
-    high_items = len([r for r in d.get("recommendations", []) if r.get("priority") == "HIGH"])
+    consensus = d.get("consensus_recommendations", {})
+    crit_items = len(consensus.get("critical", []))
+    high_items = len(consensus.get("high", []))
+    review_items = len(consensus.get("review", []))
     fc_col = score_color(int(final))
 
     print()
@@ -182,6 +184,7 @@ def render_complete(d: dict):
           f"{delta_col}({delta_str}){RESET}  {bar(int(final))}")
     print(f"  Critical items:   {RED if crit_items else DIM}{crit_items}{RESET}")
     print(f"  High-priority:    {YELLOW if high_items else DIM}{high_items}{RESET}")
+    print(f"  To review:        {DIM}{review_items}{RESET}")
 
 
 def render_scrum_result(d: dict):
@@ -194,7 +197,7 @@ def render_scrum_result(d: dict):
         print(f"  {DIM}{note}…{RESET}")
     for item in items[:3]:
         title    = (item.get("title") or item.get("action") or "?")[:70]
-        priority = item.get("priority", "")
+        priority = (item.get("priority") or "").upper()
         effort   = item.get("effort", "")
         pcol = RED if priority == "CRITICAL" else YELLOW if priority == "HIGH" else DIM
         print(f"    {pcol}[{priority}]{RESET} {title}  {DIM}{effort}{RESET}")
