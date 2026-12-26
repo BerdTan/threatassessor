@@ -23,6 +23,16 @@ from chatbot.api.streaming import SSEStream, ProgressTracker
 from chatbot.config import get_settings as _get_cfg
 
 
+def _gap_text(gap: dict) -> str:
+    """One line for a critic gap. Red Team gaps have no description: they name a bypass and a control."""
+    if gap.get("description"):
+        return str(gap["description"])
+    bypass, control = gap.get("bypass_technique"), gap.get("control")
+    if bypass and control:
+        return f"{control}: {bypass}"
+    return str(bypass or control or gap.get("recommendation") or "")
+
+
 def _report_base_dir() -> Path:
     """Return the configured reports base directory."""
     cfg = _get_cfg().system.report_dir
@@ -669,7 +679,7 @@ async def expert_review_with_progress(
 
         def _critic_sse(critic_stage: str, vr) -> str:
             top_gaps = [
-                {"severity": g.get("severity", ""), "description": g.get("description", "")[:120]}
+                {"severity": g.get("severity", ""), "description": _gap_text(g)[:120]}
                 for g in (vr.gaps or [])[:3]
             ]
             return SSEStream.format_sse("critic_result", {
