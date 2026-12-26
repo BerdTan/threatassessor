@@ -16,6 +16,11 @@ Read this file at the start of every session. After any significant decision abo
 
 **Rejected:** Claude for Red Team and Blackhat (safety filters can decline attack-style requests); making Claude the default before a comparison with Qwen4.
 
+**Extended the same day (author: Claude for both the ScrumMaster and the orchestrator):**
+- The dashboard expert review ignored `AGENT_MODEL_SCRUM_MASTER` and `AGENT_MODEL_MOE`. Callers that name no model now get the `AGENT_MODEL_*` settings.
+- The orchestrator's model was also handed to every critic with no setting of its own, Blackhat included. With per-agent models it is now the orchestrator's alone.
+- The combined review now falls back like the ScrumMaster (`generate_or_default`), and the swap is listed in `mode_tradeoffs`.
+
 **Not tested:** no call to Anthropic was made. Tests use a local stand-in for the API.
 
 ---

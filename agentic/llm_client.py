@@ -224,6 +224,20 @@ def _refuse_check(response, model: str) -> None:
 _NO_SAMPLING = re.compile(r"claude-(?:(?:fable|mythos)-\d|opus-(?:4-[78]|[5-9])(?!\d)|(?:sonnet|haiku)-[5-9](?!\d))")
 
 
+def generate_or_default(client, model: Optional[str], **kwargs):
+    """client.generate on the named model. If it fails or declines, the default model answers,
+    and the response says which model was asked for and why it was replaced."""
+    try:
+        return client.generate(model=model, **kwargs)
+    except Exception as exc:
+        if not model:
+            raise
+        logger.warning("%s gave no answer (%s), using the default model", model, type(exc).__name__)
+        response = client.generate(model=None, **kwargs)
+        response.requested_model, response.fallback_reason = model, type(exc).__name__
+        return response
+
+
 def _was_truncated(response) -> bool:
     try:
         return response.choices[0].finish_reason == "length"

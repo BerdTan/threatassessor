@@ -227,21 +227,15 @@ class ScrumMasterCritic:
     def _ask(self, prompt: str, system_message: str):
         """One call on the ScrumMaster's model. If that model fails or declines, answer on the
         default model and record it for the synthesis note."""
-        from agentic.llm_client import LLMClient
+        from agentic.llm_client import LLMClient, generate_or_default
 
-        client = LLMClient()
-        try:
-            return client.generate(prompt=prompt, system_message=system_message, model=self.model)
-        except Exception as exc:
-            if not self.model:
-                raise
-            logger.warning("ScrumMaster: %s gave no answer (%s), using the default model",
-                           self.model, type(exc).__name__)
-            response = client.generate(prompt=prompt, system_message=system_message)
-            note = f"asked for {self.model}, answered by {response.model}: {type(exc).__name__}"
+        response = generate_or_default(LLMClient(), self.model, prompt=prompt, system_message=system_message)
+        asked = getattr(response, "requested_model", "")
+        if isinstance(asked, str) and asked:
+            note = f"asked for {asked}, answered by {response.model}: {response.fallback_reason}"
             if note not in self._own_fallbacks:
                 self._own_fallbacks.append(note)
-            return response
+        return response
 
     def _reset_perf(self) -> None:
         self._perf_acc = {"llm_calls": 0, "llm_tokens": 0, "llm_cost_usd": 0.0,

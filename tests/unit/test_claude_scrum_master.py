@@ -112,3 +112,72 @@ def test_retriggered_critics_do_not_take_the_scrum_masters_model(monkeypatch):
     ScrumMasterCritic(model=SONNET)._retrigger_critics(
         ["architect"], "dir", [], SimpleNamespace(base_confidence=90.0))
     assert built == {"model": None, "agent_models": None}
+
+
+@pytest.fixture
+def both_on_claude(monkeypatch):
+    from chatbot.harness import controller
+    configured = {"scrum_master": SONNET, "moe_orchestrator": SONNET}
+
+    class Guardian:
+        def get_model(self, name):
+            return configured.get(name)
+
+        def models_dict(self, names=None):
+            return {n: configured[n] for n in names or configured if n in configured}
+
+    monkeypatch.setattr(controller, "HarnessModelGuardian", Guardian)
+
+
+@pytest.mark.parametrize("how", ["dashboard", "harness"])
+def test_orchestrator_on_claude_leaves_the_critics_alone(both_on_claude, how):
+    from chatbot.modules.agents.orchestrators.moe_orchestrator import MoEOrchestrator
+    if how == "dashboard":
+        orch = MoEOrchestrator()
+    else:
+        orch = MoEOrchestrator(model=SONNET, agent_models={"moe_orchestrator": SONNET})
+    assert orch.model == SONNET
+    for critic in (orch.architect, orch.tester, orch.red_team, orch.purple_team):
+        assert critic.model != SONNET
+    assert orch._broadcast_model is None
+
+
+def test_one_model_named_by_the_caller_still_reaches_every_critic(both_on_claude):
+    from chatbot.modules.agents.orchestrators.moe_orchestrator import MoEOrchestrator
+    orch = MoEOrchestrator(model="openai/some-model")
+    assert orch.red_team.model == "openai/some-model"
+
+
+def test_dashboard_scrum_master_takes_the_setting(both_on_claude, monkeypatch, tmp_path):
+    from chatbot.harness.stages import ScrumMasterStage
+    from chatbot.modules.agents.critics import scrum_master_critic
+    built = {}
+
+    class Critic:
+        def __init__(self, model=None):
+            built["model"] = model
+
+        def run(self, **kwargs):
+            raise RuntimeError("stop here")
+
+    monkeypatch.setattr(scrum_master_critic, "ScrumMasterCritic", Critic)
+    try:
+        ScrumMasterStage()._logic({"moe_result": object(), "report_dir": str(tmp_path), "ground_truth": {}})
+    except RuntimeError:
+        pass
+    assert built["model"] == SONNET
+
+
+def test_combined_review_answered_elsewhere_is_named(monkeypatch):
+    from chatbot.modules.agents.orchestrators.moe_orchestrator import MoEOrchestrator
+    orch = MoEOrchestrator(model=SONNET, agent_models={"moe_orchestrator": SONNET})
+
+    def synthesize(*args, **kwargs):
+        reply = llm_client.generate_or_default(_Client(), SONNET, prompt="p")
+        orch._note_fallback(reply)
+        return {"critical": []}
+
+    monkeypatch.setattr(orch, "_llm_synthesize", synthesize)
+    tradeoffs = []
+    orch._synthesize_consensus({}, None, None, None, mode_tradeoffs=tradeoffs)
+    assert tradeoffs == [f"Combined review: asked for {SONNET}, answered by default-model (LLMRefusalError)."]

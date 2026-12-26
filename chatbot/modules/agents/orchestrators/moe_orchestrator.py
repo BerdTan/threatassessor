@@ -50,7 +50,7 @@ from chatbot.modules.agent_framework import CritiqueScore, failed_critique
 from chatbot.modules.review_coverage import failure_reason, has_key, recovery_models, review_coverage
 from chatbot.modules.base_agent import BaseAgent
 from chatbot.modules.prompt_safety import sanitise_arch_name
-from agentic.llm_client import LLMClient
+from agentic.llm_client import LLMClient, generate_or_default
 
 logger = logging.getLogger(__name__)
 
@@ -447,16 +447,25 @@ class MoEOrchestrator:
                 Keys: "architect", "tester", "red_team", "purple_team", "blackhat",
                       "moe_orchestrator". Takes precedence over `model`.
         """
-        self.model = model
+        # A caller that names nothing gets the AGENT_MODEL_* settings, on every path
+        if agent_models is None and model is None:
+            from chatbot.harness.controller import HarnessModelGuardian
+            agent_models = HarnessModelGuardian().models_dict(
+                ["architect", "tester", "red_team", "purple_team", "blackhat", "moe_orchestrator"])
+        # With per-agent models, `model` is the orchestrator's alone: critics must not inherit it
+        broadcast = model if not agent_models else None
+        self._broadcast_model = broadcast
+        self.model = model or (agent_models or {}).get("moe_orchestrator")
         self.agent_models = agent_models or {}
         self.progress_callback = progress_callback
         self._synth_perf: Dict = {}  # accumulated perf for orchestrator LLM calls
+        self._own_fallbacks: List[str] = []  # calls the default model answered instead of self.model
 
         # Build per-critic model dict:
         # agent_models wins; fall back to broadcast `model` for backward compat.
         _per_critic: Dict[str, str] = {}
         for key in ["architect", "tester", "red_team", "purple_team"]:
-            m = self.agent_models.get(key) or model
+            m = self.agent_models.get(key) or broadcast
             if m:
                 _per_critic[key] = m
 
@@ -465,10 +474,10 @@ class MoEOrchestrator:
             blocked=blocked_agents or [],
             models=_per_critic,
         )
-        self.architect   = _critics.get("architect")   or EnhancedArchitectCritic(model=_per_critic.get("architect") or model)
-        self.tester      = _critics.get("tester")      or TesterCritic(model=_per_critic.get("tester") or model)
-        self.red_team    = _critics.get("red_team")    or RedTeamerCritic(model=_per_critic.get("red_team") or model)
-        self.purple_team = _critics.get("purple_team") or PurpleTeamerCritic(model=_per_critic.get("purple_team") or model)
+        self.architect   = _critics.get("architect")   or EnhancedArchitectCritic(model=_per_critic.get("architect") or broadcast)
+        self.tester      = _critics.get("tester")      or TesterCritic(model=_per_critic.get("tester") or broadcast)
+        self.red_team    = _critics.get("red_team")    or RedTeamerCritic(model=_per_critic.get("red_team") or broadcast)
+        self.purple_team = _critics.get("purple_team") or PurpleTeamerCritic(model=_per_critic.get("purple_team") or broadcast)
 
         logger.info("MoEOrchestrator initialized with 4 validation experts (2A/2B/2C/2D) + Blackhat (2E)")
 
@@ -704,7 +713,7 @@ class MoEOrchestrator:
         if _bh_enabled:
             logger.info("MoE Pipeline: Layer 2E — Running Blackhat (has all prior critic context — supreme critic)...")
             try:
-                _bh_model = self.agent_models.get("blackhat") or self.model
+                _bh_model = self.agent_models.get("blackhat") or self._broadcast_model
                 blackhat_critic = _DEFAULT_REGISTRY.get("blackhat", model=_bh_model)
                 if blackhat_critic is None:
                     from chatbot.modules.agents.critics.blackhat_critic import BlackhatCritic
@@ -1552,6 +1561,7 @@ class MoEOrchestrator:
 
         Falls back to simple gap-union if the LLM call fails.
         """
+        self._own_fallbacks = []
         synthesis = self._llm_synthesize(
             ground_truth, architect, tester, red_team,
             architect_raw, tester_raw, red_team_raw,
@@ -1568,6 +1578,8 @@ class MoEOrchestrator:
                     purple_team_result=purple_team_result,
                     blackhat_result=blackhat_result,
                 )
+            if mode_tradeoffs is not None:   # the caller's list: shown with the combined review
+                mode_tradeoffs.extend(self._own_fallbacks)
             return synthesis
 
         # ---- fallback: union of all gaps, no consensus scoring ----
@@ -1977,13 +1989,14 @@ RULES:
             from chatbot.config import get_settings as _gs_synth
             _synth_cfg = _gs_synth().moe
             llm = LLMClient()
-            response = llm.generate(
+            response = generate_or_default(
+                llm, self.model or None,
                 prompt=prompt.strip(),
                 system_message=_ORCHESTRATOR_SYSTEM,
                 temperature=_synth_cfg.temperature_synthesis,
                 max_tokens=_synth_cfg.max_tokens_synthesis,
-                model=self.model or None,
             )
+            self._note_fallback(response)
 
             # Accumulate perf for this synthesis call
             self._synth_perf["llm_calls"]    += 1
@@ -2078,6 +2091,14 @@ RULES:
         except Exception as e:
             logger.warning(f"Orchestrator: LLM synthesis exception: {e}")
             return None
+
+    def _note_fallback(self, response) -> None:
+        asked = getattr(response, "requested_model", "")
+        if isinstance(asked, str) and asked:
+            line = (f"Combined review: asked for {asked}, answered by {response.model} "
+                    f"({response.fallback_reason}).")
+            if line not in self._own_fallbacks:
+                self._own_fallbacks.append(line)
 
     def _resolve_technique_ids(self, text: str) -> str:
         """
@@ -2175,13 +2196,14 @@ Reply with only the JSON array, no other text.
             from chatbot.config import get_settings as _gs_refl
             _refl_temp = max(0.0, _gs_refl().moe.temperature_synthesis - 0.1)
             llm = LLMClient()
-            response = llm.generate(
+            response = generate_or_default(
+                llm, self.model or None,
                 prompt=prompt.strip(),
                 system_message="You are a rigorous security assessment quality reviewer. Return only valid JSON.",
                 temperature=_refl_temp,
                 max_tokens=2000,
-                model=self.model or None,
             )
+            self._note_fallback(response)
 
             # Accumulate perf for this reflection call
             self._synth_perf["llm_calls"]    += 1
