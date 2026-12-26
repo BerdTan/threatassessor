@@ -40,6 +40,13 @@ python3 .claude/skills/taprover/scripts/taprover.py --prove-docs report/stage_ma
 ```
 REFUTED if any stage runs ahead of the Bouncer (every earlier stage counts as able to spend). UNVERIFIABLE if the manifest has no Bouncer. Output reports `checked=N`; `checked=0` means no claim was found, not that the docs are proven. Limits: it matches the exact phrase ("before any" + "LLM") near a Bouncer or governance-gate mention, so a differently worded claim is invisible, and a document that quotes the phrase to discuss it is flagged. Write about the claim without repeating the phrase.
 
+## Report-vs-record checks (V-3, Entry 348)
+Does what a saved report says match what happened? Six checks over report folders: blank verdicts, a blank critic counted in the combined review, the model named, counts stated about `after.mmd` (recounted), empty sections, components that are on no attack path and not listed. Warn-only, edits nothing, no model; a check that cannot run says NOT_ASSESSED.
+```bash
+python3 .claude/skills/taprover/scripts/report_checks.py report --out report/_report_checks.json
+```
+Limits: it does not catch plausible but wrong judgement or unlisted threats. `model_named` compares two records written by the same pipeline, so a PASS there is weak.
+
 ## Catalog drift (Entry 261)
 The pipeline is pinned to `chatbot/data/enterprise-attack.json`; the latest ATT&CK bundle lives in `chatbot/data/attack_latest/` (gitignored). To prove against latest and separate catalog age from model error:
 ```bash

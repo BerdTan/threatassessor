@@ -452,6 +452,8 @@ class BlackhatCritic(CriticAgent):
         # Stamp perf telemetry onto the score
         raw_score.llm_calls     = getattr(response, 'calls', 1)
         raw_score.llm_tokens    = getattr(response, 'tokens_used',    0) or 0
+        raw_score.llm_prompt_tokens     = getattr(response, 'prompt_tokens',     0) or 0
+        raw_score.llm_completion_tokens = getattr(response, 'completion_tokens', 0) or 0
         raw_score.llm_cost_usd  = round(getattr(response, 'cost_usd',       0.0) or 0.0, 6)
         raw_score.llm_latency_s = round(getattr(response, 'latency_seconds',0.0) or 0.0, 3)
         raw_score.llm_model     = getattr(response, 'model', self.model or '') or ''

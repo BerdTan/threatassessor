@@ -696,7 +696,7 @@ def generate_technical_report(ground_truth: Dict) -> str:
     # ARC Framework Benchmark (if AI system)
     arc_gaps = ground_truth.get("arc_control_gaps")
     if arc_gaps and arch_type == "ai_system":
-        report += format_section_header("ARC Framework Control Benchmark", "🤖", 2)
+        report += format_section_header("ARC Framework Control Benchmark", "🤖", 3)   # inside the section above, so it is not empty
         report += "\n**AI/ML Control Coverage (ARC Framework - 88 Controls):**\n\n"
 
         overall_cov = arc_gaps.get("overall_coverage", 0)

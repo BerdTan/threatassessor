@@ -271,3 +271,33 @@ faults:
     find: "(kinds >= 2 or _random_case(value))"
     replace: "kinds >= 2"
     tests: [tests/unit/test_redact_gaps.py]
+  - name: report-check-blank-verdict
+    file: .claude/skills/taprover/scripts/report_checks.py
+    find: "if _blank(r) and not _says_failed(r)]"
+    replace: "if False]"
+    tests: [tests/unit/test_report_checks.py]
+  - name: report-check-blank-counted
+    file: .claude/skills/taprover/scripts/report_checks.py
+    find: "if _blank(review) and not _says_failed(entry):"
+    replace: "if False:"
+    tests: [tests/unit/test_report_checks.py]
+  - name: report-check-model-name
+    file: .claude/skills/taprover/scripts/report_checks.py
+    find: "if named != called:"
+    replace: "if False:"
+    tests: [tests/unit/test_report_checks.py]
+  - name: report-check-undercount
+    file: .claude/skills/taprover/scripts/report_checks.py
+    find: "if old != real and old in claimed:"
+    replace: "if False:"
+    tests: [tests/unit/test_report_checks.py]
+  - name: report-check-empty-section
+    file: .claude/skills/taprover/scripts/report_checks.py
+    find: "open_heading and len(match.group(1)) <= open_heading[0]"
+    replace: "False"
+    tests: [tests/unit/test_report_checks.py]
+  - name: report-check-off-path
+    file: .claude/skills/taprover/scripts/report_checks.py
+    find: "off = [n for n in nodes if n not in pathed]"
+    replace: "off = []"
+    tests: [tests/unit/test_report_checks.py]

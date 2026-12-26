@@ -4,6 +4,22 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 348 — Report-vs-record checks, and what they found in saved reports (2026-12-26)
+
+**Problem:** TA's own reports could say more than what happened, and nothing compared them (V-3).
+
+**Decided:** six warn-only checks in TAprover (`report_checks.py`; no engine imports, no model, edits no report), each with a planted fault in `regime_faults.yaml`. Also: the ScrumMaster note names critics that gave no answer; Red Team, Purple Team and Blackhat record prompt and completion tokens; the empty recommendations heading in AI technical reports is fixed; TMAgent's default moves from Ultra (404 on two days) to Super VL.
+
+**Found over 88 saved report folders (FAIL / PASS / NOT_ASSESSED):** blank verdicts 10/21/57 (14 files); blank critic counted 9/20/59; model named 0/29/59; control undercount 8/18/62; empty section 15/73/0; component on no path and not listed 37/51/0. All 37 of the last are older reports without the "Components in no attack path" section. Some saved diagrams also carry broken node names (e.g. `|Remote`); the current parser reads the three tried (06, 17, 19) cleanly.
+
+**Why critics gave blank answers (V-4, 14 files):** 7 show completion tokens at or just under the output budget; 7 are Red Team files that never recorded completion tokens, so their cause is unknown. No saved review since PR #3 has a recorded failure reason yet.
+
+**Alternatives rejected:** editing or flagging inside the saved critic files (a record of what a model said stays as it was).
+
+**Not done:** re-running the blank critics (paid, MQ-1); Super VL's review quality is not benched, and 8 of its 12 saved answers, all before PR #3, were blank.
+
+---
+
 ### Entry 347 — Review of PR #3: keys, leftover verdicts, export fields (2026-12-25)
 
 **Problem:** a code review of PR #3 found eight faults. A backup call to a provider with no key could carry another provider's key. The dashboard Overview, exported report, live card, synthesis prompt and benchmark script still showed a failed critic as a verdict. A failed Tester could be re-rated by gap filtering. The export's `confidence` did not match its schema.
