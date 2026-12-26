@@ -116,6 +116,12 @@ tested_models:
     status: "partial"        # paid; probe only (valid 2/2, 5-6 s), but author-approved 2026-12-19 as the strongest rung. Quality not benched.
     provider: "anthropic"
     notes: "Strong rung for adversarial critics and the SM verdict once RT-2 exists. Probe only."
+  claude_sonnet_56:
+    model_id: "anthropic/claude-sonnet-5-6"
+    status: "candidate"      # paid; not probed or benched. Opt-in for the ScrumMaster with AGENT_MODEL_SCRUM_MASTER (Entry 352).
+    provider: "anthropic"
+    min_output_tokens: 16000  # thinking is always on and counts toward the budget. A ceiling, not a spend.
+    notes: "Takes no temperature, top_p or top_k; llm_client drops them. A refusal is raised as LLMRefusalError."
   # Excluded: glm (author decision 2026-12-19, not pursued), glm (timeout/fallback), ox_alpha (timeout), gemma-4-31b (quality issues), minimax (no longer free)
 
 # ── Brain labeller models (AGENT_MODEL_TATB_LABELLER — not critic routing) ───

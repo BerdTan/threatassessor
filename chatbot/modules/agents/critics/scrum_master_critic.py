@@ -220,8 +220,28 @@ class ScrumMasterCritic:
 
     def __init__(self, model: Optional[str] = None):
         self.model = model  # None → env-var default in LLMClient
+        self._own_fallbacks: List[str] = []       # calls the default model answered instead of self.model
         self._agent_models: Dict[str, str] = {}  # injected by ScrumMasterStage for re-trigger path
         self._perf_acc: Dict = {}  # accumulated LLM telemetry for this run
+
+    def _ask(self, prompt: str, system_message: str):
+        """One call on the ScrumMaster's model. If that model fails or declines, answer on the
+        default model and record it for the synthesis note."""
+        from agentic.llm_client import LLMClient
+
+        client = LLMClient()
+        try:
+            return client.generate(prompt=prompt, system_message=system_message, model=self.model)
+        except Exception as exc:
+            if not self.model:
+                raise
+            logger.warning("ScrumMaster: %s gave no answer (%s), using the default model",
+                           self.model, type(exc).__name__)
+            response = client.generate(prompt=prompt, system_message=system_message)
+            note = f"asked for {self.model}, answered by {response.model}: {type(exc).__name__}"
+            if note not in self._own_fallbacks:
+                self._own_fallbacks.append(note)
+            return response
 
     def _reset_perf(self) -> None:
         self._perf_acc = {"llm_calls": 0, "llm_tokens": 0, "llm_cost_usd": 0.0,
@@ -251,6 +271,7 @@ class ScrumMasterCritic:
 
         _run_start = _time.time()
         self._reset_perf()
+        self._own_fallbacks = []
         # A critic that gave no answer is named in the note: nothing here speaks for it.
         self._not_assessed = [
             name for name, attr in _CRITIC_RESULT_ATTRS.items()
@@ -620,10 +641,8 @@ class ScrumMasterCritic:
 
         proposals_by_index: Dict[int, str] = {}
         try:
-            from agentic.llm_client import LLMClient
             import re
-            client = LLMClient()
-            response = client.generate(prompt=prompt, system_message="You are a security architecture advisor. Return only valid JSON.", model=self.model)
+            response = self._ask(prompt, "You are a security architecture advisor. Return only valid JSON.")
             self._accum_perf(response)
             content = response.content if hasattr(response, "content") else str(response)
             json_match = re.search(r'\[.*\]', content, re.DOTALL)
@@ -696,7 +715,7 @@ class ScrumMasterCritic:
         """Calls MoEOrchestrator.run_targeted — loads saved results for others."""
         from chatbot.modules.agents.orchestrators.moe_orchestrator import MoEOrchestrator
         orchestrator = MoEOrchestrator(
-            model=self.model,
+            model=None,   # the ScrumMaster's model is its own: critics keep theirs
             agent_models=self._agent_models if self._agent_models else None,
         )
         return orchestrator.run_targeted(
@@ -995,10 +1014,8 @@ class ScrumMasterCritic:
         )
 
         try:
-            from agentic.llm_client import LLMClient
             import re
-            client = LLMClient()
-            response = client.generate(prompt=prompt, system_message="You are a security prioritisation expert. Return only valid JSON.", model=self.model)
+            response = self._ask(prompt, "You are a security prioritisation expert. Return only valid JSON.")
             self._accum_perf(response)
             response = response.content if hasattr(response, "content") else str(response)
             json_match = re.search(r'\[.*?\]', response, re.DOTALL)
@@ -1472,6 +1489,10 @@ class ScrumMasterCritic:
         swapped = getattr(self, "_substituted", [])
         if swapped:
             gap += f"Answered by a different model than the one asked for: {', '.join(swapped)}. "
+
+        own = getattr(self, "_own_fallbacks", [])
+        if own:
+            gap += f"The ScrumMaster's own model did not answer every call: {'; '.join(own)}. "
 
         if redesign:
             # Clarify: n_unresolvable is a subset of n_found, not additive

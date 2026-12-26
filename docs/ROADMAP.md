@@ -10,6 +10,7 @@ Status: `todo`, `doing`, `review` (blog draft under the author's read: recall li
 ## Critic quality loose ends (added 2026-12-26; author leaning: close these before the next build)
 - [V-4] doing | Why critics fail. The 14 blank files were re-run on 2026-12-26 (Entry 350): all 14 answered on Qwen4, none failed, output up to 14k tokens. Why the old ones were blank is not shown. Left: tally the recorded failure reasons when a run fails | .claude/skills/taprover/scripts/report_checks.py | needs: — | why: cap
 - [CF-2] todo | Two starting points for confidence: the harness uses the engine's own (CF-1 fixed, Entry 351), the dashboard expert-review path passes 99.5. Pick one | chatbot/api/routes/streaming.py | needs: — | why: cap
+- [CL-1] todo | Compare Claude Sonnet 5.6 with Qwen4 on 3 architectures, for the ScrumMaster and for the combined review, before either becomes a default (Entry 352). Paid: ask first | policies/model_routing.yaml | needs: — | why: cap
 - [V-5] todo | Old saved reports: decide whether to regenerate (no model) the 37 without the off-path section, the 15 with empty headings and those with broken node names, then run the checks again | report/ | needs: — | why: cap
 
 ## Next build: ManagedAgentHarness (gates AgentBench and flywheel)
