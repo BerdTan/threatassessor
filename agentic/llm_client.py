@@ -426,7 +426,8 @@ class LLMClient:
             config = self._get_config(provider)
 
         effective_model = model or PROVIDER_MODELS.get(provider, {}).get(quality, "")
-        if max_tokens >= _FLOOR_APPLIES_FROM:
+        # A Claude model that always thinks spends a short budget on thinking, so its floor applies to any call
+        if max_tokens >= _FLOOR_APPLIES_FROM or _NO_SAMPLING.search(effective_model or ""):
             max_tokens = max(max_tokens, _output_floor(effective_model))
 
         # When the caller passes an explicit model whose prefix belongs to a different
