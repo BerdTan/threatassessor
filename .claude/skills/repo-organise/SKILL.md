@@ -90,6 +90,16 @@ Classification rules — propose action for each run:
 
 Always show a proposed action table before touching anything.
 
+## Check 6 — git branches
+
+```bash
+git fetch --prune
+python3 .claude/skills/repo-organise/scripts/branch_check.py
+```
+
+MERGED branches are finished: propose deleting them, local and on origin. STALE branches have work
+that never reached master: name them and ask whether to merge or drop. Never delete without approval.
+
 ## Output Format
 
 Present findings as a table:
