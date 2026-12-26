@@ -133,7 +133,8 @@ ee5a6cbd117596e4c500510477c84416a60b508ef87b566a3e4b343e20853da5  .claude/skills
 d9cac88f01fa63f12cde09523e37f75feb281f4903e92300a50a3454f50f0924  .claude/skills/recall/scripts/recall.py
 5f7d519d1e27aac8ef0d46ef21d01b1cd229d71511ea2582bfcb97fda1b51664  .claude/skills/regen-reports/SKILL.md
 78a2d9addafc882a73530ef7a1b5d41412a935826d33bbce3ed7188822d01798  .claude/skills/regen-reports/scripts/regen-reports.py
-b703635e0164a1887e72df19a6ae5353a94633d3cd5cee2097f2315f0ff6d5dd  .claude/skills/repo-organise/SKILL.md
+96ae29bf6279d4912be41c705f183d9a41cb8dcd7133ca18d3d25cb7d8779b12  .claude/skills/repo-organise/SKILL.md
+2d4abb57c1530c039c2f7b66d718684fd948a15a95cce80dd8dca2277d5d91c3  .claude/skills/repo-organise/scripts/branch_check.py
 6122bc1abf2cd8dcea8352aefc2c9f14d2eea1e783e53b00bd16d9b893b16b4a  .claude/skills/report-prune/SKILL.md
 701e36ad0fe5622d602d420ea37a21fe49c139e866f42f2e3132a81890c06ac8  .claude/skills/report-prune/scripts/report_prune.py
 37d57939eecf4a454a8e1a97319a6cebd773f0fa887615decd5ee75fff7765a8  .claude/skills/rerun-corpus/SKILL.md
@@ -146,7 +147,7 @@ d152b8b3cfdacf324573559fb482871733b2d6949949de465087337b90e4172d  .claude/skills
 4a2b61ca31025204acd735726b3b5e408f975345e9f0c7c58ccbb8fd50f8edf4  .claude/skills/run-er/scripts/run-er.py
 805c57d2a8fe11ca3b313d5655a488d99a88c17036eae5bd00f8639df62281e5  .claude/skills/secret-scrub/SKILL.md
 bed29ecc704a2ddd7e6eb5f4844ca31e8f7c10e4a5d54bdf5245c5082c097abc  .claude/skills/secret-scrub/scripts/secret_scrub.py
-c0981ae3ed37d0a8aeb16ae43c49d73013566de6a346a2d3b0084f43515260bd  .claude/skills/session-cleanup/SKILL.md
+3e80aaf53ca29441f233734948b713b147cefe81c01d974d377ffc3476790a3d  .claude/skills/session-cleanup/SKILL.md
 10e9ffdf8efd4a83cd77286afa53b58d16f30e00c4b5db43992ece6e2bf3f487  .claude/skills/skill-audit/SKILL.md
 b271426fefa86fe132af477127e3beff4286e93339ef08279893d067ebf378a6  .claude/skills/skill-audit/scripts/skill-audit.py
 52c2854c5bb84280563f801acec62b2624d16a801b16c2e4154aa79aa930df5c  .claude/skills/skill-stress-test/SKILL.md

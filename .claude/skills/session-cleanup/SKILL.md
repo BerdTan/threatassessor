@@ -142,6 +142,17 @@ These pre-date the MEMORY.md index system. Their content has been absorbed into 
 
 ---
 
+### 2e — git branches (finished or left dangling)
+
+```bash
+git fetch --prune
+python3 .claude/skills/repo-organise/scripts/branch_check.py
+```
+
+Add one row per MERGED (propose delete, local and origin) and STALE (ask: merge or drop) branch.
+
+---
+
 ## Phase 3 — Combined Findings Table
 
 Output a single unified table:
