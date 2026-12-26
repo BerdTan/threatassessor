@@ -22,6 +22,7 @@ Usage:
 
 import logging
 import os
+import re
 import time
 from pathlib import Path
 from typing import Optional, Dict, Any, List, Literal
@@ -179,6 +180,8 @@ class LLMResponse:
     truncated: bool = False        # the model stopped because it hit max_tokens: the answer is incomplete
     max_tokens: int = 0            # the output budget actually sent
     calls: int = 1                 # requests made for this answer (2 after a cut-off retry)
+    requested_model: str = ""      # set only when another model or provider answered instead
+    fallback_reason: str = ""      # error class names from the failed attempt, never its message
     metadata: Dict[str, Any] = field(default_factory=dict)
 
 
@@ -574,8 +577,19 @@ class LLMClient:
                     logger.info(f"LLM call successful: {len(content)} chars, "
                               f"{tokens_used} tokens, ${cost_usd:.4f}, {latency:.2f}s")
 
+                    # A model other than the one asked for answered: say so on the response
+                    asked, why = "", ""
+                    if attempt_provider != provider or attempt_model != models_to_try[0]:
+                        asked = models_to_try[0]
+                        names = [n for n in re.findall(r"\b\w+(?:Error|Exception|Timeout)\b", str(last_error))
+                                 if n != "RuntimeError"]
+                        why = names[0] if names else type(last_error).__name__
+                        logger.warning("Asked for %s, answered by %s (%s)", asked, attempt_model, why)
+
                     return LLMResponse(
                         content=content,
+                        requested_model=asked,
+                        fallback_reason=why,
                         provider=attempt_provider,
                         model=attempt_model,
                         tokens_used=tokens_used,

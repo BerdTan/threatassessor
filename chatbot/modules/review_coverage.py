@@ -38,6 +38,14 @@ def coverage_line(coverage: Dict) -> str:
     return f"{coverage['reviewed']} of {coverage['total']} critics reviewed. Not assessed: {missed}."
 
 
+def mark_substitution(score, response) -> None:
+    """Record on a critic's score that a different model answered than the one asked for."""
+    asked = getattr(response, "requested_model", "")
+    if isinstance(asked, str) and asked:
+        score.recovered_by = response.model
+        score.first_failure = f"asked for {asked}: {response.fallback_reason or 'call failed'}"
+
+
 def recovery_line(coverage: Dict) -> str:
     """Which critics answered only on the backup model; "" when none did."""
     if not coverage.get("recovered"):

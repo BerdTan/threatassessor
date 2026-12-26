@@ -4,6 +4,22 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 350 — A model that answers in place of another is named (2026-12-26)
+
+**Problem:** the Hetzner key was rejected and every critic call went to a free OpenRouter model. The review looked normal; only `llm_model` in the saved file showed it. On one diagram the free model rated the Red Team defence acceptable (62) where Qwen4 rated it critical (98), one run each.
+
+**Decided:** the fallback stays. `LLMResponse` carries `requested_model` and `fallback_reason` (error class names only). The critics copy them into `recovered_by` and `first_failure`, which reports already print, and the ScrumMaster note names the critics concerned.
+
+**Rejected:** switching the fallback off for critics (an outage would leave no review at all).
+
+**Also done:** the 14 blank critic files were re-run on Qwen4 and the 9 combined reviews rebuilt (originals in `archive/report_backup_2026-12-26/`). All 14 answered. The blank-verdict and blank-counted checks went from 10 and 9 folders to 0.
+
+**Found, not fixed (CF-1):** the harness passes confidence as a fraction, so combined reviews drop to the 50% floor. The rebuilt folders used the configured base of 99.5, as the dashboard path does, so their confidence is not comparable with the old 50.
+
+**Not covered:** the ScrumMaster's and combined review's own model calls do not record a substitution.
+
+---
+
 ### Entry 349 — The TATB labeller could not label: fixed, and both models changed (2026-12-26)
 
 **Problem:** The live labeller was Nemotron 3.5 Lightning with Nemotron Ultra as fallback. On the four answer-key diagrams Lightning failed 4 of 4 at the 400-token cap, and Ultra returns 404. Three causes: the cap left reasoning models no room to answer; the parser took the first JSON-shaped text, which could be the prompt's own example repeated back; and IDs were checked for shape only, so invented ones (`T1021.17`) passed.

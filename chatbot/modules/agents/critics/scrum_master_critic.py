@@ -257,6 +257,13 @@ class ScrumMasterCritic:
             if getattr(getattr(moe_result, attr, None), "validation_status", None) == "ERROR"
         ]
 
+        # A critic answered by a model other than the one asked for is named too.
+        self._substituted = [
+            f"{name} ({who})"
+            for name, attr in _CRITIC_RESULT_ATTRS.items()
+            if isinstance(who := getattr(getattr(moe_result, attr, None), "recovered_by", ""), str) and who
+        ]
+
         arch_name = moe_result.architecture_name
         initial_confidence = moe_result.final_confidence
         trajectory = [initial_confidence]
@@ -1462,6 +1469,9 @@ class ScrumMasterCritic:
         gap = (f"Incomplete review: no answer from {', '.join(missing)}, so nothing here speaks for "
                f"{'it' if len(missing) == 1 else 'them'}. ") if missing else ""
         label = "Engine confidence" if missing else "Confidence"
+        swapped = getattr(self, "_substituted", [])
+        if swapped:
+            gap += f"Answered by a different model than the one asked for: {', '.join(swapped)}. "
 
         if redesign:
             # Clarify: n_unresolvable is a subset of n_found, not additive
