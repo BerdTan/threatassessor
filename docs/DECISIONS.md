@@ -23,6 +23,8 @@ Read this file at the start of every session. After any significant decision abo
 
 **Not tested:** no call to Anthropic was made. Tests use a local stand-in for the API.
 
+**First real run (99_simple_clientsvr, 2026-12-26):** Claude wrote the combined review (2 calls, $0.138) and the ScrumMaster's proposals (1 call, $0.032); critics stayed on Qwen4. The contradiction check returned JSON that did not parse: it asks for 2000 tokens, below the 4000 from which the output floor applied, so thinking probably used most of them. The floor now applies to Sonnet 5.6 calls of any size. Not re-run.
+
 ---
 
 ### Entry 351 — The combined review read the engine's confidence as 0.78%, not 78% (2026-12-26)

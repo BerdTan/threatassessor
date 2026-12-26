@@ -181,3 +181,8 @@ def test_combined_review_answered_elsewhere_is_named(monkeypatch):
     tradeoffs = []
     orch._synthesize_consensus({}, None, None, None, mode_tradeoffs=tradeoffs)
     assert tradeoffs == [f"Combined review: asked for {SONNET}, answered by default-model (LLMRefusalError)."]
+
+
+def test_a_short_call_on_sonnet_still_gets_room_to_think(claude):
+    _client().generate("hi", model=SONNET, max_tokens=2000)
+    assert claude.seen[0]["max_tokens"] == 16000
