@@ -4,6 +4,18 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 351 — The combined review read the engine's confidence as 0.78%, not 78% (2026-12-26)
+
+**Problem:** the harness passes the engine's confidence as a fraction. The combined review expects a percentage, so the result fell to its 50% floor. 27 saved combined reviews with a fraction base all read exactly 50.
+
+**Decided (author):** start from the engine's own confidence, converted to a percentage, inside `run_pipeline` so every caller is covered. A missing or zero value uses the configured base.
+
+**Rejected:** using the configured 99.5 for the harness too, which ignores how sure the engine was.
+
+**Still open:** the dashboard expert-review path passes 99.5, so its numbers and the harness's start from different places. The 9 folders rebuilt today (Entry 350) used 99.5. Saved reports are not regenerated (V-5).
+
+---
+
 ### Entry 350 — A model that answers in place of another is named (2026-12-26)
 
 **Problem:** the Hetzner key was rejected and every critic call went to a free OpenRouter model. The review looked normal; only `llm_model` in the saved file showed it. On one diagram the free model rated the Red Team defence acceptable (62) where Qwen4 rated it critical (98), one run each.

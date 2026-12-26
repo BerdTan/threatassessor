@@ -521,7 +521,11 @@ class MoEOrchestrator:
         """
         from chatbot.config import get_settings as _gs
         _moe_cfg = _gs().moe
-        if base_confidence is None:
+        # The engine reports confidence as a fraction (0.78); everything below is a percentage.
+        # Unconverted, the result fell to the 50% floor whatever the critics said (Entry 351).
+        if base_confidence is not None and 0 < base_confidence <= 1:
+            base_confidence = round(base_confidence * 100, 4)
+        if not base_confidence:
             base_confidence = _moe_cfg.base_confidence
         if critic_mode is None:
             critic_mode = _moe_cfg.critic_mode
