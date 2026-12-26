@@ -10258,6 +10258,7 @@ class Dashboard {
         if (sm.action_plan && sm.action_plan.length) {
             const hasTiers = sm.action_plan.some(p => p.tier);
             const tierBorderCol = { immediate:'var(--secondary-color)', structural:'var(--danger-color)' };
+            var _smArchName = sm.architecture_name || '';   // var: the panel below reads it too
             const _smItem = (p, i) => {
                 const pc = tierBorderCol[p.tier] || prioCol[p.priority] || 'var(--text-tertiary)';
                 const confGain = p.confidence_gain !== undefined ? p.confidence_gain : null;
@@ -10272,7 +10273,6 @@ class Dashboard {
                     ? `<span style="font-size:0.68rem; font-weight:700; padding:1px 5px; border-radius:4px; margin-left:0.35rem;
                         background:var(--warning-color)15; color:var(--warning-color); border:1px solid var(--warning-color)44;">⚠ anti-pattern</span>`
                     : '';
-                const _smArchName = sm.architecture_name || '';
                 // source_controls and source_techniques anchor the ADR entry to
                 // specific findings so SM rerun diffs can mark it VERIFIED automatically.
                 const _gt = this.analysisData && this.analysisData.analysis;
