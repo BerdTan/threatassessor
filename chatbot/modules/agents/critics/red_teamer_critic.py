@@ -45,6 +45,7 @@ from pathlib import Path
 from chatbot.modules.agent_framework import CriticAgent, CritiqueScore, failed_critique
 from chatbot.modules.artifact_extractor import ArtifactSet, unpathed_note
 from chatbot.modules.prompt_safety import as_data
+from chatbot.modules.review_coverage import mark_substitution
 
 logger = logging.getLogger(__name__)
 
@@ -494,6 +495,7 @@ REMEMBER: Low score = hard to exploit = GOOD defense (we want this!)
         raw_score.llm_cost_usd  = round(getattr(response, 'cost_usd',       0.0) or 0.0, 6)
         raw_score.llm_latency_s = round(getattr(response, 'latency_seconds',0.0) or 0.0, 3)
         raw_score.llm_model     = getattr(response, 'model', self.model or '') or ''
+        mark_substitution(raw_score, response)
         raw_score.wall_clock_s  = round(_wall_elapsed, 3)
 
         # POST-PROCESSING VALIDATION (4 checks) - Red Team specific

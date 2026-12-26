@@ -22,6 +22,7 @@ from typing import Dict, List, Callable, Optional, Any
 
 from chatbot.modules.base_agent import BaseAgent, AgentResult
 from chatbot.modules.prompt_safety import sanitise_arch_name, sanitise_content
+from chatbot.modules.review_coverage import mark_substitution
 from agentic.llm_client import LLMClient
 
 logger = logging.getLogger(__name__)
@@ -275,6 +276,8 @@ class CriticAgent(BaseAgent):
                     self.model, self._fallback_active = _orig_model, False
                 if _fb_score.rating != "ERROR":
                     _fb_score.reasoning = f"[fallback model {_fb} used after {_eff_model} failed] " + (_fb_score.reasoning or "")
+                    _fb_score.recovered_by = _fb_score.llm_model or _fb
+                    _fb_score.first_failure = f"asked for {_eff_model}: no valid output"
                     return _fb_score
                 logger.warning(f"{self.role}: fallback {_fb} also failed")
             # TC-1: a failed critic must not look like a real score of 0. Mark it so the
@@ -317,6 +320,7 @@ class CriticAgent(BaseAgent):
             llm_model=_llm_model,
             wall_clock_s=round(_wall_elapsed, 3),
         )
+        mark_substitution(score, response)
 
         logger.info(
             f"{self.role}: Critique complete — Score: {score.score}/{score.max_score} ({score.rating}) "

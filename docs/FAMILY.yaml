@@ -40,7 +40,7 @@ branches:
 members:
   - {name: TAengine, branch: Assess, kind: engine, status: built, roadmap: [MX-*], needs: [TAsip, TAllm], soft: [TAllm],  # deterministic-only runs need no model
      skills: [rerun-corpus, regen-reports, qualify-corpus, quick-test, build-embeddings-cache, update-data, trim-data, arch-to-graph, mmd, threat-model, ta-assist, cost-estimate, codemap, add-provider]}
-  - {name: TAmoe, branch: Assess, kind: engine, status: built, roadmap: [PS-1, MQ-*], entries: [], needs: [TAengine, TAllm],
+  - {name: TAmoe, branch: Assess, kind: engine, status: built, roadmap: [PS-1, CF-*], entries: [], needs: [TAengine, TAllm],
      skills: [run-er, rerun-moe, summarise-er, review-unsure, adr-patch, critic-gym, critic-improve-loop, promptsmith, prompt-audit, model-audit, check-routing, check-model-routing]}
   - {name: TAbrain, branch: Assess, kind: engine, status: built, needs: [TAengine, TAchannel], soft: [TAengine],  # brain-only inference reads the stored brain, not the engine
     
