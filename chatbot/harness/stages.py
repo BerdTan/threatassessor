@@ -240,11 +240,16 @@ class ScrumMasterStage(PipelineStage):
         guardian = ctx.get("_model_guardian")
         model = guardian.get_model("scrum_master") if guardian else None
 
+        if guardian is None:   # dashboard expert review runs this stage without the harness
+            from chatbot.harness.controller import HarnessModelGuardian
+            guardian = HarnessModelGuardian()
+            model = guardian.get_model("scrum_master")
+
         sm = ScrumMasterCritic(model=model)
         # Expose per-critic models so ScrumMaster can thread them into re-triggered runs
         if guardian:
             sm._agent_models = guardian.models_dict(
-                ["architect", "tester", "red_team", "purple_team", "blackhat"]
+                ["architect", "tester", "red_team", "purple_team", "blackhat", "moe_orchestrator"]
             )
         sm_result = sm.run(
             moe_result=ctx["moe_result"],

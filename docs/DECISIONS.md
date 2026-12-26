@@ -4,6 +4,27 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 352 — Claude Sonnet 5.6 can be the ScrumMaster, opt-in (2026-12-26)
+
+**Problem:** the author has Claude API credits. Setting a Claude model for one role would have failed: TA sends `temperature`, which current Claude models reject (from the docs); thinking counts toward the output limit; a refusal would read as a blank answer.
+
+**Decided (author):** make TA ready for Sonnet 5.6 as ScrumMaster, switched on only by `AGENT_MODEL_SCRUM_MASTER`. `llm_client` drops `temperature`/`top_p`/`top_k` for those Claude ids, raises `LLMRefusalError` on a refusal, and prices calls that name their model. The model has a 16000 output floor. If the ScrumMaster's model fails or declines, the default model answers and the synthesis note says so.
+
+**Also fixed:** the ScrumMaster passed its own model to re-triggered critics. With no per-critic setting, every critic and the combined review would have moved to Claude.
+
+**What the ScrumMaster's model covers:** its two calls, the impediment resolutions and the action plan. The combined review is written by the MoE orchestrator (`AGENT_MODEL_MOE`), not by the ScrumMaster.
+
+**Rejected:** Claude for Red Team and Blackhat (safety filters can decline attack-style requests); making Claude the default before a comparison with Qwen4.
+
+**Extended the same day (author: Claude for both the ScrumMaster and the orchestrator):**
+- The dashboard expert review ignored `AGENT_MODEL_SCRUM_MASTER` and `AGENT_MODEL_MOE`. Callers that name no model now get the `AGENT_MODEL_*` settings.
+- The orchestrator's model was also handed to every critic with no setting of its own, Blackhat included. With per-agent models it is now the orchestrator's alone.
+- The combined review now falls back like the ScrumMaster (`generate_or_default`), and the swap is listed in `mode_tradeoffs`.
+
+**Not tested:** no call to Anthropic was made. Tests use a local stand-in for the API.
+
+---
+
 ### Entry 351 — The combined review read the engine's confidence as 0.78%, not 78% (2026-12-26)
 
 **Problem:** the harness passes the engine's confidence as a fraction. The combined review expects a percentage, so the result fell to its 50% floor. 27 saved combined reviews with a fraction base all read exactly 50.

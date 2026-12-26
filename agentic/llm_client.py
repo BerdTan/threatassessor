@@ -206,6 +206,38 @@ def _output_floor(model: str) -> int:
     return 0
 
 
+class LLMRefusalError(RuntimeError):
+    """The model declined the request: there is no answer to use."""
+
+
+def _refuse_check(response, model: str) -> None:
+    """Raise on a refusal, so it is retried or reported instead of read as a blank answer."""
+    try:
+        reason = response.choices[0].finish_reason
+    except (AttributeError, IndexError):
+        return
+    if reason == "refusal":
+        raise LLMRefusalError(f"LLMRefusalError: {model} declined the request")
+
+
+# Claude models that answer 400 to temperature, top_p or top_k. LiteLLM's drop_params does not know the newer ids.
+_NO_SAMPLING = re.compile(r"claude-(?:(?:fable|mythos)-\d|opus-(?:4-[78]|[5-9])(?!\d)|(?:sonnet|haiku)-[5-9](?!\d))")
+
+
+def generate_or_default(client, model: Optional[str], **kwargs):
+    """client.generate on the named model. If it fails or declines, the default model answers,
+    and the response says which model was asked for and why it was replaced."""
+    try:
+        return client.generate(model=model, **kwargs)
+    except Exception as exc:
+        if not model:
+            raise
+        logger.warning("%s gave no answer (%s), using the default model", model, type(exc).__name__)
+        response = client.generate(model=None, **kwargs)
+        response.requested_model, response.fallback_reason = model, type(exc).__name__
+        return response
+
+
 def _was_truncated(response) -> bool:
     try:
         return response.choices[0].finish_reason == "length"
@@ -458,12 +490,15 @@ class LLMClient:
             ], model=model, config=_foreign_config,
                temperature=temperature, max_tokens=max_tokens, **_foreign_extra)
             latency = time.time() - start_time
+            _refuse_check(_raw, model)
             _content = _raw.choices[0].message.content
             if _content is None:
                 _msg = _raw.choices[0].message
                 _content = getattr(_msg, 'reasoning_content', None) or getattr(_msg, 'reasoning', None) or ""
             _usage = _raw.usage if hasattr(_raw, 'usage') else None
             _tokens = _usage.total_tokens if _usage else 0
+            _cost, _known = _model_cost(model, getattr(_usage, 'prompt_tokens', 0) or 0,
+                                        getattr(_usage, 'completion_tokens', 0) or 0)
             return LLMResponse(
                 content=_content,
                 provider=provider,
@@ -471,7 +506,8 @@ class LLMClient:
                 tokens_used=_tokens,
                 prompt_tokens=getattr(_usage, 'prompt_tokens', 0) if _usage else 0,
                 completion_tokens=getattr(_usage, 'completion_tokens', 0) if _usage else 0,
-                cost_usd=0.0,
+                cost_usd=_cost,
+                cost_known=_known,
                 latency_seconds=latency,
                 truncated=_was_truncated(_raw),
                 max_tokens=max_tokens,
@@ -538,6 +574,7 @@ class LLMClient:
                         **kwargs
                     )
                     latency = time.time() - start_time
+                    _refuse_check(response, attempt_model)
 
                     # Extract response
                     content = response.choices[0].message.content
@@ -825,6 +862,10 @@ Be critical but constructive."""
             for _k in ("tools", "functions", "response_format", "extra_body", "metadata", "tool_choice", "stop", "user", "prompt"):
                 if _k in kwargs:
                     kwargs[_k], _ = redact_obj(kwargs[_k])
+
+        if _NO_SAMPLING.search(model or ""):
+            for _k in ("temperature", "top_p", "top_k"):
+                kwargs.pop(_k, None)
 
         return litellm.completion(
             model=model,
