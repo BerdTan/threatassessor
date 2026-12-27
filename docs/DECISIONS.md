@@ -4,6 +4,20 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 356 — Architecture-review heatmap, per component (2026-12-27)
+
+**Problem:** the engine matches control names across the whole diagram, so one MFA box counts for everything.
+
+**Decided (author):** show, for each component, which protections its type needs, which are on every route from each outside actor, and which anti-patterns follow. Join TAfamily as TAarheatmap.
+
+**Built:** four states (present, bypass, not drawn, stated absent); actors: internet, vendor, remote, insider. Deterministic and read-only, so no score or verdict changes. Principles 3 and 4: computed, and "not drawn" is kept apart from "missing".
+
+**Limits:** reads labels and arrows only; an arrow is taken as reach, including monitoring arrows; component type and actor are guessed from words; not yet measured against an answer key.
+
+**Rejected:** a model judging each cell (not repeatable, costs per run); folding it into the confidence score before it is measured.
+
+---
+
 ### Entry 355 — No authentication means redesign; layer headings are not segmentation (2026-12-27)
 
 **Problem:** `21_agentic_ai_system` shows no authentication anywhere and scored 55, above the redesign line. Its "Frontend Layer" and "Data Layer" headings counted as network segmentation, and its "LLM API Gateway" as an API gateway.
