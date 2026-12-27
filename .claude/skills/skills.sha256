@@ -187,7 +187,7 @@ a9556cbbfb30e927b8fc1fa6b2c1bb7ac0b6dc6fab1089ac070fbdfbdc29eb18  .claude/skills
 53f406bee97180e3b72135563c4fd481af6a5904cecf8cb3be0106540f9b86e9  .claude/skills/tatb-loop/SKILL.md
 2f209b0ff191cedac14b474d98c9ad65e9788f5b810c61a4a9d501860a419da2  .claude/skills/tatb-loop/scripts/tatb-loop.py
 edbc0fb662add133cea8acc1a416cb09b9fb8185b9b9842bf9d2116fb9d22e4b  .claude/skills/tatb-score/SKILL.md
-57f5d941952030ea17bba90828dcde429878f7090e5094ca254d65e3e947ffcc  .claude/skills/tatb-score/scripts/tatb-score.py
+531a9bf644fc65e49fcf6169c9894397eff331d36ff84e0443648ad708e8bba1  .claude/skills/tatb-score/scripts/tatb-score.py
 9c9cb29353a58c14ae6fdd23c147f365d007a8f021e897ae891209e01ec058d2  .claude/skills/threat-model/SKILL.md
 92a3197b79eb71ccef032f52e1e971238713060251b046893dbf25e65c844e86  .claude/skills/threat-model/scripts/tmbench-check.py
 81b92b651914dbf1eff6b695ff111be957a9adb75447beefbaf58c08856ecece  .claude/skills/threat-model/spec/threatmodel.md

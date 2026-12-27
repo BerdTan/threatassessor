@@ -1,13 +1,17 @@
 """FW-J: the integrity check must reject what cannot be true, and must not
 call a report it cannot fault "good"."""
 import copy
+import importlib.util
+from pathlib import Path
 
-from chatbot.modules.report_integrity import check
+import pytest
+
+from chatbot.modules.report_integrity import check, unexplained_mitigations
 
 CLEAN = {
     "metadata": {"parsed_nodes": {"A": {}, "B": {}}, "parsed_edges": [{"source": "A", "target": "B"}]},
     "expected_attack_paths": [{"id": "AP-1", "path": ["A", "B"], "techniques": ["T1190"]}],
-    "control_recommendations": [{"techniques": ["T1190"], "mitigations": ["M1050"], "attack_paths": [0]}],
+    "control_recommendations": [{"control": "waf", "techniques": ["T1190"], "mitigations": ["M1050"], "attack_paths": [0]}],
 }
 
 
@@ -71,3 +75,28 @@ def test_reference_to_a_missing_path_is_rejected():
 def test_unbacked_controls_are_doubtful():
     r = _with(lambda g: g["control_recommendations"][0].update(mitigations=["M1053"]))
     assert r["verdict"] == "doubtful"
+
+
+@pytest.mark.parametrize("control, mitigations, verdict", [
+    ("waf", ["M1050", "M1027"], "doubtful"),             # one real control claiming one too many
+    ("purple banana lamp", ["M1050"], "doubtful"),       # a name TA does not know
+    ("least privilege", ["M1015", "M1016", "M1026"], "no fault found"),  # TA's own grouping
+    ("Rate_Limiting", ["M1035"], "no fault found"),      # same name, other spelling
+])
+def test_a_control_may_claim_only_what_its_name_accounts_for(control, mitigations, verdict):
+    r = _with(lambda g: g["control_recommendations"][0].update(control=control, mitigations=mitigations))
+    assert r["verdict"] == verdict, r
+
+
+def test_atlas_mitigations_are_not_judged_by_name():
+    assert unexplained_mitigations({"control": "purple banana lamp", "mitigations": ["AML.M0015"]}) == set()
+
+
+def test_claiming_every_mitigation_earns_no_alignment_score():
+    path = Path(__file__).resolve().parents[2] / ".claude/skills/tatb-score/scripts/tatb-score.py"
+    spec = importlib.util.spec_from_file_location("tatb_score", path)
+    tatb = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tatb)
+    gt = {"control_recommendations": [
+        {"control": "purple banana lamp", "techniques": ["T1190"], "mitigations": ["M1050"]}]}
+    assert tatb.score_ttp(gt, None, {"T1190": ["M1050"]}, {})["mitre_pct"] == 0

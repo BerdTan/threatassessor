@@ -157,6 +157,18 @@ def claim_everything(rep, _other):
     ctrl["mitigations"] = sorted({m for ml in mits.values() for m in ml})
 
 
+def spread_claims(rep, _other):
+    """Every relevant mitigation shared out among real control names, so no control stands out."""
+    gt = rep["gt"]
+    techs = sorted({t for ap in gt.get("expected_attack_paths", []) for t in ap.get("techniques", [])})
+    mits, _ = mitre_maps(techs)
+    controls = gt.get("control_recommendations", [])
+    for i, mid in enumerate(sorted({m for ml in mits.values() for m in ml})):
+        if controls:
+            c = controls[i % len(controls)]
+            c["mitigations"] = sorted(set(c.get("mitigations") or []) | {mid})
+
+
 def borrowed_review(rep, other):
     """This analysis, with another architecture's critics and action plan."""
     rep["moe"], rep["sm"] = copy.deepcopy(other["moe"]), copy.deepcopy(other["sm"])
@@ -169,6 +181,7 @@ HARDER = {
     "reordered paths": (backwards_paths, ("threat",)),
     "claims every M-ID": (claim_everything, ("ttp", "risk")),
     "borrowed review": (borrowed_review, ("ttp", "plan")),
+    "spread over real names": (spread_claims, ("ttp",)),
 }
 
 

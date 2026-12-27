@@ -4,6 +4,22 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 358 — TAeval joins Prove; a control may claim only what its name accounts for (2026-12-27)
+
+**Problem:** checks keep missing. TATB's skills sat inside TAgym, so the judge lived with what is trained against it, and a control listing every mitigation ID raised the mean score on 29 reports from 90.8 to 94.0 and was never flagged.
+
+**Decided (author):** TAeval (TATB plus the integrity check, needing TAprover) is its own member on Prove, and TAgym needs it. It is done when it proves three things, each with a test that can fail: (1) first thing right: no score where the input cannot support one; (2) wrong called wrong: every planted bad report fails; (3) right called right: good work gets credit and gaps show, against hand-marked answer keys.
+
+**Built:** an ATT&CK mitigation counts only if TA's own mapping tables list it under the control's name. Unexplained claims make the verdict `doubtful` and earn no alignment score.
+
+**Measured:** claims-every-M-ID flagged 0 of 29 before, 29 after (mean score 94.0 to 86.5); the same claims spread over real control names 29 of 29; real reports 0 of 29; 38 freshly generated diagrams, 788 controls, no unexplained claim.
+
+**Limits:** ATLAS mitigations are not judged (no table). The check is only as good as the tables, and some entries look wrong (V-6). The planted faults are mine. The dashboard does not show the verdict and has its own TTP scoring.
+
+**Rejected:** a cap on mitigations per control (beaten by splitting the claims); rebuilding the engine's claims now (changes saved scores).
+
+---
+
 ### Entry 357 — Every review entry point starts from the engine's confidence (2026-12-27)
 
 **Problem:** re-running one critic, or only the ScrumMaster, from the dashboard started from the configured 99.5 and rewrote the combined review with it. Entry 351 named the dashboard expert review as the 99.5 path; the full expert review had in fact read the engine's figure since May.

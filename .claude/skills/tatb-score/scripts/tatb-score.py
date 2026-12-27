@@ -150,6 +150,7 @@ def _ctrl_matches(ctrl, mit_name):
 
 
 def score_ttp(gt, moe, mitre_mits, mit_names):
+    from chatbot.modules.report_integrity import unexplained_mitigations
     tv = gt.get("technique_validation") or \
          gt.get("validation_report", {}).get("validations", {}).get("technique_relevance", [])
 
@@ -198,7 +199,8 @@ def score_ttp(gt, moe, mitre_mits, mit_names):
     mismatches = []
     for c in ctrls:
         ctrl_name = (c.get("control") or "").lower()
-        ctrl_mids  = set(c.get("mitigations") or [])
+        # A mitigation the control's name does not account for earns no credit (Entry 358)
+        ctrl_mids  = set(c.get("mitigations") or []) - unexplained_mitigations(c)
         for tid in (c.get("mitre_techniques") or c.get("techniques") or []):
             if tid.startswith("AML."): continue  # ATLAS techniques — no ATT&CK M-ID mapping
             pair = f"{tid}::{ctrl_name}"
