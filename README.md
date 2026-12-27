@@ -6,7 +6,8 @@ Submit a Mermaid (`.mmd`) diagram, a Git repo, or IaC files and receive a MITRE 
 
 - **Threat model** — MITRE ATT&CK techniques mapped per node and hop; deterministic, no LLM required
 - **SOC signals** — 78 DETECT rules evaluated per run (grounded in OWASP, MITRE ATLAS, and CSA Agentic AI Red Teaming Guide); OCSF DetectionFinding 2004 events emitted to SIEM / Langfuse / webhook
-- **Expert review** — 5-critic MoE panel (Architect / Tester / Red Team / Purple Team / Blackhat) + ScrumMaster synthesis, on demand
+- **Expert review** — 5-critic MoE panel (Architect / Tester / Red Team / Purple Team / Blackhat) + ScrumMaster synthesis, on demand. The ScrumMaster puts five actions up front and keeps the rest as a backlog, and advises a redesign when the diagram shows no authentication or its defensibility score is below 40
+- **Architecture-review heatmap (early)** — from one `.mmd` diagram, which protections are drawn for each component (identity, device, network, apps, data) and which anti-patterns sit on routes from internet, vendor, remote and insider entries. No LLM. "Not drawn" does not mean "missing", and it has not yet been compared with a hand-made review. Command line only: `PYTHONPATH=. python3 -m chatbot.modules.ar_heatmap diagram.mmd --out report/_ar_heatmap`
 - **TA Brain** — self-growing knowledge graph that predicts findings for known topology patterns and drives smart routing
 - **TAclaw** — autonomous repo assessment: point at a Git URL or directory; adapters (TF / CF / OAI / Prose / MMD) convert it to a graph and run the full pipeline; usable via REST, MCP tool, or `ta analyze` CLI
 - **TMbench** — open benchmark for structured threat model output; 10 reference architectures across four tiers (T1–T4); TATB rubric (max 13 with ATLAS bonus); scores any tool; leaderboard at `docs/tmbench/`
@@ -59,6 +60,21 @@ Every route that can spend LLM tokens passes a single **Spend Gate** first. It r
 
 On **BLOCK**, the pipeline hands off to the **Fleet Layer**: a managed agent loop where an LLM decides which tool to call next based on what the previous tool returned. `TAclawInvestigationAgent` queries five tools (block signals, brain patterns, rule detail, pipeline context, synthesis) and writes a remediation report to `report/taclaw_investigator/`. Fleet output is kept separate from pipeline output by design.
 
+## The TA family
+
+Every part of TA belongs to one named member, and each member sits on one branch. `*` means still being built; italics mean planned or an idea only. This is a snapshot of [`docs/FAMILY.yaml`](docs/FAMILY.yaml) on 2026-12-27; [`docs/FAMILY.mmd`](docs/FAMILY.mmd) shows what each member needs.
+
+```mermaid
+flowchart LR
+    TA(["TAfamily"])
+    TA --- Assess["<b>Assess</b>: what TA says about an architecture<br/>TAengine · TAmoe · TAarheatmap * · TAbrain<br/>TAllm · TAsip · TAexport · TAperspective<br/><i>planned: TAreference · TAchannel · TArouter</i>"]
+    TA --- Guard["<b>Guard</b>: keep TA and its agents inside limits<br/>TAdetect · TAfirewall * · TAsandbox · TAleakguard *<br/>TAbroker<br/><i>planned: TAhoney · TAattacksim · TAdatawatch · TAzones</i>"]
+    TA --- Prove["<b>Prove</b>: measure ourselves openly<br/>TAregime * · TAgym · TMbench * · TAprover<br/>TAwatch * · TAskillgym · TAdrift<br/><i>planned: TAagentbench · TAfutureview</i>"]
+    TA --- Act["<b>Act</b>: agents that do work under the guards<br/>TAfleet * · TAclaw · TAmcp · TAgate<br/><i>planned: TAresearcher · TAtests</i>"]
+    TA --- Know["<b>Know</b>: what we hold and where it is going<br/>TAfamily * · TAdash · TAdocs · TAblog<br/><i>planned: TAskillmaster · TAYP · TAcommander</i>"]
+    TA --- Grow["<b>Grow</b>: reach beyond this repo<br/><i>planned: TAfactory · TApackaging</i>"]
+```
+
 ## Quick start
 
 ### Prerequisites
@@ -82,7 +98,7 @@ make start                    # http://localhost:8000/dashboard
 
 ### Try it
 
-33 sample `.mmd` diagrams in `tests/data/architectures/` cover cloud-native, zero-trust, IoT, agentic AI, data pipeline, multi-region, and microservices patterns.
+38 sample `.mmd` diagrams in `tests/data/architectures/` cover cloud-native, zero-trust, IoT, agentic AI, data pipeline, multi-region, and microservices patterns.
 
 ```bash
 curl -X POST http://localhost:8000/api/v1/analyze \
@@ -142,6 +158,8 @@ Optional per-agent model overrides via `AGENT_MODEL_*`. Validate routing:
 python3 .claude/skills/check-model-routing/scripts/check-model-routing.py
 ```
 
+For example, `AGENT_MODEL_SCRUM_MASTER=anthropic/claude-sonnet-5-6` runs the ScrumMaster on Claude (paid; needs `ANTHROPIC_API_KEY`).
+
 ## Security notes
 
 **API auth** — all endpoints require `TM-API-KEY` except `/health`. Generate: `openssl rand -hex 32`.
@@ -152,6 +170,10 @@ python3 .claude/skills/check-model-routing/scripts/check-model-routing.py
 
 **Governance gate** — `BouncerStage` (`required=True`) halts the pipeline on `CRITICAL` signals before the critic, ScrumMaster and AIVSS stages run. It sits after analysis, so it does not stop all spend; the spend gate above is the control that refuses a request before any work starts (REST routes only so far). 78 DETECT rules emit OCSF events for SOC consumption.
 
+**Leak guard** — a pre-commit hook (`scripts/hooks/install.sh`), a CI check and `scripts/leakguard/standing.sh` look for secrets leaving through the channels they cover. Some channels are still open; see [`docs/ROADMAP.md`](docs/ROADMAP.md).
+
+**Sandbox** — `chatbot/harness/sandbox.py` runs code TA did not write in bubblewrap with seccomp and resource limits, with no network unless allowed (Linux only). Nothing in the pipeline calls it yet.
+
 ## Go deeper
 
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — system structure: 13 layers, execution paths, design invariants, component diagram
@@ -161,15 +183,15 @@ python3 .claude/skills/check-model-routing/scripts/check-model-routing.py
 - [`policies/soc_detection_rules.yaml`](policies/soc_detection_rules.yaml) — 78 DETECT rules with OWASP/ATLAS/CSA ART/incident provenance
 - [`docs/tmbench/`](docs/tmbench/) — open benchmark spec, 10 reference architectures, leaderboard (7 tools; ta_v3_1 2nd at 12.90/13)
 - [`docs/BLOG_INDEX.md`](docs/BLOG_INDEX.md) — all published posts with what each covers
-- [`docs/DECISIONS.md`](docs/DECISIONS.md) — architectural decision log (local only, gitignored)
+- [`docs/DECISIONS.md`](docs/DECISIONS.md) — architectural decision log
 
 ## Build story
 
-46 parts on Medium, from diagram to detection layer, with every design decision exposed. The full table is in [`docs/BLOG_INDEX.md`](docs/BLOG_INDEX.md).
+48 parts on Medium, from diagram to detection layer, with every design decision exposed. The full table is in [`docs/BLOG_INDEX.md`](docs/BLOG_INDEX.md).
 
 Latest:
 
-- Part 43: [Built a Gym for My Skills. It Found Problems I Had Shipped.](https://medium.com/@breadtan/built-a-gym-for-my-skills-it-found-problems-i-had-shipped-4a004880719e)
-- Part 44: [My Dashboard Said Green for Weeks. A Verifier Said Otherwise.](https://medium.com/@breadtan/my-dashboard-said-green-for-weeks-a-verifier-said-otherwise-2f9d31af46ad)
 - Part 45: [A Crosswalk Is a Judgement, Not a Fact](https://medium.com/@breadtan/a-crosswalk-is-a-judgement-not-a-fact-f288d69ca16d)
 - Part 46: [Watching my verifier grow up: what each version could see](https://medium.com/@breadtan/watching-my-verifier-grow-up-what-each-version-could-see-ecbcce849069)
+- Part 47: [My audit trail could not replay its own decision](https://medium.com/@breadtan/my-audit-trail-could-not-replay-its-own-decision-90d0e7978445)
+- Part 48: [My roadmap let three decisions drift for weeks, so I made it fail](https://medium.com/@breadtan/my-roadmap-let-three-decisions-drift-for-weeks-so-i-made-it-fail-35658c9c12c5)
