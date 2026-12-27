@@ -214,6 +214,20 @@ _CRITIC_FILES = {
 PLAN_TOP = 5   # actions shown up front
 
 
+def _finding_text(item) -> str:
+    """One readable line from a critic finding. Critics use different fields, and a
+    record printed whole ends up in the plan's "Why" text."""
+    if not isinstance(item, dict):
+        return str(item)
+    for key in ("description", "action", "recommendation", "control", "gap"):
+        if isinstance(item.get(key), str) and item[key].strip():
+            return item[key]
+    if item.get("topic"):   # a disagreement between critics
+        why = item.get("root_cause_explanation")
+        return f"Critics disagree on {item['topic']}" + (f": {why}" if why else "")
+    return "; ".join(v for v in item.values() if isinstance(v, str)) or str(item)
+
+
 class ScrumMasterCritic:
     """Meta-critic — reads all ValidationResults and works towards harmony."""
 
@@ -478,7 +492,7 @@ class ScrumMasterCritic:
             impediments.append(ImpedimentItem(
                 impediment_type="contradiction",
                 source_critics=c.get("critics", []),
-                description=c.get("description", str(c)),
+                description=_finding_text(c),
                 severity=c.get("severity", "medium"),
                 affected_attack_paths=c.get("affected_paths", []),
                 resolvable=self._is_resolvable_contradiction(c),
@@ -487,7 +501,7 @@ class ScrumMasterCritic:
 
         # 1b. Structural blindspots (no critic can see these)
         for b in getattr(moe_result, "blindspots", []):
-            desc = b.get("description", str(b)) if isinstance(b, dict) else str(b)
+            desc = _finding_text(b)
             impediments.append(ImpedimentItem(
                 impediment_type="blindspot",
                 source_critics=[],
@@ -508,7 +522,7 @@ class ScrumMasterCritic:
             if vr is None:
                 continue
             for gap in getattr(vr, "gaps", []):
-                desc = gap.get("description", str(gap)) if isinstance(gap, dict) else str(gap)
+                desc = _finding_text(gap)
                 severity = gap.get("severity", "medium") if isinstance(gap, dict) else "medium"
                 affected = gap.get("affected_items", []) if isinstance(gap, dict) else []
 
@@ -546,7 +560,7 @@ class ScrumMasterCritic:
                     impediments.append(ImpedimentItem(
                         impediment_type="unresolved_rec",
                         source_critics=[critic_name],
-                        description=rec.get("action", str(rec)),
+                        description=_finding_text(rec),
                         severity=rec.get("priority", "high"),
                         affected_attack_paths=[],
                         resolvable=True,
@@ -1459,7 +1473,7 @@ class ScrumMasterCritic:
         blindspots = getattr(moe_result, "blindspots", [])
         result = []
         for b in blindspots:
-            desc = b.get("description", str(b)) if isinstance(b, dict) else str(b)
+            desc = _finding_text(b)
             result.append(desc)
         return result
 

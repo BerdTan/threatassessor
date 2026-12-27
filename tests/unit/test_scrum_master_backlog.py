@@ -23,3 +23,13 @@ def test_redesign_plan_is_five_by_severity_and_keeps_the_rest(monkeypatch):
     assert len(front) == PLAN_TOP and front == plan[:PLAN_TOP]
     assert {p["priority"] for p in front} == {"critical"}
     assert all(p.get("tier") for p in plan)   # an item with no tier is missing from the dashboard
+
+
+def test_findings_without_a_description_read_as_sentences():
+    moe = SimpleNamespace(
+        contradictions=[{"topic": "MFA coverage", "root_cause_explanation": "Different lists were read."}],
+        blackhat_result=SimpleNamespace(gaps=[], recommendations=[
+            {"priority": "critical", "path_id": "AP-2", "recommendation": "Require FIDO2 on logins."}]),
+    )
+    texts = [i.description for i in ScrumMasterCritic()._analyse_impediments(moe)]
+    assert texts == ["Critics disagree on MFA coverage: Different lists were read.", "Require FIDO2 on logins."]
