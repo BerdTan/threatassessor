@@ -54,5 +54,5 @@ jobs:
       - name: All tests, with no network
         run: |
           unshare -rn sh -c 'ip link set lo up && PYTHONPATH=. .venv/bin/python -m pytest -q -rfEs \
-            -p no:cacheprovider -W ignore --tb=short --show-capture=no -o log_cli=false \
+            -p no:cacheprovider -W ignore --tb=short -o log_cli=false \
             tests --ignore=tests/archive'
