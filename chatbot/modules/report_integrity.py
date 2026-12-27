@@ -27,6 +27,8 @@ UNBACKED_DOUBTFUL = 0.75
 UNSUPPORTED_DOUBTFUL = 0.50
 # Set from 29 real reports on 2026-12-27: in the least specific, 43% of actions named a component.
 PLAN_NAMES_DOUBTFUL = 0.25
+# Set from 29 real reports on 2026-12-27: with names removed, at least 64% of a plan's actions still differed.
+PLAN_DISTINCT_DOUBTFUL = 0.40
 
 ANSWER_KEYS = Path(__file__).resolve().parents[2] / "docs" / "judge" / "answer_key"
 
@@ -103,8 +105,8 @@ def unexplained_mitigations(control):
     return claimed - catalogued_mitigations(control.get("control") or control.get("name"))
 
 
-def items_naming_a_component(items, parsed_nodes):
-    """How many action plan items name a component of this diagram, by ID or label."""
+def _component_pattern(parsed_nodes):
+    """Matches any component ID or label of the diagram as a whole word, or None."""
     names = set()
     for node_id, node in parsed_nodes.items():
         label = node.get("label") if isinstance(node, dict) else node
@@ -112,8 +114,24 @@ def items_naming_a_component(items, parsed_nodes):
             if len(name.strip()) >= 2:
                 names.add(name.strip().lower())
     if not names:
+        return None
+    longest_first = sorted(names, key=lambda n: (-len(n), n))
+    return re.compile(r"(?<![a-z0-9])(?:" + "|".join(map(re.escape, longest_first)) + r")(?![a-z0-9])")
+
+
+def distinct_actions(items, parsed_nodes):
+    """(actions that still differ once component names are removed, actions with text)."""
+    found = _component_pattern(parsed_nodes)
+    texts = [str(i.get("action") or "").lower() for i in items]
+    stripped = [" ".join((found.sub(" ", t) if found else t).split()) for t in texts if t.strip()]
+    return len(set(stripped)), len(stripped)
+
+
+def items_naming_a_component(items, parsed_nodes):
+    """How many action plan items name a component of this diagram, by ID or label."""
+    found = _component_pattern(parsed_nodes)
+    if not found:
         return 0
-    found = re.compile(r"(?<![a-z0-9])(?:" + "|".join(map(re.escape, sorted(names))) + r")(?![a-z0-9])")
     return sum(bool(found.search(" ".join(v for v in i.values() if isinstance(v, str)).lower()))
                for i in items)
 
@@ -252,6 +270,11 @@ def check(gt, moe=None, sm=None):
         facts["plan_actions_naming_a_component"] = named
         if named / len(items) < PLAN_NAMES_DOUBTFUL:
             doubtful.append(f"{named} of {len(items)} actions in the plan name a component of this diagram")
+        different, written = distinct_actions(items, components)
+        facts["plan_distinct_actions"] = different
+        if written >= 4 and different / written < PLAN_DISTINCT_DOUBTFUL:
+            doubtful.append(f"the plan's {written} actions say only {different} different thing(s) "
+                            f"once component names are removed")
     else:
         not_checked.append("whether the plan is about this diagram (no action plan or no parsed nodes)")
 

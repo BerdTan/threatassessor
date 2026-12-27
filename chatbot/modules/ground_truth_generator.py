@@ -158,6 +158,11 @@ def find_entry_points(nodes: Dict[str, Dict], edges: List[Dict] = None) -> List[
             entry_points.append(node_id)
             logger.debug(f"Entry point (external): {node_id}")
 
+        # A VPN that nothing feeds is a way in, "Gateway" in its name or not (Entry 364)
+        elif "vpn" in label_lower and edges and in_degree.get(node_id, 0) == 0:
+            entry_points.append(node_id)
+            logger.debug(f"Entry point (remote access): {node_id}")
+
         # Medium-confidence: User/endpoint — only if not a backend data node
         elif not is_backend and any(kw in label_lower for kw in medium_keywords):
             entry_points.append(node_id)
