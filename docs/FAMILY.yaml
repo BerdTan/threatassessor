@@ -63,8 +63,11 @@ members:
   - {name: TAclaw, branch: Act, kind: agent, status: built, roadmap: [CV-*], needs: [TAsip, TAengine, TAfirewall, TAchannel],
      skills: [taclaw, taclaw-swarm, check-jev],
      modules: [taclaw_investigator.py]}
-  - {name: TAgym, branch: Prove, kind: gym, status: built, roadmap: [FW-A, FW-B, FW-C, FW-D, FW-J], needs: [TAclaw, TAbrain, TAfleet],
-     skills: [tagym, bench-loop, ta-boxing, tatb-corpus, tatb-score, tatb-loop, skill-stress-test], entries: [227, 335]}
+  - {name: TAgym, branch: Prove, kind: gym, status: built, roadmap: [FW-A, FW-B, FW-C, FW-D], needs: [TAclaw, TAbrain, TAfleet, TAeval],
+     skills: [tagym, bench-loop, ta-boxing, skill-stress-test], entries: [227, 335]}
+  # Entry 358: the judge, kept apart from what is trained against it. Proves first thing right, wrong called wrong, right called right.
+  - {name: TAeval, branch: Prove, kind: bench, status: building, roadmap: [FW-J], needs: [TAexport, TAprover], entries: [335, 338, 339, 358],
+     skills: [tatb-corpus, tatb-score, tatb-loop]}
   - {name: TAagentbench, branch: Prove, kind: bench, status: planned, roadmap: [AB-*], entries: [233], needs: [TAfleet]}
   - {name: TMbench, branch: Prove, kind: bench, status: building, roadmap: [TM-*, SQ-1, EV-1], entries: [231, 234, 243, 244, 257], needs: [TAexport, TAgym],
      skills: [tmbench-check, tmleaderboard]}

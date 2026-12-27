@@ -27,6 +27,7 @@ flowchart BT
   subgraph Prove
     TAagentbench["TAagentbench\nplanned"]
     TAdrift["TAdrift\nbuilt"]
+    TAeval["TAeval\nbuilding"]
     TAfutureview["TAfutureview\nidea"]
     TAgym["TAgym\nbuilt"]
     TAprover["TAprover\nbuilt"]
@@ -84,6 +85,8 @@ flowchart BT
   TAdrift --> TAfamily
   TAengine -. soft .-> TAllm
   TAengine --> TAsip
+  TAeval --> TAexport
+  TAeval --> TAprover
   TAexport --> TAengine
   TAexport --> TAmoe
   TAfactory --> TAfamily
@@ -101,6 +104,7 @@ flowchart BT
   TAgate --> TAexport
   TAgym --> TAbrain
   TAgym --> TAclaw
+  TAgym --> TAeval
   TAgym --> TAfleet
   TAhoney --> TAfirewall
   TAhoney --> TAfleet

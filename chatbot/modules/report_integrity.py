@@ -20,6 +20,7 @@ UNBACKED_DOUBTFUL = 0.75
 UNSUPPORTED_DOUBTFUL = 0.50
 
 _ATLAS = "AML."
+_CATALOGUE = None  # control name -> mitigation IDs, built on first use
 
 
 def _technique_exists(tid):
@@ -62,6 +63,33 @@ def mitre_maps(tech_ids):
     for mid in {m for ml in mits.values() for m in ml}:
         names[mid] = (_mitigation(mid) or {}).get("name", "")
     return mits, names
+
+
+def catalogued_mitigations(control_name):
+    """ATT&CK mitigation IDs that TA's own mapping tables list for a control of this name."""
+    global _CATALOGUE
+    if _CATALOGUE is None:
+        from chatbot.modules.control_detection import CONTROL_TO_MITIGATIONS
+        from chatbot.modules.exhaustive_mitigation_mapper import MITIGATION_TO_CONTROL
+        from chatbot.modules.threat_driven_controls import MITIGATION_TO_CONTROLS
+        pairs = [(n, m) for n, mids in CONTROL_TO_MITIGATIONS.items() for m in mids]
+        pairs += [(n, m) for m, n in MITIGATION_TO_CONTROL.items() if n]
+        pairs += [(n, m) for m, names in MITIGATION_TO_CONTROLS.items() for n in names]
+        _CATALOGUE = {}
+        for n, m in pairs:
+            _CATALOGUE.setdefault(_name_key(n), set()).add(m)
+    return _CATALOGUE.get(_name_key(control_name), set())
+
+
+def _name_key(name):
+    return str(name or "").lower().replace("_", " ").strip()
+
+
+def unexplained_mitigations(control):
+    """Claimed ATT&CK mitigations the control's name does not account for. ATLAS
+    mitigations are not judged: TA has no name-to-mitigation table for them."""
+    claimed = {m for m in control.get("mitigations") or [] if not m.startswith(_ATLAS)}
+    return claimed - catalogued_mitigations(control.get("control") or control.get("name"))
 
 
 def check(gt, moe=None, sm=None):
@@ -125,6 +153,14 @@ def check(gt, moe=None, sm=None):
             doubtful.append(f"{unbacked} of {len(claims)} control-to-technique claims have no MITRE backing")
     else:
         not_checked.append("control claims (no technique-to-control pairs)")
+
+    # Exact rule, no threshold: none of the 88 local reports made such a claim on 2026-12-27.
+    extra = [(c.get("control") or c.get("name") or "unnamed", len(u))
+             for c in controls if (u := unexplained_mitigations(c))]
+    if extra:
+        facts["mitigation_claims_unexplained"] = sum(n for _, n in extra)
+        doubtful.append(f"{len(extra)} control(s) claim mitigations that TA's catalogue does not list "
+                        f"under their name: {', '.join(f'{name} ({n})' for name, n in extra[:5])}")
 
     unread = meta.get("unread_lines") or []
     if unread:
