@@ -29,7 +29,7 @@ def test_single_report_verdict(client):
     body = client.get("/api/v1/reports/planted/integrity").json()
     assert body["verdict"] == "reject"
     assert any("T9999" in r for r in body["reject"])
-    assert "whether threats are missing" in body["not_checked"]
+    assert "whether threats are missing (no answer key for this diagram)" in body["not_checked"]
 
 
 def test_unreadable_file_is_not_checked_never_clean(client):

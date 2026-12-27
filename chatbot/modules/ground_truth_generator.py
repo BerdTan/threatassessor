@@ -324,6 +324,40 @@ def find_attack_paths_bfs(
     return attack_paths
 
 
+def _shortest_route(adjacency, starts, goals, avoid):
+    """Shortest path from any start to any goal that stays off the avoided nodes, or None."""
+    queue = [[s] for s in starts if s not in avoid]
+    seen = {p[0] for p in queue}
+    for path in queue:  # grows while we walk it
+        if path[-1] in goals:
+            return path
+        for node in adjacency.get(path[-1], []):
+            if node not in seen and node not in avoid:
+                seen.add(node)
+                queue.append(path + [node])
+    return None
+
+
+def cover_every_link(paths, adjacency, entry_points, targets):
+    """Extra paths so that every link on a route from an entry point to a target is
+    on at least one path (Entry 362). Ranking keeps one path per entry, target and
+    length, which drops one of two app servers behind the same balancer."""
+    used = {hop for p in paths for hop in zip(p["path"], p["path"][1:])}
+    added = []
+    for source in sorted(adjacency):
+        for dest in adjacency[source]:
+            if (source, dest) in used or source == dest:
+                continue
+            head = _shortest_route(adjacency, entry_points, {source}, {dest})
+            tail = head and _shortest_route(adjacency, [dest], set(targets), set(head))
+            if not tail:
+                continue  # not on a route an attacker could take to a target
+            path = head + tail
+            used.update(zip(path, path[1:]))
+            added.append({"entry": path[0], "target": path[-1], "path": path, "hop_count": len(path) - 1})
+    return added
+
+
 def calculate_path_criticality(
     attack_path: Dict,
     nodes: Dict[str, Dict],
@@ -419,6 +453,14 @@ def calculate_path_criticality(
     return round(criticality, 3)
 
 
+def criticality_tier(score):
+    cfg = get_settings().engine
+    return ("CRITICAL" if score >= cfg.criticality_critical else
+            "HIGH" if score >= cfg.criticality_high else
+            "MEDIUM" if score >= cfg.criticality_medium else
+            "LOW")
+
+
 def rank_and_deduplicate_paths(
     attack_paths: List[Dict],
     nodes: Dict[str, Dict],
@@ -437,13 +479,7 @@ def rank_and_deduplicate_paths(
     # Calculate criticality scores
     for ap in attack_paths:
         ap["criticality"] = calculate_path_criticality(ap, nodes, controls_present, edges)
-        _ct = get_settings().engine
-        ap["criticality_tier"] = (
-            "CRITICAL" if ap["criticality"] >= _ct.criticality_critical else
-            "HIGH" if ap["criticality"] >= _ct.criticality_high else
-            "MEDIUM" if ap["criticality"] >= _ct.criticality_medium else
-            "LOW"
-        )
+        ap["criticality_tier"] = criticality_tier(ap["criticality"])
 
     # Sort by criticality descending; tie-break on entry+target for determinism across runs
     sorted_paths = sorted(attack_paths, key=lambda x: (-x["criticality"], x["entry"], x["target"]))
@@ -1372,6 +1408,13 @@ def generate_ground_truth(
         top_n=_cfg_engine.top_n
     )
     logger.info(f"After ranking: {len(attack_paths)} critical paths")
+
+    for ap in cover_every_link(attack_paths, parser.get_adjacency_list(), entry_points, targets):
+        ap["criticality"] = calculate_path_criticality(ap, parsed["nodes"], controls_present, parsed["edges"])
+        ap["criticality_tier"] = criticality_tier(ap["criticality"])
+        ap["id"] = f"AP-{len(attack_paths) + 1}"
+        attack_paths.append(ap)
+    logger.info(f"After covering every link: {len(attack_paths)} paths")
 
     # Phase 3B: RAPIDS assessment FIRST (needed for context-aware technique mapping)
     # Temporarily enrich with basic rationale for RAPIDS

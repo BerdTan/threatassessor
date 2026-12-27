@@ -9,17 +9,26 @@ does not show a report is sound. This says what can be proven wrong:
   doubtful  most of what is claimed is not backed
   not checked      a catalogue did not load, and nothing else was disproved
   no fault found   NOT "good": filler and missing threats pass these checks
+
+A link on an attack route that no path uses is doubtful on any diagram (Entry 362).
+Threats beyond that are only looked for where a person wrote an answer key for the
+same diagram (docs/judge/answer_key/, Entry 362).
 """
 import re
+from functools import lru_cache
+from pathlib import Path
 
 from chatbot.modules.atlas_helper import get_atlas_helper
 from chatbot.modules.mitre import get_mitre_helper
+from chatbot.parsers.mermaid_parser import MermaidParser
 
 # Set from 28 real reports on 2026-12-24: their highest values were 0.54 and 0.23.
 UNBACKED_DOUBTFUL = 0.75
 UNSUPPORTED_DOUBTFUL = 0.50
 # Set from 29 real reports on 2026-12-27: in the least specific, 43% of actions named a component.
 PLAN_NAMES_DOUBTFUL = 0.25
+
+ANSWER_KEYS = Path(__file__).resolve().parents[2] / "docs" / "judge" / "answer_key"
 
 _ATLAS = "AML."
 _CATALOGUE = None  # control name -> mitigation IDs, built on first use
@@ -107,6 +116,58 @@ def items_naming_a_component(items, parsed_nodes):
     found = re.compile(r"(?<![a-z0-9])(?:" + "|".join(map(re.escape, sorted(names))) + r")(?![a-z0-9])")
     return sum(bool(found.search(" ".join(v for v in i.values() if isinstance(v, str)).lower()))
                for i in items)
+
+
+def _graph(nodes, edges):
+    return frozenset(nodes), frozenset((e.get("source"), e.get("target")) for e in edges)
+
+
+@lru_cache(maxsize=None)
+def answer_keys(directory):
+    """{key name: (graph of the diagram it was written for, expected threat rows)}."""
+    keys = {}
+    for file in sorted(Path(directory).glob("*.md")):
+        text = file.read_text(encoding="utf-8")
+        diagram = re.search(r"```mermaid\n(.*?)```", text, re.S)
+        table = text.partition("## Threats I expect")[2].split("\n## ")[0]
+        rows = []
+        for line in table.splitlines():
+            cells = [c.strip() for c in line.strip().strip("|").split("|")]
+            if len(cells) >= 5 and cells[0].isdigit():
+                rows.append({"entry": [e.strip() for e in cells[1].split(",")],
+                             "target": [t.strip() for t in cells[2].split(",")],
+                             "must": cells[4].lower().startswith("must")})
+        if diagram and rows:
+            parsed = MermaidParser().parse(diagram.group(1))
+            keys[file.stem] = (_graph(parsed["nodes"], parsed["edges"]), rows)
+    return keys
+
+
+def missed_must_haves(rows, paths):
+    """[(row, pairs)] for must-have rows where some named entry point has no attack
+    path to some named target. Two app servers in a row means two routes."""
+    missed = []
+    for row in (r for r in rows if r["must"]):
+        pairs = [(e, t) for e in row["entry"] for t in row["target"]
+                 if not any(t in p and e in p[:p.index(t)] for p in paths)]
+        if pairs:
+            missed.append((row, pairs))
+    return missed
+
+
+def unused_route_links(paths, nodes, edges):
+    """Links on a route from an entry point to a target that no attack path uses.
+    Entry points and targets are the engine's own reading of the diagram."""
+    from chatbot.modules.ground_truth_generator import (cover_every_link, find_entry_points,
+                                                        find_sensitive_targets)
+    adjacency = {}
+    for e in edges:
+        adjacency.setdefault(e.get("source"), []).append(e.get("target"))
+    nodes = {n: {"label": str((v.get("label") if isinstance(v, dict) else v) or n)} for n, v in nodes.items()}
+    routes = cover_every_link([{"path": p} for p in paths], adjacency,
+                              find_entry_points(nodes, edges), find_sensitive_targets(nodes, edges))
+    used = {h for p in paths for h in zip(p, p[1:])}
+    return sorted({h for r in routes for h in zip(r["path"], r["path"][1:])} - used)
 
 
 def check(gt, moe=None, sm=None):
@@ -204,7 +265,36 @@ def check(gt, moe=None, sm=None):
     else:
         not_checked.append("critics against the analysis (no technique support data)")
 
-    not_checked += ["whether threats are missing", "whether the wording means anything"]
+    if paths and nodes and edges:
+        unused = unused_route_links([p.get("path") or [] for p in paths], components,
+                                    meta.get("parsed_edges") or [])
+        facts["route_links_on_no_path"] = len(unused)
+        if unused:
+            named = ", ".join(f"{a} to {b}" for a, b in unused[:5])
+            doubtful.append(f"{len(unused)} link(s) on routes to a target are on no attack path: {named}"
+                            + (" and more" if len(unused) > 5 else ""))
+
+    # A key applies to the diagram it was written for, whatever the report is called.
+    keys = answer_keys(str(ANSWER_KEYS))
+    graph = _graph(components, meta.get("parsed_edges") or [])
+    rows = next((r for g, r in keys.values() if g == graph), None)
+    if rows:
+        must = sum(r["must"] for r in rows)
+        missed = missed_must_haves(rows, [p.get("path") or [] for p in paths])
+        facts["answer_key_must_haves"] = must
+        facts["answer_key_must_haves_missed"] = len(missed)
+        if missed:
+            named = ", ".join(f"{e} to {t}" for _, pairs in missed for e, t in pairs)
+            doubtful.append(f"{len(missed)} of {must} must-have threats in the answer key are not fully covered: "
+                            f"no attack path from {named}")
+        not_checked.append("threats the answer key does not list")
+    elif Path(str(gt.get("architecture") or "")).stem in keys:
+        not_checked.append("whether threats are missing (the answer key of this name was written for a "
+                           "different reading of the diagram; run the analysis again)")
+    else:
+        not_checked.append("whether threats are missing (no answer key for this diagram)")
+
+    not_checked.append("whether the wording means anything")
     verdict = ("reject" if reject else "doubtful" if doubtful
                else "not checked" if missing else "no fault found")
     return {"verdict": verdict, "reject": reject, "doubtful": doubtful,
