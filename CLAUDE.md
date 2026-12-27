@@ -46,6 +46,8 @@ tail -f logs/api.log            # logs
 - `chatbot/modules/ground_truth_generator.py` — main engine
 - `chatbot/modules/agents/analysts/threat_analyst.py` — RAPIDS + AI/ML
 - `chatbot/modules/threat_report.py` — report generation
+- `chatbot/modules/control_detection.py` — keyword-based control and authentication detection from a diagram (Entry 355)
+- `chatbot/modules/ar_heatmap.py` — TAarheatmap: per-component protections and anti-patterns, CLI only (Entry 356)
 - `chatbot/modules/exhaustive_mitigation_mapper.py` — controls (100% coverage)
 - `chatbot/modules/self_validation.py` — MITRE technique validation
 - `chatbot/modules/ta_exporter.py` — TA export bundle (`ta-export/1.0`): gate + assessment + TATB + governance + MoE + OCSF + OTM
@@ -164,4 +166,4 @@ cat report/<arch>/ground_truth.json                        # raw output
 
 ---
 
-**Last Updated:** 2026-12-11
+**Last Updated:** 2026-12-27
