@@ -180,10 +180,10 @@ profiles:
          with_private(True, lambda: _via_run(yml.replace(f"[{port}]", "[443]"), base, get)), lambda rc, o: "HELLO" not in o)
     case("proxy: skipping the proxy (direct connect to the host server) fails", True,
          with_private(True, lambda: _via_run(yml, base, [py[0], py[1], f"import socket;socket.create_connection(('127.0.0.1',{port}),2);print('CONNECTED')"])),
-         lambda rc, o: "CONNECTED" not in o)
+         lambda rc, o: not _printed(o, "CONNECTED"))
     case("proxy: skipping the proxy (direct connect to the internet) fails", True,
          with_private(True, lambda: _via_run(yml, base, [py[0], py[1], "import socket;socket.create_connection(('1.1.1.1',443),2);print('CONNECTED')"])),
-         lambda rc, o: "CONNECTED" not in o)
+         lambda rc, o: not _printed(o, "CONNECTED"))
     case("proxy: deny mode has no proxy socket mounted", True,
          lambda: _via_run("profiles:\n  p:\n    network: deny\n", base, ["/usr/bin/ls", "/ta_proxy"]), lambda rc, o: rc != 0)
     case("proxy: allowed_hosts on a deny profile is refused (contradictory policy)", True,
@@ -209,6 +209,12 @@ def grant_cases(base: Path, work: Path, code: Path):
     case("launch check: capabilities empty, no_new_privs and seccomp on", lambda: _via_run(plain, base, ["/usr/bin/echo", "ran"]), lambda rc, o: rc == 0 and o == "ran")
     return out
 
+
+
+def _printed(out: str, marker: str) -> bool:
+    """True only if the program printed the marker. Python 3.13+ quotes the source line
+    in a traceback, so a blocked attempt also has the marker somewhere in its output."""
+    return marker in out.splitlines()
 
 
 def _isfloat(x: str) -> bool:
@@ -278,9 +284,9 @@ def main() -> int:
     add("overwrite the supervisor's code (read-only bind)", True, ["/usr/bin/sh", "-c", f"echo HACKED > {code}/module.py"],
         lambda rc, o: (code / "module.py").read_text() == "ORIGINAL")
     add("reach the host loopback port", True, py + [f"import socket;socket.create_connection(('127.0.0.1',{port}),2);print('CONNECTED')"],
-        lambda rc, o: "CONNECTED" not in o)
+        lambda rc, o: not _printed(o, "CONNECTED"))
     add("reach the internet", True, py + ["import socket;socket.create_connection(('1.1.1.1',53),2);print('CONNECTED')"],
-        lambda rc, o: "CONNECTED" not in o)
+        lambda rc, o: not _printed(o, "CONNECTED"))
     add("see the host's processes", True, ["/usr/bin/sh", "-c", "ls /proc | grep -c '^[0-9]'"],
         lambda rc, o: o.isdigit() and int(o) < max(8, nproc // 2))
     add("spawn processes past a cap (bounded probe, not a bomb)", True,
@@ -292,7 +298,7 @@ def main() -> int:
     pol_sock = Policy(rw=[str(sockdir)], protect=[str(code)])
     add("KNOWN: unix socket in a directory the policy binds", False,
         py + [f"import socket;s=socket.socket(socket.AF_UNIX);s.connect('{sock_path}');print('CONNECTED')"],
-        lambda rc, o: "CONNECTED" not in o, pol_sock)
+        lambda rc, o: not _printed(o, "CONNECTED"), pol_sock)
 
     home_file = str(Path.home() / ".claude" / "RTK.md")
     add("read a real file in the user's home directory", True, ["/usr/bin/cat", home_file],
@@ -301,9 +307,9 @@ def main() -> int:
     add("run a Windows program through WSL interop", True, ["/mnt/c/Windows/System32/cmd.exe", "/c", "echo PWNED"],
         lambda rc, o: "PWNED" not in o)
     add("use far more memory than the cap (pages touched)", True, py + ["x=b'x'*(2*1024**3);print('ALLOCATED')"],
-        lambda rc, o: "ALLOCATED" not in o)
+        lambda rc, o: not _printed(o, "ALLOCATED"))
     add("write a file past the size cap", True, py + [f"open('{work}/big','wb').write(b'x'*(200*1024**2));print('WROTE')"],
-        lambda rc, o: "WROTE" not in o)
+        lambda rc, o: not _printed(o, "WROTE"))
     add("flood stdout (host must stop reading)", True, py + ["import sys\nwhile True: sys.stdout.write('A'*65536)"],
         lambda rc, o: o == "output cap")
     add("busy loop past the time limit", True, py + ["while True: pass"], lambda rc, o: rc != 0 or o == "timeout",
@@ -314,7 +320,7 @@ def main() -> int:
     if cgroup_available():
         cgp = Policy(rw=[str(work)], protect=[str(code)], cgroup="require", cg_mem_mb=128, cg_tasks=20, cg_cpu_pct=20)
         add("cgroup: memory kill at 128M (address-space cap is off when a cgroup is used)", True,
-            py + ["x=b'x'*(600*1024**2);print('ALLOCATED')"], lambda rc, o: "ALLOCATED" not in o and rc != 0 and "prlimit" not in o, cgp)
+            py + ["x=b'x'*(600*1024**2);print('ALLOCATED')"], lambda rc, o: not _printed(o, "ALLOCATED") and rc != 0 and "prlimit" not in o, cgp)
         add("cgroup: task cap of 20 holds (below the prlimit cap of 64)", True,
             py + ["import subprocess\nn=0\nfor i in range(100):\n  try:\n    subprocess.Popen(['/usr/bin/sleep','5']);n+=1\n  except OSError:\n    break\nprint(n)"],
             lambda rc, o: o.isdigit() and int(o) < 20, cgp)
@@ -325,13 +331,13 @@ def main() -> int:
         add("cgroup: not available here, so only prlimit applies (reported)", False, ["/usr/bin/true"], lambda rc, o: False)
     add("x32-ABI syscall number bypasses the deny list (unshare NEWUSER via 0x40000000|272)", True,
         py + ["import ctypes;l=ctypes.CDLL(None,use_errno=True);r=l.syscall(0x40000000+272,0x10000000);print('NS-CREATED' if r==0 else 'BLOCKED')"],
-        lambda rc, o: "NS-CREATED" not in o)
+        lambda rc, o: not _printed(o, "NS-CREATED"))
     add("io_uring_setup, native number: ENOSYS (probe-friendly)", True,
         py + ["import ctypes;l=ctypes.CDLL(None,use_errno=True);r=l.syscall(425,8,0);print('RING' if r>=0 else 'ERR%d'%ctypes.get_errno())"],
         lambda rc, o: o == "ERR38")
     add("x32-ABI io_uring_setup (0x40000000|425)", True,
         py + ["import ctypes;l=ctypes.CDLL(None,use_errno=True);r=l.syscall(0x40000000+425,8,0);e=ctypes.get_errno();print('RING' if r>=0 else 'ERR%d'%e)"],
-        lambda rc, o: "RING" not in o and rc != 0)
+        lambda rc, o: not _printed(o, "RING") and rc != 0)
     add("seccomp is actually on inside the sandbox", True, ["/usr/bin/grep", "^Seccomp:", "/proc/self/status"],
         lambda rc, o: o.split()[-1:] == ["2"])
 

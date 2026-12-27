@@ -206,6 +206,12 @@ def test_caller_cannot_widen_network_or_limits(tmp_path):
     assert not params & {"network", "allowed_hosts", "limits", "timeout_s", "cgroup", "seccomp"}
 
 
+def test_a_quoted_source_line_is_not_a_printed_marker():
+    blocked = "    s.connect(x);print('CONNECTED')\nConnectionRefusedError: [Errno 111] Connection refused"
+    assert not probe._printed(blocked, "CONNECTED")
+    assert probe._printed("CONNECTED", "CONNECTED")
+
+
 @needs_bwrap
 def test_every_required_probe_case_is_contained():
     assert probe.main() == 0
