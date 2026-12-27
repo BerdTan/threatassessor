@@ -58,7 +58,8 @@ def check_workflow() -> bool:
     content = WORKFLOW_FILE.read_text()
 
     # Secrets referenced
-    for secret in ("TA_API_KEY", "OPENROUTER_API_KEY"):
+    # TA_API_KEY is not a secret: the workflow makes one per run for its own local API.
+    for secret in ("OPENROUTER_API_KEY",):
         if f"secrets.{secret}" in content:
             print(OK(f"Secret referenced: {secret}"))
         else:
