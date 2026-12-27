@@ -5,6 +5,7 @@ All tests are deterministic: no LLM calls, no network.
 """
 
 import json
+import shutil
 import pytest
 from pathlib import Path
 
@@ -405,10 +406,12 @@ class TestLiveCorpusCalibration:
     """Run calibration against real corpus files. Skipped if not built."""
 
     def test_calibrates_real_hold_out_archs(self, tmp_path):
-        brain_path = Path("report/ta_brain.json")
-        instances_path = Path("report/ta_brain_instances.jsonl")
-        if not brain_path.exists() or not instances_path.exists():
+        from chatbot.modules.ta_brain_benchmarks import BRAIN_PATH, INSTANCES_PATH
+        if not BRAIN_PATH.exists() or not INSTANCES_PATH.exists():
             pytest.skip("Brain not built")
+        # Copies: a test run must not change the real brain.
+        brain_path = Path(shutil.copy(BRAIN_PATH, tmp_path))
+        instances_path = Path(shutil.copy(INSTANCES_PATH, tmp_path))
 
         bm_path = tmp_path / "ta_brain_benchmarks.json"
         result = save_calibration(

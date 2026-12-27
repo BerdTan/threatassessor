@@ -5,6 +5,7 @@ All tests are deterministic: no LLM calls, no network.
 """
 
 import json
+import shutil
 import pytest
 from pathlib import Path
 from unittest.mock import patch
@@ -420,13 +421,21 @@ class TestRunTacoProcessor:
 
 class TestLiveCorpusProcessor:
     def test_processor_runs_on_real_corpus(self, tmp_path):
-        brain_path = Path("report/ta_brain.json")
-        if not brain_path.exists():
+        from chatbot.modules import ta_brain_taco_processor as tp
+        if not tp.BRAIN_PATH.exists():
             pytest.skip("Brain not built")
+
+        # Copies: the processor rewrites the brain, benchmarks and cache it is given.
+        def copy_of(path):
+            return Path(shutil.copy(path, tmp_path)) if path.exists() else tmp_path / path.name
 
         state_path = tmp_path / "state.json"
         result = run_taco_processor(
-            brain_path=brain_path,
+            brain_path=copy_of(tp.BRAIN_PATH),
+            benchmarks_path=copy_of(tp.BENCHMARKS_PATH),
+            instances_path=copy_of(tp.INSTANCES_PATH),
+            interactions_path=copy_of(tp.INTERACTIONS_PATH),
+            cache_path=copy_of(tp.CACHE_PATH),
             state_path=state_path,
         )
         assert result["patterns"] >= 1
