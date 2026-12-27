@@ -1,0 +1,58 @@
+name: TA full tests
+
+# Every test on every change, so that a quality check cannot break unnoticed (Entry 363).
+# Needs no secrets: model calls are stubbed, and the tests run with no network.
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+env:
+  # Not a key. Some code refuses to start without a provider configured.
+  OPENROUTER_API_KEY: placeholder-for-tests
+  LANGFUSE_SKIP: "1"
+  # Fixed versions: tests compare against what these releases contain.
+  ATTACK_ENTERPRISE: "18.1"
+  ATTACK_ICS: "20.1"
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Allow an empty network namespace
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+
+      - name: Install the sandbox tool
+        run: sudo apt-get update -q && sudo apt-get install -y -q bubblewrap
+
+      - name: Install dependencies into venv
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install -r requirements.txt pytest "typer>=0.12" "rich>=13"
+
+      - name: Fetch MITRE ATT&CK data (not committed)
+        run: |
+          base=https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master
+          curl -sSfL -o chatbot/data/enterprise-attack.json $base/enterprise-attack/enterprise-attack-$ATTACK_ENTERPRISE.json
+          curl -sSfL -o chatbot/data/ics-attack.json $base/ics-attack/ics-attack-$ATTACK_ICS.json
+
+      - name: Install the second detector (pinned, sha256 checked)
+        run: bash scripts/leakguard/install_betterleaks.sh
+
+      - name: All tests, with no network
+        run: |
+          unshare -rn sh -c 'ip link set lo up && PYTHONPATH=. .venv/bin/python -m pytest -q -rfEs \
+            -p no:cacheprovider -W ignore --tb=short --show-capture=no -o log_cli=false \
+            tests --ignore=tests/archive'
