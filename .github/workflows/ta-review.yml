@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - '**/*.mmd'
+      - 'scripts/ci/**'
+      - '.github/workflows/ta-review.yml'
 
 jobs:
   ta-review:
@@ -27,9 +29,19 @@ jobs:
           python3 -m venv .venv
           .venv/bin/pip install -r requirements.txt
 
+      # The analysis needs ATT&CK data, which is not committed.
+      - name: Fetch MITRE ATT&CK data
+        run: bash .claude/skills/update-data/scripts/update-mitre.sh
+
+      # The API runs only on this runner, so its key is made here: no secret to forget.
+      - name: Make a key for this run
+        run: |
+          KEY=$(openssl rand -hex 32)
+          echo "::add-mask::$KEY"
+          echo "TA_API_KEY=$KEY" >> "$GITHUB_ENV"
+
       - name: Write .env for TA API
         env:
-          TA_API_KEY: ${{ secrets.TA_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
         run: |
           cat > .env << ENVEOF
@@ -70,7 +82,6 @@ jobs:
         run: .venv/bin/python scripts/ci/ta_pr_review.py
         env:
           TA_API_URL: http://localhost:8000
-          TA_API_KEY: ${{ secrets.TA_API_KEY }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           REPO: ${{ github.repository }}

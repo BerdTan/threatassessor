@@ -22,8 +22,8 @@ Add an entry after any significant architectural decision: date, what, why, alte
 ## GitHub Actions CI
 
 **Workflow:** `.github/workflows/ta-review.yml` — triggers on `**/*.mmd` PR changes.  
-**Flow:** governance_check → analyze-stream → export gate → PR comment + request_changes on BLOCK  
-**Secrets:** `TA_API_KEY`, `OPENROUTER_API_KEY` (optional for deterministic-only)  
+**Flow:** governance_check → analyze-stream → export gate → PR comment + request_changes on BLOCK; the check fails on BLOCK or NOT ASSESSED (Entry 359)  
+**Secrets:** `OPENROUTER_API_KEY` only (optional for deterministic-only); the API key is made per run  
 **Local test:** `TA_API_URL=http://localhost:8000 TA_API_KEY=<key> BASE_REF=master python3 scripts/ci/ta_pr_review.py`
 
 ---

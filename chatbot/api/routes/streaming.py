@@ -538,7 +538,7 @@ async def analyze_architecture_stream(
     # Resolve content from either file upload or raw text
     if mmd_text is not None:
         content = mmd_text.encode("utf-8")
-        filename = (mmd_name or "pasted").rstrip(".mmd") + ".mmd"
+        filename = (mmd_name or "pasted").removesuffix(".mmd") + ".mmd"
     elif architecture_file is not None:
         if not architecture_file.filename.endswith('.mmd'):
             raise HTTPException(

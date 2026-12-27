@@ -4,6 +4,20 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 359 — The CI review says PASS only for a diagram it really reviewed (2026-12-27)
+
+**Problem:** the architecture review on PRs marked diagrams PASS without reviewing them. In both runs whose logs survive, the API answered 401 (the repo holds no `TA_API_KEY` secret) and the check went green. A local copy of CI showed more: ATT&CK data is not committed so CI had none; a failed or blocked analysis and a missing gate verdict showed PASS; an empty file and a line of plain text got `gate=PASS`; the script read the analysis from the wrong key, so no score or path ever showed; and a pasted name ending in "d" or "m" was cut short, so its report could not be found.
+
+**Decided:** PASS needs the governance screen, the analysis and the gate to have all answered, with components and attack paths. Anything else is NOT ASSESSED and fails the check. A blocked pipeline is BLOCK. TA's own graphs (`docs/FAMILY.mmd`, `.claude/`) are SKIPPED. The workflow makes its own API key, fetches ATT&CK data, and reviews one known diagram when the review itself changes.
+
+**Measured (local copy of CI, no model key):** 19 known diagrams PASS with scores; empty and plain-text files are NOT ASSESSED; diagrams past the 19th in one run are refused by the rate limit and show NOT ASSESSED (CI-3).
+
+**Limits:** the gate itself still answers PASS for an empty diagram, so `ta gate` and MCP are unchanged (CI-3). ATT&CK data comes from the unpinned MITRE master.
+
+**Rejected:** adding the secret only (every other path still said PASS); warning without failing (a green check is what gets read).
+
+---
+
 ### Entry 358 — TAeval joins Prove; a control may claim only what its name accounts for (2026-12-27)
 
 **Problem:** checks keep missing. TATB's skills sat inside TAgym, so the judge lived with what is trained against it, and a control listing every mitigation ID raised the mean score on 29 reports from 90.8 to 94.0 and was never flagged.

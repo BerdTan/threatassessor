@@ -47,6 +47,26 @@ GH_HEADERS  = {
 
 ANALYSIS_TIMEOUT = 120  # seconds to wait for analyze-stream to complete
 
+# Only these two words mean the diagram was reviewed.
+VERDICTS = ("PASS", "BLOCK")
+NOT_ASSESSED = "NOT ASSESSED"
+SKIPPED = "SKIPPED"
+
+# Mermaid files in this repo that draw TA's own working, not a system to threat-model.
+NOT_ARCHITECTURES = (".claude/", "docs/FAMILY.mmd")
+
+# Reviewed when the review itself changes, so a broken review cannot stay hidden.
+CANARY = "tests/data/architectures/02_minimal_defended.mmd"
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+def is_architecture(path: Path) -> bool:
+    full = Path(path).resolve()
+    if not full.is_relative_to(REPO_ROOT):
+        return True
+    rel = full.relative_to(REPO_ROOT).as_posix()
+    return not any(rel.startswith(n) if n.endswith("/") else rel == n for n in NOT_ARCHITECTURES)
+
 
 # ── Step 1: find changed .mmd files ──────────────────────────────────────────
 
@@ -70,11 +90,13 @@ def get_changed_mmds(arch_paths: list[str] | None = None) -> list[Path]:
             ["git", "diff", f"origin/{BASE_REF}...HEAD", "--name-only", "--diff-filter=ACM"],
             capture_output=True, text=True, check=True,
         )
-        files = [Path(f) for f in result.stdout.splitlines() if f.endswith(".mmd")]
+        changed = result.stdout.splitlines()
+        files = [Path(f) for f in changed if f.endswith(".mmd")]
+        if not files and any(f.startswith(("scripts/ci/", ".github/workflows/ta-review")) for f in changed):
+            return [Path(CANARY)]
         return files
     except subprocess.CalledProcessError as e:
-        print(f"git diff failed: {e.stderr}")
-        return []
+        raise SystemExit(f"git diff failed, nothing was reviewed: {e.stderr}")
 
 
 # ── Step 2: governance_check ──────────────────────────────────────────────────
@@ -111,7 +133,7 @@ def run_analysis(mmd_text: str, arch_name: str) -> dict | None:
     )
     if not resp.ok:
         print(f"  analyze-stream error {resp.status_code}: {resp.text[:200]}")
-        return None
+        return {"error": {"detail": f"server answered {resp.status_code}"}}
 
     # Parse SSE stream manually — no sseclient dependency needed
     current_event = None
@@ -131,7 +153,10 @@ def run_analysis(mmd_text: str, arch_name: str) -> dict | None:
                     return None
             if current_event == "error":
                 print(f"  Analysis error: {data_str}")
-                return None
+                try:
+                    return {"error": json.loads(data_str)}
+                except json.JSONDecodeError:
+                    return {"error": {"detail": data_str}}
     return None
 
 
@@ -151,7 +176,7 @@ def fetch_export(arch_name: str) -> dict | None:
 # ── Step 5: format PR comment ─────────────────────────────────────────────────
 
 def _gate_emoji(result: str) -> str:
-    return "🚫 BLOCK" if result == "BLOCK" else "✅ PASS"
+    return {"PASS": "✅ PASS", "BLOCK": "🚫 BLOCK", SKIPPED: "➖ SKIPPED"}.get(result, "⚠️ NOT ASSESSED")
 
 
 def _severity_emoji(sev: str) -> str:
@@ -167,8 +192,8 @@ def build_comment(results: list[dict]) -> str:
     for r in results:
         gate = r.get("gate_result", "UNKNOWN")
         score = r.get("risk_score")
-        score_str = f"{score}/100" if score is not None else "—"
-        top = r.get("top_signal", "—")
+        score_str = f"{score}/100" if isinstance(score, (int, float)) else "—"
+        top = r.get("reason") or r.get("top_signal", "—")
         lines.append(f"| `{r['file']}` | {score_str} | {_gate_emoji(gate)} | {top} |")
 
     # Blocking detail sections
@@ -185,7 +210,7 @@ def build_comment(results: list[dict]) -> str:
         if paths:
             lines.append(f"\n<details><summary><code>{r['file']}</code> — top attack paths</summary>\n")
             for p in paths[:3]:
-                lines.append(f"- **{p.get('score', '?')}/100** · {p.get('path_summary', p.get('name', ''))}")
+                lines.append(f"- **{p.get('criticality_tier') or p.get('id', '?')}** · {p.get('entry', '?')} → {p.get('target', '?')}")
                 ttps = ", ".join(p.get("techniques", [])[:4])
                 if ttps:
                     lines.append(f"  - TTPs: `{ttps}`")
@@ -219,6 +244,87 @@ def post_github_review(body: str, blocked: bool):
 
 # ── Main ──────────────────────────────────────────────────────────────────────
 
+def _not_assessed(result: dict, reason: str) -> dict:
+    print(f"  NOT ASSESSED: {reason}")
+    result.update(gate_result=NOT_ASSESSED, reason=reason, risk_score=None)
+    return result
+
+
+def review_one(mmd_path: Path) -> dict:
+    """One diagram's verdict. PASS only when the screen, the analysis and the gate all answered."""
+    arch_name = mmd_path.stem  # filename without .mmd
+    result = {"file": str(mmd_path), "arch_name": arch_name}
+
+    if not is_architecture(mmd_path):
+        result.update(gate_result=SKIPPED, reason="not an architecture diagram")
+        return result
+
+    mmd_text = mmd_path.read_text(encoding="utf-8")
+
+    # Step 2: governance screen
+    print("  governance_check...", end=" ", flush=True)
+    screen_error = None
+    try:
+        gov = governance_check(mmd_text, arch_name)
+        result["gov_blocked"] = gov.get("blocked", False)
+        result["critical_rules"] = [
+            f for f in gov.get("findings", [])
+            if f.get("unmapped", {}).get("severity") in ("CRITICAL", "HIGH")
+        ]
+        result["top_signal"] = gov.get("fired_rules", ["—"])[0] if gov.get("fired_rules") else "—"
+        print(f"{'BLOCKED' if result['gov_blocked'] else 'ok'} | fired={gov.get('fired_rules', [])}")
+    except Exception as e:
+        screen_error = str(e)
+        print(f"error: {e}")
+
+    if result.get("gov_blocked") and result.get("critical_rules"):
+        print("  Skipping full analysis — CRITICAL block from governance")
+        result["gate_result"] = "BLOCK"
+        result["blocking_signals"] = [
+            f"{r.get('unmapped',{}).get('rule_id','?')} CRITICAL" for r in result["critical_rules"]
+        ]
+        return result
+
+    # Step 3: full analysis
+    print("  analyze-stream...", end=" ", flush=True)
+    analysis = run_analysis(mmd_text, arch_name)
+    if analysis and "error" in analysis:
+        detail = str(analysis["error"].get("detail", ""))
+        if analysis["error"].get("message") == "Analysis blocked":
+            result.update(gate_result="BLOCK", blocking_signals=[detail], reason=detail)
+            return result
+        return _not_assessed(result, f"analysis error: {detail[:120]}")
+    if not analysis:
+        return _not_assessed(result, "analysis did not finish")
+
+    gt = (analysis.get("data") or {}).get("analysis") or {}
+    paths = gt.get("expected_attack_paths", [])
+    result["top_paths"] = paths[:3]  # the engine's own order
+    if paths and result.get("top_signal") == "—":
+        result["top_signal"] = f"{paths[0].get('entry', '?')} → {paths[0].get('target', '?')}"
+
+    # Step 4: the gate. The server may have saved the report under a suffixed name.
+    print("  export...", end=" ", flush=True)
+    export = fetch_export(analysis.get("architecture_name") or arch_name)
+    if not export:
+        return _not_assessed(result, "no gate verdict: export unavailable")
+    if not export.get("architecture", {}).get("node_count"):
+        return _not_assessed(result, "no components could be read from the diagram")
+    if not paths:
+        return _not_assessed(result, "the analysis found no attack paths")
+    if screen_error:
+        return _not_assessed(result, "the governance screen did not run")
+
+    gate = export.get("gate", {})
+    if gate.get("result") not in VERDICTS:
+        return _not_assessed(result, f"unknown gate result: {gate.get('result')!r}")
+    result["gate_result"] = gate["result"]
+    result["blocking_signals"] = gate.get("blocking_signals", [])
+    result["risk_score"] = gt.get("expected_risk_score")
+    print(f"gate={result['gate_result']} risk={result['risk_score']}")
+    return result
+
+
 def main(arch_paths: list[str] | None = None) -> int:
     changed = get_changed_mmds(arch_paths)
     if not changed:
@@ -227,85 +333,20 @@ def main(arch_paths: list[str] | None = None) -> int:
 
     print(f"Changed .mmd files: {[str(f) for f in changed]}")
     results = []
-    any_blocked = False
-
     for mmd_path in changed:
-        arch_name = mmd_path.stem  # filename without .mmd
         print(f"\n── {mmd_path} ──")
-
         if not mmd_path.exists():
             print("  File deleted — skipping")
             continue
+        results.append(review_one(mmd_path))
 
-        mmd_text = mmd_path.read_text(encoding="utf-8")
-        result = {"file": str(mmd_path), "arch_name": arch_name}
-
-        # Step 2: governance screen
-        print("  governance_check...", end=" ", flush=True)
-        try:
-            gov = governance_check(mmd_text, arch_name)
-            result["gov_blocked"] = gov.get("blocked", False)
-            result["critical_rules"] = [
-                f for f in gov.get("findings", [])
-                if f.get("unmapped", {}).get("severity") in ("CRITICAL", "HIGH")
-            ]
-            result["top_signal"] = (
-                gov.get("fired_rules", ["—"])[0] if gov.get("fired_rules") else "—"
-            )
-            print(f"{'BLOCKED' if result['gov_blocked'] else 'ok'} | fired={gov.get('fired_rules', [])}")
-        except Exception as e:
-            print(f"error: {e}")
-            result["gov_blocked"] = False
-
-        # Step 3: full analysis (skip if governance already critical-blocked)
-        if result.get("gov_blocked") and result.get("critical_rules"):
-            print("  Skipping full analysis — CRITICAL block from governance")
-            result["gate_result"] = "BLOCK"
-            result["blocking_signals"] = [
-                f"{r.get('unmapped',{}).get('rule_id','?')} CRITICAL"
-                for r in result["critical_rules"]
-            ]
-            any_blocked = True
-        else:
-            print("  analyze-stream...", end=" ", flush=True)
-            analysis = run_analysis(mmd_text, arch_name)
-            if analysis:
-                gt = analysis.get("analysis", {})
-                result["risk_score"] = gt.get("risk_score") or gt.get("metadata", {}).get("risk_score")
-                paths = gt.get("expected_attack_paths", [])
-                result["top_paths"] = sorted(paths, key=lambda p: p.get("score", 0), reverse=True)[:3]
-                if result["top_paths"] and result.get("top_signal") == "—":
-                    result["top_signal"] = result["top_paths"][0].get("name", "—")
-                print(f"done | risk={result.get('risk_score')}")
-
-                # Step 4: export bundle for gate
-                print("  export...", end=" ", flush=True)
-                export = fetch_export(arch_name)
-                if export:
-                    gate = export.get("gate", {})
-                    result["gate_result"] = gate.get("result", "UNKNOWN")
-                    result["blocking_signals"] = gate.get("blocking_signals", [])
-                    # Pull risk score from export bundle (authoritative source)
-                    assessment = export.get("assessment", {})
-                    result["risk_score"] = assessment.get("risk_score_before") or assessment.get("risk_score_after")
-                    print(f"gate={result['gate_result']} risk={result.get('risk_score')}")
-                else:
-                    result["gate_result"] = "PASS"
-                    print("not available — defaulting to PASS")
-            else:
-                result["gate_result"] = "UNKNOWN"
-                print("analysis failed")
-
-        if result.get("gate_result") == "BLOCK":
-            any_blocked = True
-
-        results.append(result)
+    blocked = any(r["gate_result"] == "BLOCK" for r in results)
+    unassessed = any(r["gate_result"] == NOT_ASSESSED for r in results)
 
     # Step 5+6: comment and review
-    comment = build_comment(results)
-    post_github_review(comment, any_blocked)
+    post_github_review(build_comment(results), blocked)
 
-    return 1 if any_blocked else 0
+    return 1 if blocked or unassessed else 0
 
 
 if __name__ == "__main__":
