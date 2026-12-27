@@ -4,6 +4,18 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 355 — No authentication means redesign; layer headings are not segmentation (2026-12-27)
+
+**Problem:** `21_agentic_ai_system` shows no authentication anywhere and scored 55, above the redesign line. Its "Frontend Layer" and "Data Layer" headings counted as network segmentation, and its "LLM API Gateway" as an API gateway.
+
+**Decided (author):** a diagram lacking default security, especially authentication, is a redesign case. The engine now records `authentication_present` from node and connection labels, and a redesign plan starts with requiring it. "layer" no longer implies segmentation; a gateway in front of a model is not an API gateway.
+
+**Measured on 29 corpus diagrams, no model calls:** 9 scores fell; redesign goes from 17 to 23; 20 diagrams show no authentication.
+
+**Limits:** read from labels, so authentication that is real but not drawn counts as absent. A VPN alone does not count. An analysis made before this has no record, and the ScrumMaster says it was not judged.
+
+---
+
 ### Entry 354 — Redesign is advised on the defensibility score (2026-12-27)
 
 **Problem:** the old rule compared findings that controls can fix with those they cannot. Critics write severity as `HIGH` and `high` and only lowercase was counted. Every gap is marked fixable in code, so only blindspots counted as unfixable. On 29 saved reports the rule said redesign on 25, including a defended and a zero-trust diagram; with the capitals fixed it said redesign on none.

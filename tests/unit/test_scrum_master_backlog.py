@@ -57,3 +57,16 @@ def test_redesign_note_says_why():
     sm = ScrumMasterCritic()
     sm._needs_redesign({"expected_defensibility": 16})
     assert "defensibility 16/100 is below 40" in sm._build_synthesis_note(95, 95, 0, True, [], [])
+
+
+def test_no_authentication_means_redesign_and_a_first_action(monkeypatch):
+    sm = ScrumMasterCritic()
+    truth = {"expected_defensibility": 80, "authentication_present": False}
+    assert sm._needs_redesign(truth)
+    assert "shows no authentication" in sm._build_synthesis_note(95, 95, 0, True, [], [])
+    monkeypatch.setattr(sm, "_build_redesign_recommendations", lambda *a: [])
+    plan = sm._build_action_plan(SimpleNamespace(), [], redesign_signal=True, ground_truth=truth)
+    assert plan[0]["priority"] == "critical" and "authentication" in plan[0]["action"]
+    assert not sm._needs_redesign({"expected_defensibility": 80, "authentication_present": True})
+    sm._needs_redesign({"expected_defensibility": 80})
+    assert "Authentication was not judged" in sm._build_synthesis_note(95, 95, 0, False, [], [])

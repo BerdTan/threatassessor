@@ -31,7 +31,8 @@ from chatbot.modules.control_detection import (
     detect_controls_in_architecture,
     identify_missing_controls,
     calculate_control_coverage,
-    map_controls_to_mitigations
+    map_controls_to_mitigations,
+    has_authentication,
 )
 from chatbot.modules.scoring import (
     score_technique,
@@ -1586,6 +1587,7 @@ def generate_ground_truth(
         },
         "description": f"{arch_type.replace('_', ' ').title()} architecture",
         "controls_present": controls_present,
+        "authentication_present": has_authentication(nodes_list, edges_list),
         "controls_missing": controls_missing_names,
         "control_recommendations": control_recommendations,  # Full details with confidence
         "expected_attack_paths": attack_paths,

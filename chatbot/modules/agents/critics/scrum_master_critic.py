@@ -591,17 +591,19 @@ class ScrumMasterCritic:
     # ------------------------------------------------------------------
 
     def _needs_redesign(self, ground_truth: Dict) -> bool:
-        """Redesign when the diagram as drawn scores low on defensibility.
+        """Redesign when the diagram as drawn scores low on defensibility, or shows no authentication.
 
         The engine computes the score without a model, so one diagram gets one verdict.
         It does not depend on how many findings the critics happened to write.
         """
         score = (ground_truth or {}).get("expected_defensibility")
         self._defensibility = score if isinstance(score, (int, float)) else None
+        # None: an analysis made before this was recorded, so it cannot be judged
+        self._authn = (ground_truth or {}).get("authentication_present")
         if self._defensibility is None:
-            logger.warning("ScrumMaster: no defensibility score, redesign not judged")
-            return False
-        return score < REDESIGN_BELOW
+            logger.warning("ScrumMaster: no defensibility score, redesign not judged on it")
+        low = self._defensibility is not None and score < REDESIGN_BELOW
+        return low or self._authn is False
 
     # ------------------------------------------------------------------
     # Step 4: Formulate proposals (LLM pass — one call for all impediments)
@@ -826,6 +828,16 @@ class ScrumMasterCritic:
                         "confidence_gain": 1.0,
                         "is_antipattern": False,
                     })
+            if (ground_truth or {}).get("authentication_present") is False:
+                recs.insert(0, {
+                    "action": "Require authentication where users and services enter the design, and draw it in the diagram",
+                    "rationale": "No node or connection shows anyone having to prove who they are.",
+                    "priority": "critical",
+                    "tier": "structural",
+                    "effort": "weeks",
+                    "confidence_gain": 0.0,
+                    "is_antipattern": False,
+                })
             # Highest severity first; the first PLAN_TOP are the plan, the rest stay as backlog
             _PRIO_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3}
             recs.sort(key=lambda x: _PRIO_ORDER.get((x.get("priority") or "low").lower(), 3))
@@ -1523,9 +1535,17 @@ class ScrumMasterCritic:
         if hasattr(self, "_defensibility") and score is None:
             gap += "No defensibility score, so the need for a redesign was not judged. "
 
+        if hasattr(self, "_authn") and self._authn is None:
+            gap += "Authentication was not judged: re-run the analysis to record it. "
+
         if redesign:
-            if score is not None:
-                gap += f"Redesign advised: defensibility {score}/100 is below {REDESIGN_BELOW}. "
+            why = []
+            if score is not None and score < REDESIGN_BELOW:
+                why.append(f"defensibility {score}/100 is below {REDESIGN_BELOW}")
+            if getattr(self, "_authn", None) is False:
+                why.append("the diagram shows no authentication")
+            if why:
+                gap += f"Redesign advised: {' and '.join(why)}. "
             # Clarify: n_unresolvable is a subset of n_found, not additive
             unres_note = f"all {n_unresolvable}" if n_unresolvable == n_found else f"{n_unresolvable} of {n_found}"
             return gap + (
