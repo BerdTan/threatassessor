@@ -148,6 +148,9 @@ def detect_controls_in_text(text: str) -> Set[str]:
                 pattern = r'(?:^|[\s\-/\(\)\[\]])' + re.escape(keyword) + r'(?:$|[\s\-/\(\)\[\]])'
 
             match = re.search(pattern, normalized)
+            # A gateway in front of a model is not the gateway in front of users
+            if match and control_name == "api gateway" and re.search(r"(llm|model|ai)[\s\-]*$", normalized[:match.start()]):
+                continue
             if match:
                 # Check if negation appears before the match
                 # Look for negation within last 20 chars before match
@@ -160,6 +163,20 @@ def detect_controls_in_text(text: str) -> Set[str]:
                 break  # Found match for this control, move to next
 
     return detected
+
+
+_AUTHN = re.compile(
+    r"\b(mfa|2fa|multi-factor|two-factor|totp|fido2|sso|single sign-on|sign-?in|log-?in|saml|oauth2?|oidc|openid|"
+    r"okta|auth0|keycloak|cognito|entra|azure ad|active directory|ldap|kerberos|radius|adfs|iam|idp|"
+    r"identity provider|cloud identity|domain controller|authentication|auth (service|server|layer)|authorization server|"
+    r"jwt|bearerauth|apikeyauth|mtls)\b", re.IGNORECASE)
+_AUTHN_NEGATED = re.compile(r"\b(no|without|missing|lacking|absent)[\s\-]+\w*\s*auth\w*|unauthenticated", re.IGNORECASE)
+
+
+def has_authentication(nodes: List[Dict], edges: List[Dict]) -> bool:
+    """True when any node or connection label shows that someone has to prove who they are."""
+    labels = [n.get("label") or n.get("id", "") for n in nodes] + [e.get("label") or "" for e in edges]
+    return any(_AUTHN.search(_AUTHN_NEGATED.sub(" ", str(label))) for label in labels)
 
 
 def detect_controls_in_architecture(nodes: List[Dict], edges: List[Dict], subgraphs: List[Dict] = None) -> Dict[str, List[str]]:
@@ -217,7 +234,8 @@ def detect_controls_in_architecture(nodes: List[Dict], edges: List[Dict], subgra
     # Check subgraphs for segmentation indicators
     if subgraphs and len(subgraphs) >= 2:
         # Multiple subgraphs often indicate network segmentation
-        segmentation_keywords = ["tier", "zone", "layer", "vpc", "subnet", "dmz", "segment"]
+        # "layer" is how diagrams head their sections; it draws no network boundary
+        segmentation_keywords = ["tier", "zone", "vpc", "subnet", "dmz", "segment"]
 
         has_segmentation_keywords = any(
             any(kw in subgraph.get("label", "").lower() for kw in segmentation_keywords)
