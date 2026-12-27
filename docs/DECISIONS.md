@@ -4,6 +4,20 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 364 — A VPN is a way in, and a repeated plan is doubtful (2026-12-27)
+
+**Problem:** `VPN Gateway` was never an entry point ("gateway" marks a backend component), so no path started there and no check could ask for one. And one generic sentence with a different component named each time passed every check (0 of 29 flagged).
+
+**Decided:** a VPN that nothing feeds is an entry point. A plan of four or more actions is `doubtful` when fewer than 40% still differ once component names are removed.
+
+**Measured:** across the 38 diagrams only 06 changes (one added path, VPN to Firewall to App1 to SQL; risk 77 to 80). In 29 real plans at least 64% of actions differed. On 24 fresh reports the generic plan with names added is flagged 24 times (0 before), undamaged 0.
+
+**Limits:** it catches repetition, not empty advice: a generic plan reworded in each action still passes. The 40% was set from the same 29 reports, with a fault I planted. A VPN drawn with a link into it is still not an entry point.
+
+**Rejected:** judging `first_step` the same way (real plans go down to 15% distinct there).
+
+---
+
 ### Entry 363 — Every test runs on every pull request (2026-12-27)
 
 **Problem:** GitHub ran 12 test files, so a quality check could break unnoticed. The full suite failed in a bare checkout (25 failed): tests leaned on a developer's `.env`, a package not in `requirements.txt` and whichever ATT&CK release was on disk.

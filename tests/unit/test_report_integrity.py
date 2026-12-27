@@ -122,5 +122,17 @@ def test_a_component_is_matched_as_a_whole_word():
     assert r["verdict"] == "doubtful" and r["facts"]["plan_actions_naming_a_component"] == 0
 
 
+def test_one_sentence_repeated_with_component_names_swapped_is_doubtful():
+    plan = {"action_plan": [{**GENERIC, "action": f"Enforce MFA on {n}"} for n in ("web server", "orders db") * 2]}
+    r = check({**CLEAN, **SHOP}, sm=plan)
+    assert any("say only 1 different thing" in d for d in r["doubtful"]), r
+
+
+def test_different_actions_on_the_same_component_are_not_repetition():
+    plan = {"action_plan": [{**GENERIC, "action": f"{a} on the web server"}
+                            for a in ("Enforce MFA", "Rotate keys", "Add rate limits", "Ship logs")]}
+    assert not any("different thing" in d for d in check({**CLEAN, **SHOP}, sm=plan)["doubtful"])
+
+
 def test_no_plan_is_reported_as_not_checked():
     assert any("plan is about this diagram" in n for n in check(CLEAN)["not_checked"])
