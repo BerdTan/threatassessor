@@ -24,7 +24,7 @@ def _with(change):
 def test_clean_report_is_not_called_good():
     result = check(CLEAN)
     assert result["verdict"] == "no fault found"
-    assert "whether threats are missing" in result["not_checked"]
+    assert "whether threats are missing (no answer key for this diagram)" in result["not_checked"]
 
 
 def test_missing_catalogue_is_not_read_as_invented_ids(monkeypatch):

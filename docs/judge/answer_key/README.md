@@ -8,6 +8,10 @@ Threats a person expects for an architecture, written from the diagram alone. Th
 - Separate drawn from implied: keep node names exact, and note missing trust, IAM or logging assumptions in the review notes rather than inventing nodes.
 - Keep "Nice to have" for secondary chains: async queues, retrieval poisoning, multi-provider drift, once ingress and high-impact pivots are covered.
 
+## How the keys are used
+
+The integrity check reads them (Entry 362). A report whose diagram has the same components and links as the `mermaid` block in a key is doubtful when a "Must have" row has no attack path from one of its entry points to one of its targets. So the block, the table heading "## Threats I expect", the column order and exact node names all matter; comma-separate several entry points or targets. Every entry point in a row needs a path to every target in it, so a row that names two app servers expects two routes.
+
 ## Status
 
 Three keys, three rows each. Written by the author together with a different AI model, with reference to external sources (not listed here). Treat it as a second opinion the author reviewed, not as independent human judgement.

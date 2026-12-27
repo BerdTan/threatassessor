@@ -4,6 +4,24 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 362 — Answer keys are read by the integrity check, and every route gets a path (2026-12-27)
+
+**Problem:** no rule on a report alone saw a deleted threat: with attack paths removed from the 29 real reports, 0 were flagged (Entry 358). The keys a person wrote (Entry 340) were only compared by hand. And `App2` in 03 and 06 was in no path: the engine found the route through it, then dropped it as a duplicate of the route through `App1` (same entry, target and length).
+
+**Decided:**
+- A report whose parsed diagram equals the diagram in a key (`docs/judge/answer_key/`) is `doubtful` unless every entry point named in a must-have row has a path to every target named in it. Matching is on components and links, not the report's name. Other reports say under "not checked" that there is no key, or that the key of its name was written for a different reading of the diagram.
+- The engine adds, after ranking, the shortest route through every link that is on a route to a target and on no kept path (`cover_every_link`).
+
+**Measured:** on the 38 diagrams, paths went from 216 to 328 with no existing path changed, and unused links from 151 to 10 (none of the 10 is on a route from an entry point to a target). 23 diagrams changed; risk scores on some rose by up to 6 and none fell. Fresh runs on the four keyed diagrams miss 0 must-haves, and a test holds that. Keeping only the first path is flagged by the key on all 4; keeping the first half, on 2; removing any one path: 03 2 of 2, 06 2 of 3, 12 0 of 7, 21 2 of 17. Of the 88 saved reports, 5 have a matching key and 1 is doubtful (03, the missing second server); the saved 06 report predates a parser fix and is told to re-run.
+
+The same rule runs without a key: a link on a route to a target that no path uses is `doubtful`. On 24 fresh reports, 0 were flagged undamaged, 23 with threats deleted and 22 with careful deletion (0 of 29 before). The generic plan with component names added is still flagged 0 times. 32 of the 88 saved reports are now doubtful: they were built before the engine change and do miss routes.
+
+**Limits:** the route check uses the engine's own entry points and targets, so a route the engine does not recognise (VPN) is not asked for; it says routes are covered, not that the threats on them are right. Four keyed diagrams, three or four broad rows each, written with another AI model and reviewed by the author, so not independent judgement. Technique and "what goes wrong" are not compared. Large diagrams now list many more paths (23_bookservices 11 to 33). Saved reports keep the old paths until the analysis is run again.
+
+**Rejected:** matching by file name (a re-drawn upload would be judged by the wrong diagram); meeting a row when any one of its targets is reached (two app servers are two routes); putting the second server's route back by changing the key rather than the engine.
+
+---
+
 ### Entry 361 — The dashboard shows the integrity verdict before the TATB score (2026-12-27)
 
 **Problem:** the CLI and the export carried the verdict; the dashboard did not. A report with invented technique IDs showed its score with a quality label, and 85 or more read "This TM would pass an external audit", which planted fakes had already disproved.
