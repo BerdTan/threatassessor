@@ -66,9 +66,7 @@ def calculate_f1(precision: float, recall: float) -> float:
     return 2 * (precision * recall) / (precision + recall)
 
 
-import pytest as _pytest
-@_pytest.mark.skip(reason="standalone script — run directly with mmd_file/gt_file args, not via pytest")
-def test_control_detection(mmd_file: str, gt_file: str) -> dict:
+def evaluate_control_detection(mmd_file: str, gt_file: str) -> dict:
     """
     Test control detection against ground truth.
 
@@ -167,7 +165,7 @@ def main():
         arch_name = mmd_file.split('/')[-1].replace('.mmd', '')
 
         # Test control detection
-        result = test_control_detection(mmd_file, gt_file)
+        result = evaluate_control_detection(mmd_file, gt_file)
 
         # Status indicator
         if result["f1"] >= 0.80:

@@ -404,8 +404,7 @@ class TestE2EHoldOutInference:
 
     def test_infer_predicts_missing_controls_for_hold_out_archs(self, tmp_path):
         report = Path(__file__).resolve().parents[2] / "report"
-        brain_path = report / "ta_brain.json"
-        instances_path = report / "ta_brain_instances.jsonl"
+        from chatbot.modules.ta_brain_query import BRAIN_PATH as brain_path, INSTANCES_PATH as instances_path
 
         if not brain_path.exists() or not instances_path.exists():
             pytest.skip("Brain not built — run: python3 -m chatbot.modules.ta_brain_builder")

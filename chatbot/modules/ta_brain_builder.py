@@ -2,8 +2,8 @@
 TA Brain builder — Stage 1: instance ingest + distiller.
 
 Reads all corpus architecture reports and produces:
-  report/ta_brain_instances.jsonl  — append-only instance layer
-  report/ta_brain.json             — pattern + meta layer
+  report/brain/ta_brain_instances.jsonl  — append-only instance layer
+  report/brain/ta_brain.json             — pattern + meta layer
 
 Determinism contract: NO LLM calls anywhere in this module. All confidence
 values are formula-derived. topology_signature is a pure hash.
