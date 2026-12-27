@@ -4,6 +4,20 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 354 — Redesign is advised on the defensibility score (2026-12-27)
+
+**Problem:** the old rule compared findings that controls can fix with those they cannot. Critics write severity as `HIGH` and `high` and only lowercase was counted. Every gap is marked fixable in code, so only blindspots counted as unfixable. On 29 saved reports the rule said redesign on 25, including a defended and a zero-trust diagram; with the capitals fixed it said redesign on none.
+
+**Decided (author):** redesign when `expected_defensibility` is below 40. The engine computes it without a model. It applies before the 90% confidence shortcut, and a missing score is stated in the note. Severity is also compared whatever its capitals.
+
+**Measured on the saved findings:** 17 of 29 flagged; the four diagrams with self-evident names come out as expected.
+
+**Limits:** 40 is not calibrated and four named cases are a thin test. `21_agentic_ai_system` (55, 7 critical findings) is not flagged.
+
+**Rejected:** any critical finding (27 of 29); three or more critical findings (13 of 29, depends on how much critics write).
+
+---
+
 ### Entry 353 — A redesign plan shows five actions; the rest are backlog (2026-12-26)
 
 **Problem:** the first run with Claude gave a small architecture 30 actions. The redesign path appended every proposal, unsorted.

@@ -8,7 +8,7 @@ not score maximisation.
 Algorithm:
 1. Analyse impediments — deterministic, no LLM
 2. Confidence gate: ≥90% → prioritise only, no re-triggering
-3. Harmony check: majority unresolvable → redesign_signal, no re-triggering
+3. Defensibility below REDESIGN_BELOW → redesign_signal, no re-triggering
 4. Targeted re-trigger (up to max_iterations=2, max 2 critics/iteration)
 5. Stop early if delta < MIN_DELTA (further rounds won't help)
 6. Build the action plan: 5 items up front; on redesign the rest are kept and marked backlog
@@ -131,6 +131,10 @@ class ImpedimentItem:
     proposed_resolution: str = "" # concrete proposal (empty if not resolvable)
     target_critic: str = ""       # critic best placed to address this
 
+    def __post_init__(self):
+        # critics write HIGH and high; every check below compares lowercase
+        self.severity = str(self.severity or "medium").lower()
+
 
 @dataclass
 class BaselineFeedback:
@@ -212,6 +216,7 @@ _CRITIC_FILES = {
 # ---------------------------------------------------------------------------
 
 PLAN_TOP = 5   # actions shown up front
+REDESIGN_BELOW = 40   # defensibility score under which a redesign is advised (Entry 354)
 
 
 def _finding_text(item) -> str:
@@ -311,8 +316,11 @@ class ScrumMasterCritic:
         impediments = self._analyse_impediments(current_result)
         all_impediments = impediments
 
+        # Judged before the confidence gate: confidence is about the review, not the design
+        redesign = self._needs_redesign(ground_truth)
+
         # Step 2: Confidence gate — if already confident, skip re-triggering entirely
-        if initial_confidence >= confidence_target:
+        if initial_confidence >= confidence_target and not redesign:
             logger.info(
                 f"ScrumMaster: confidence {initial_confidence:.1f}% >= {confidence_target}% "
                 "— skipping re-triggers, focusing on prioritisation"
@@ -341,10 +349,10 @@ class ScrumMasterCritic:
                 perf=dict(self._perf_acc),
             )
 
-        # Step 3: Harmony check — majority unresolvable → redesign signal
-        harmony_ok = self._harmony_check(impediments)
-        if not harmony_ok:
-            logger.info("ScrumMaster: harmony check failed — redesign_signal=True")
+        # Step 3: a design that is hard to defend needs redrawing, not only more controls
+        if redesign:
+            logger.info("ScrumMaster: defensibility %s < %s, redesign_signal=True",
+                        self._defensibility, REDESIGN_BELOW)
             baseline_fb = self._build_baseline_feedback(current_result, ground_truth, impediments, report_dir)
             # Still formulate proposals for resolvable impediments — redesign doesn't mean abandon them
             impediments = self._formulate_proposals(impediments, ground_truth)
@@ -523,7 +531,7 @@ class ScrumMasterCritic:
                 continue
             for gap in getattr(vr, "gaps", []):
                 desc = _finding_text(gap)
-                severity = gap.get("severity", "medium") if isinstance(gap, dict) else "medium"
+                severity = str(gap.get("severity", "medium")).lower() if isinstance(gap, dict) else "medium"
                 affected = gap.get("affected_items", []) if isinstance(gap, dict) else []
 
                 # Detect-only reclassification: if this is a Tester gap referencing a
@@ -582,16 +590,18 @@ class ScrumMasterCritic:
     # Step 3: Harmony check
     # ------------------------------------------------------------------
 
-    def _harmony_check(self, impediments: List[ImpedimentItem]) -> bool:
-        """Returns True (harmony reachable) or False (redesign needed)."""
-        critical_or_high = [i for i in impediments if i.severity in ("critical", "high")]
-        if not critical_or_high:
-            return True  # nothing blocking harmony
-        resolvable = [i for i in critical_or_high if i.resolvable]
-        unresolvable = [i for i in critical_or_high if not i.resolvable]
-        if not resolvable and unresolvable:
-            return False  # all high-severity impediments are structural
-        return len(resolvable) >= len(unresolvable)
+    def _needs_redesign(self, ground_truth: Dict) -> bool:
+        """Redesign when the diagram as drawn scores low on defensibility.
+
+        The engine computes the score without a model, so one diagram gets one verdict.
+        It does not depend on how many findings the critics happened to write.
+        """
+        score = (ground_truth or {}).get("expected_defensibility")
+        self._defensibility = score if isinstance(score, (int, float)) else None
+        if self._defensibility is None:
+            logger.warning("ScrumMaster: no defensibility score, redesign not judged")
+            return False
+        return score < REDESIGN_BELOW
 
     # ------------------------------------------------------------------
     # Step 4: Formulate proposals (LLM pass — one call for all impediments)
@@ -1509,7 +1519,13 @@ class ScrumMasterCritic:
         if own:
             gap += f"The ScrumMaster's own model did not answer every call: {'; '.join(own)}. "
 
+        score = getattr(self, "_defensibility", None)
+        if hasattr(self, "_defensibility") and score is None:
+            gap += "No defensibility score, so the need for a redesign was not judged. "
+
         if redesign:
+            if score is not None:
+                gap += f"Redesign advised: defensibility {score}/100 is below {REDESIGN_BELOW}. "
             # Clarify: n_unresolvable is a subset of n_found, not additive
             unres_note = f"all {n_unresolvable}" if n_unresolvable == n_found else f"{n_unresolvable} of {n_found}"
             return gap + (

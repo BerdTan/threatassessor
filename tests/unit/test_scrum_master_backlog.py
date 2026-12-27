@@ -33,3 +33,27 @@ def test_findings_without_a_description_read_as_sentences():
     )
     texts = [i.description for i in ScrumMasterCritic()._analyse_impediments(moe)]
     assert texts == ["Critics disagree on MFA coverage: Different lists were read.", "Require FIDO2 on logins."]
+
+
+def test_capitalised_severity_counts():
+    moe = SimpleNamespace(blackhat_result=SimpleNamespace(
+        gaps=[{"severity": "HIGH", "description": "pivot"}], recommendations=[]))
+    sm = ScrumMasterCritic()
+    found = sm._analyse_impediments(moe)
+    assert [i.severity for i in found] == ["high"]
+    assert ImpedimentItem("blindspot", [], "x", "CRITICAL", [], False).severity == "critical"
+
+
+def test_redesign_follows_the_defensibility_score():
+    sm = ScrumMasterCritic()
+    assert sm._needs_redesign({"expected_defensibility": 16})
+    assert not sm._needs_redesign({"expected_defensibility": 40})
+    assert not sm._needs_redesign({"expected_defensibility": 80})
+    assert not sm._needs_redesign({})
+    assert "not judged" in sm._build_synthesis_note(50, 50, 0, False, [], [])
+
+
+def test_redesign_note_says_why():
+    sm = ScrumMasterCritic()
+    sm._needs_redesign({"expected_defensibility": 16})
+    assert "defensibility 16/100 is below 40" in sm._build_synthesis_note(95, 95, 0, True, [], [])
