@@ -33,3 +33,12 @@ def test_findings_without_a_description_read_as_sentences():
     )
     texts = [i.description for i in ScrumMasterCritic()._analyse_impediments(moe)]
     assert texts == ["Critics disagree on MFA coverage: Different lists were read.", "Require FIDO2 on logins."]
+
+
+def test_capitalised_severity_counts():
+    moe = SimpleNamespace(blackhat_result=SimpleNamespace(
+        gaps=[{"severity": "HIGH", "description": "pivot"}], recommendations=[]))
+    sm = ScrumMasterCritic()
+    found = sm._analyse_impediments(moe)
+    assert [i.severity for i in found] == ["high"]
+    assert ImpedimentItem("blindspot", [], "x", "CRITICAL", [], False).severity == "critical"

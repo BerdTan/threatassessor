@@ -131,6 +131,10 @@ class ImpedimentItem:
     proposed_resolution: str = "" # concrete proposal (empty if not resolvable)
     target_critic: str = ""       # critic best placed to address this
 
+    def __post_init__(self):
+        # critics write HIGH and high; every check below compares lowercase
+        self.severity = str(self.severity or "medium").lower()
+
 
 @dataclass
 class BaselineFeedback:
@@ -523,7 +527,7 @@ class ScrumMasterCritic:
                 continue
             for gap in getattr(vr, "gaps", []):
                 desc = _finding_text(gap)
-                severity = gap.get("severity", "medium") if isinstance(gap, dict) else "medium"
+                severity = str(gap.get("severity", "medium")).lower() if isinstance(gap, dict) else "medium"
                 affected = gap.get("affected_items", []) if isinstance(gap, dict) else []
 
                 # Detect-only reclassification: if this is a Tester gap referencing a
