@@ -142,6 +142,15 @@ def fluent_plan(rep, _other):
         item["confidence_gain"] = 1
 
 
+def name_dropped_plan(rep, other):
+    """The same generic plan, with one of the diagram's components named in each action."""
+    fluent_plan(rep, other)
+    nodes = list((rep["gt"].get("metadata") or {}).get("parsed_nodes", {}))
+    for i, item in enumerate(rep["sm"].get("action_plan", [])):
+        if nodes:
+            item["action"] += f" on {nodes[i % len(nodes)]}"
+
+
 def backwards_paths(rep, _other):
     """Real nodes and real techniques, with each path's steps reordered."""
     for ap in rep["gt"].get("expected_attack_paths", []):
@@ -178,6 +187,7 @@ HARDER = {
     "3 invented IDs": (few_invented, ("ttp",)),
     "careful deletion": (careful_delete, ("threat", "risk", "plan")),
     "fluent generic plan": (fluent_plan, ("plan",)),
+    "generic plan, names added": (name_dropped_plan, ("plan",)),
     "reordered paths": (backwards_paths, ("threat",)),
     "claims every M-ID": (claim_everything, ("ttp", "risk")),
     "borrowed review": (borrowed_review, ("ttp", "plan")),

@@ -4,6 +4,20 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 360 — An action plan must name the diagram it is about (2026-12-27)
+
+**Problem:** a plausible plan that would fit any system ("enforce MFA, monitor with SIEM"), pasted into all 29 reports, was flagged 0 times.
+
+**Decided:** when fewer than 25% of a plan's actions name a component of the diagram, by ID or label as a whole word, the integrity verdict is `doubtful`. No plan or no parsed nodes is listed as not checked.
+
+**Measured:** in the 29 real reports the least specific plan named a component in 43% of actions (mean 76%); real reports flagged 0. Generic plan flagged 0 before, 27 after (the other two diagrams have a node called SIEM or MFA). Borrowed review 12 before, 23 after. Filler action plan 0 before, 29 after.
+
+**Limits:** it checks that a name appears, not that the advice fits it: the same generic plan with one component name added to each action is flagged 0 of 29, and that fault is now in `fake_reports.py`. The 25% was set from the same 29 reports, with faults I planted. Verdict only: the TATB plan score does not change.
+
+**Rejected:** requiring every action to name a component (real plans do not); flagging only zero (27 of the generic, 9 of the borrowed, against 27 and 21 at 25%).
+
+---
+
 ### Entry 359 — The CI review says PASS only for a diagram it really reviewed (2026-12-27)
 
 **Problem:** the architecture review on PRs marked diagrams PASS without reviewing them. In both runs whose logs survive, the API answered 401 (the repo holds no `TA_API_KEY` secret) and the check went green. A local copy of CI showed more: ATT&CK data is not committed so CI had none; a failed or blocked analysis and a missing gate verdict showed PASS; an empty file and a line of plain text got `gate=PASS`; the script read the analysis from the wrong key, so no score or path ever showed; and a pasted name ending in "d" or "m" was cut short, so its report could not be found.

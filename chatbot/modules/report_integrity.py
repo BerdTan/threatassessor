@@ -18,6 +18,8 @@ from chatbot.modules.mitre import get_mitre_helper
 # Set from 28 real reports on 2026-12-24: their highest values were 0.54 and 0.23.
 UNBACKED_DOUBTFUL = 0.75
 UNSUPPORTED_DOUBTFUL = 0.50
+# Set from 29 real reports on 2026-12-27: in the least specific, 43% of actions named a component.
+PLAN_NAMES_DOUBTFUL = 0.25
 
 _ATLAS = "AML."
 _CATALOGUE = None  # control name -> mitigation IDs, built on first use
@@ -90,6 +92,21 @@ def unexplained_mitigations(control):
     mitigations are not judged: TA has no name-to-mitigation table for them."""
     claimed = {m for m in control.get("mitigations") or [] if not m.startswith(_ATLAS)}
     return claimed - catalogued_mitigations(control.get("control") or control.get("name"))
+
+
+def items_naming_a_component(items, parsed_nodes):
+    """How many action plan items name a component of this diagram, by ID or label."""
+    names = set()
+    for node_id, node in parsed_nodes.items():
+        label = node.get("label") if isinstance(node, dict) else node
+        for name in (node_id, re.split(r"<br\s*/?>|\n", str(label or ""))[0]):
+            if len(name.strip()) >= 2:
+                names.add(name.strip().lower())
+    if not names:
+        return 0
+    found = re.compile(r"(?<![a-z0-9])(?:" + "|".join(map(re.escape, sorted(names))) + r")(?![a-z0-9])")
+    return sum(bool(found.search(" ".join(v for v in i.values() if isinstance(v, str)).lower()))
+               for i in items)
 
 
 def check(gt, moe=None, sm=None):
@@ -165,6 +182,17 @@ def check(gt, moe=None, sm=None):
     unread = meta.get("unread_lines") or []
     if unread:
         doubtful.append(f"{len(unread)} diagram line(s) could not be read, so components or links may be missing")
+
+    items = [i for i in (sm or {}).get("action_plan") or [] if isinstance(i, dict)]
+    components = meta.get("parsed_nodes") or {}
+    if items and components:
+        named = items_naming_a_component(items, components)
+        facts["plan_actions"] = len(items)
+        facts["plan_actions_naming_a_component"] = named
+        if named / len(items) < PLAN_NAMES_DOUBTFUL:
+            doubtful.append(f"{named} of {len(items)} actions in the plan name a component of this diagram")
+    else:
+        not_checked.append("whether the plan is about this diagram (no action plan or no parsed nodes)")
 
     support = set((moe or {}).get("technique_support") or {})
     if support:
