@@ -4,6 +4,20 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 363 — Every test runs on every pull request (2026-12-27)
+
+**Problem:** GitHub ran 12 test files, so a quality check could break unnoticed. The full suite failed in a bare checkout (25 failed): tests leaned on a developer's `.env`, a package not in `requirements.txt` and whichever ATT&CK release was on disk.
+
+**Decided:** `.github/workflows/ta-tests.yml` runs the whole suite on pushes to master and on pull requests, with no secrets and no network. ATT&CK is pinned (Enterprise 18.1, ICS 20.1). The one test that needed a real Hetzner key sets a placeholder itself.
+
+**Measured:** in a fresh clone, 2412 passed, 0 failed, 17 skipped, 2 expected failures.
+
+**Limits:** the 17 skips need files that are not committed (local reports, the Brain, the TAwatch corpus), so those tests only run on the author's machine. `ta-review.yml` still fetches unpinned ATT&CK.
+
+**Rejected:** adding the quality tests to the hand-picked list (the next new test would be missed again).
+
+---
+
 ### Entry 362 — Answer keys are read by the integrity check, and every route gets a path (2026-12-27)
 
 **Problem:** no rule on a report alone saw a deleted threat: with attack paths removed from the 29 real reports, 0 were flagged (Entry 358). The keys a person wrote (Entry 340) were only compared by hand. And `App2` in 03 and 06 was in no path: the engine found the route through it, then dropped it as a duplicate of the route through `App1` (same entry, target and length).

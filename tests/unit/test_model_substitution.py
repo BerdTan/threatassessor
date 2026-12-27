@@ -11,6 +11,9 @@ def _reply(text):
 
 
 def _client(monkeypatch, fail_primary):
+    # Placeholders: the call is stubbed, and the test must not depend on anyone's .env.
+    monkeypatch.setenv("HETZNER_API_KEY", "placeholder")
+    monkeypatch.setenv("OPENROUTER_API_KEY", "placeholder")
     client = LLMClient(primary_provider=LLMProvider.HETZNER)
     client.fallback_providers = [LLMProvider.OPENROUTER]
 

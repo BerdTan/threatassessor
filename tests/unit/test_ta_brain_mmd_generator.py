@@ -70,6 +70,7 @@ def _make_brain_json(gaps, tmp_path):
 
 
 def _write_meta(queue_dir, gen_id, gap_id, status="staged"):
+    s = gen_id.rsplit("-", 1)[1]  # 20260814T120000Z
     meta = {
         "gen_id": gen_id,
         "gap_id": gap_id,
@@ -77,7 +78,7 @@ def _write_meta(queue_dir, gen_id, gap_id, status="staged"):
         "gap_type": "coverage_thin",
         "generation_prompt": "test prompt",
         "status": status,
-        "generated_ts": "2026-08-14T12:00:00+00:00",
+        "generated_ts": f"{s[:4]}-{s[4:6]}-{s[6:8]}T{s[9:11]}:{s[11:13]}:{s[13:15]}+00:00",
         "mmd_file": f"{gen_id}.mmd",
         "valid": True,
         "validation_reason": "ok",
