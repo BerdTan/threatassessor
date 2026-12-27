@@ -102,6 +102,16 @@ class MissingPrerequisiteError(Exception):
         super().__init__(message)
 
 
+def _engine_confidence(report_path: Path) -> Optional[float]:
+    """The deterministic engine's confidence for this report, or None if it recorded none."""
+    try:
+        ground_truth = json.loads((report_path / "ground_truth.json").read_text())
+        final = (ground_truth.get("confidence_breakdown") or {}).get("final")
+        return ground_truth.get("confidence") if final is None else final
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
 # ============================================================================
 # RESULT STRUCTURES
 # ============================================================================
@@ -514,7 +524,8 @@ class MoEOrchestrator:
 
         Args:
             report_dir: Path to report directory
-            base_confidence: Base confidence from deterministic (default: 99.5%)
+            base_confidence: Override; None = the engine's own figure from ground_truth.json
+                (the configured base only if the analysis has none)
             critic_mode: "sequential" | "parallel" | "auto"
                 - sequential: Architect → Tester(uses arch) → Red Team(uses tester)
                 - parallel:   All three critics run simultaneously (blind, no cross-ref)
@@ -530,6 +541,9 @@ class MoEOrchestrator:
         """
         from chatbot.config import get_settings as _gs
         _moe_cfg = _gs().moe
+        # Read here so every entry point starts from the same figure (Entry 357).
+        if base_confidence is None:
+            base_confidence = _engine_confidence(Path(report_dir))
         # The engine reports confidence as a fraction (0.78); everything below is a percentage.
         # Unconverted, the result fell to the 50% floor whatever the critics said (Entry 351).
         if base_confidence is not None and 0 < base_confidence <= 1:
@@ -2406,7 +2420,7 @@ Reply with only the JSON array, no other text.
                 Expected key: "scrum_master_proposals" → List[Dict].
                 Critics receive this as a SCRUM_MASTER_PROPOSALS context block and
                 must address each proposal in their critique.
-            base_confidence: Override base confidence (defaults to existing result's base)
+            base_confidence: Override; None = the engine's own figure (see run_pipeline)
             critic_mode: Override mode for sequencing re-run critics
 
         Returns:
@@ -2441,13 +2455,12 @@ Reply with only the JSON array, no other text.
         try:
             from chatbot.config import get_settings as _gs_rt
             resolved_mode = critic_mode or _gs_rt().moe.critic_mode
-            resolved_confidence = base_confidence if base_confidence is not None else 99.5
 
             # Re-run the full pipeline — deleted files force re-generation of
             # targeted critics; saved files are loaded for all others.
             result = self.run_pipeline(
                 report_dir=report_dir,
-                base_confidence=resolved_confidence,
+                base_confidence=base_confidence,
                 critic_mode=resolved_mode,
             )
         finally:
@@ -2463,7 +2476,7 @@ Reply with only the JSON array, no other text.
 
 def run_moe_pipeline(
     report_dir: str,
-    base_confidence: float = 99.5,
+    base_confidence: float = None,
     progress_callback=None,
     critic_mode: str = "partial_parallel",
     run_blackhat: Optional[bool] = None,
@@ -2475,7 +2488,7 @@ def run_moe_pipeline(
 
     Args:
         report_dir: Path to report directory
-        base_confidence: Base confidence from deterministic (default: 99.5%)
+        base_confidence: Override; None = the engine's own figure from ground_truth.json
         progress_callback: Optional callable(stage: str, result: ValidationResult)
             called immediately after each critic finishes.  Must be non-blocking.
         critic_mode: "sequential" | "parallel" | "auto" (see MoEOrchestrator.run_pipeline)

@@ -4,6 +4,18 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 357 — Every review entry point starts from the engine's confidence (2026-12-27)
+
+**Problem:** re-running one critic, or only the ScrumMaster, from the dashboard started from the configured 99.5 and rewrote the combined review with it. Entry 351 named the dashboard expert review as the 99.5 path; the full expert review had in fact read the engine's figure since May.
+
+**Decided (author approved CF-2):** `run_pipeline` reads the figure from `ground_truth.json` when the caller gives none, so no caller has to remember. The configured base is only a fallback when the analysis recorded none.
+
+**Limits:** an engine figure of exactly 0 still counts as missing (Entry 351), so it becomes 99.5; seen in one scratch folder only. Saved reports are not regenerated (V-5): 9 combined reviews still start from 99.5.
+
+**Rejected:** fixing each of the two callers, which leaves the next caller free to repeat it.
+
+---
+
 ### Entry 356 — Architecture-review heatmap, per component (2026-12-27)
 
 **Problem:** the engine matches control names across the whole diagram, so one MFA box counts for everything.

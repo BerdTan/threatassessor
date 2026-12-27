@@ -16798,8 +16798,8 @@ class Dashboard {
                   {v:'97.0', label:'97.0 — Moderately conservative'},
                   {v:'99.5', label:'99.5 — Default (recommended)', rec:true},
                 ],
-                desc:'Starting confidence % before any expert critic adjustments. Critics then apply penalties from this base.',
-                effects: ef('Core starting point for displayed confidence %','Direct','Very High','None') },
+                desc:'Used only when the analysis recorded no confidence of its own. Otherwise Expert Review starts from the engine\'s figure for that diagram.',
+                effects: ef('Fallback starting point only','Direct','Low','None') },
 
               { section:'moe', field:'critic_mode', label:'Critic Execution Mode',
                 vtype:'select',

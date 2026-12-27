@@ -624,20 +624,6 @@ async def expert_review_with_progress(
             )
             return
 
-        # Read base_confidence from ground_truth so Expert Review chains on the
-        # architecture-adjusted deterministic confidence (not always 99.5)
-        try:
-            with open(gt_path) as _f:
-                _gt = _f.read()
-            import json as _json
-            _gt_data = _json.loads(_gt)
-            _det_conf = _gt_data.get("confidence_breakdown", {}).get("final")
-            if _det_conf is None:
-                _det_conf = _gt_data.get("confidence", 0.995)
-            base_confidence = float(_det_conf) * 100  # convert 0.872 → 87.2
-        except Exception:
-            base_confidence = 99.5
-
         yield await SSEStream.send_progress(
             stage="architect",
             progress=5,
@@ -713,7 +699,6 @@ async def expert_review_with_progress(
         def _run_pipeline() -> object:
             return run_moe_pipeline(
                 str(report_dir),
-                base_confidence=base_confidence,
                 progress_callback=_progress_cb,
                 critic_mode=critic_mode,
                 run_blackhat=_bh_enabled,
@@ -1105,8 +1090,6 @@ async def _run_single_critic_progress(architecture_name: str, critic: str):
             # Run a single MoE critic via run_targeted
             from chatbot.config.settings import load_settings as _reload_cfg
             _cfg = _reload_cfg()
-            base_conf = _cfg.moe.base_confidence
-
             yield await SSEStream.send_progress(critic, 15, f"{critic_label}: Starting critique…")
             await asyncio.sleep(0.1)
 
@@ -1117,7 +1100,6 @@ async def _run_single_critic_progress(architecture_name: str, critic: str):
                     report_dir=str(report_dir),
                     critics_to_run=[critic],
                     new_proposals_context={},
-                    base_confidence=base_conf,
                 )
 
             yield await SSEStream.send_progress(critic, 25, f"{critic_label}: Calling LLM…")
