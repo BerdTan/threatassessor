@@ -100,3 +100,27 @@ def test_claiming_every_mitigation_earns_no_alignment_score():
     gt = {"control_recommendations": [
         {"control": "purple banana lamp", "techniques": ["T1190"], "mitigations": ["M1050"]}]}
     assert tatb.score_ttp(gt, None, {"T1190": ["M1050"]}, {})["mitre_pct"] == 0
+
+
+SHOP = {"metadata": {"parsed_nodes": {"A": {"label": "Web Server"}, "B": {"label": "Orders DB<br/>primary"}},
+                     "parsed_edges": [{"source": "A", "target": "B"}]}}
+GENERIC = {"action": "Enforce MFA and monitor the pipeline with SIEM", "rationale": "Better coverage"}
+
+
+@pytest.mark.parametrize("actions, verdict", [
+    (["Enforce MFA"] * 4, "doubtful"),
+    (["Harden the web server"] + ["Enforce MFA"] * 3, "no fault found"),   # one in four, by label
+    (["Encrypt the orders db"] + ["Enforce MFA"] * 4, "doubtful"),         # one in five
+])
+def test_a_plan_must_be_about_its_own_diagram(actions, verdict):
+    r = check({**CLEAN, **SHOP}, sm={"action_plan": [{**GENERIC, "action": a} for a in actions]})
+    assert r["verdict"] == verdict, r
+
+
+def test_a_component_is_matched_as_a_whole_word():
+    r = check(CLEAN, sm={"action_plan": [{"action": "add a banner"}]})  # nodes are "A" and "B"
+    assert r["verdict"] == "doubtful" and r["facts"]["plan_actions_naming_a_component"] == 0
+
+
+def test_no_plan_is_reported_as_not_checked():
+    assert any("plan is about this diagram" in n for n in check(CLEAN)["not_checked"])
