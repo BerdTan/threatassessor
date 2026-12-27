@@ -42,3 +42,18 @@ def test_capitalised_severity_counts():
     found = sm._analyse_impediments(moe)
     assert [i.severity for i in found] == ["high"]
     assert ImpedimentItem("blindspot", [], "x", "CRITICAL", [], False).severity == "critical"
+
+
+def test_redesign_follows_the_defensibility_score():
+    sm = ScrumMasterCritic()
+    assert sm._needs_redesign({"expected_defensibility": 16})
+    assert not sm._needs_redesign({"expected_defensibility": 40})
+    assert not sm._needs_redesign({"expected_defensibility": 80})
+    assert not sm._needs_redesign({})
+    assert "not judged" in sm._build_synthesis_note(50, 50, 0, False, [], [])
+
+
+def test_redesign_note_says_why():
+    sm = ScrumMasterCritic()
+    sm._needs_redesign({"expected_defensibility": 16})
+    assert "defensibility 16/100 is below 40" in sm._build_synthesis_note(95, 95, 0, True, [], [])
