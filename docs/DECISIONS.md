@@ -4,6 +4,20 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 361 — The dashboard shows the integrity verdict before the TATB score (2026-12-27)
+
+**Problem:** the CLI and the export carried the verdict; the dashboard did not. A report with invented technique IDs showed its score with a quality label, and 85 or more read "This TM would pass an external audit", which planted fakes had already disproved.
+
+**Decided:** the verdict sits above the score. `reject` shows no overall score. `doubtful` and `not checked` keep the number but replace Excellent/Solid with the verdict. A verdict that cannot be loaded reads `not checked`, never clean. The corpus view has a Check column and a flagged count. The page does not work out the verdict itself: `GET /api/v1/reports/{name}/integrity` and `/tatb-corpus` call the CLI's function.
+
+**Seen in a browser:** four states of one report and the corpus view; the corpus view crashed on first try although the syntax check passed.
+
+**Limits:** the four rubric tiles still praise a rejected report; corpus averages still include flagged reports; nothing blocks on the verdict.
+
+**Rejected:** porting the check to JavaScript (the dashboard's own copy of the TTP score already differs from the CLI's); hiding the score on `doubtful` (it is a warning, not proof).
+
+---
+
 ### Entry 360 — An action plan must name the diagram it is about (2026-12-27)
 
 **Problem:** a plausible plan that would fit any system ("enforce MFA, monitor with SIEM"), pasted into all 29 reports, was flagged 0 times.

@@ -1755,6 +1755,43 @@ async def get_all_insights_trending():
     return {"architectures": results}
 
 
+def _load_tatb_scorer():
+    """The /tatb-score skill script, so the API and the CLI share one scorer and one verdict."""
+    import importlib.util as _ilu
+    path = Path(__file__).parents[3] / ".claude/skills/tatb-score/scripts/tatb-score.py"
+    if not path.exists():
+        raise HTTPException(status_code=500, detail="tatb-score skill not found")
+    spec = _ilu.spec_from_file_location("tatb_score_skill", path)
+    mod = _ilu.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+@router.get("/reports/{architecture_name}/integrity")
+async def get_report_integrity(architecture_name: str):
+    """
+    The integrity verdict shown next to the TATB score: reject, doubtful,
+    no fault found, or not checked, with the reasons and what was not checked.
+
+    No auth required — read-only diagnostic data, like /tatb-corpus.
+    """
+    report_dir = resolve_arch_dir(architecture_name)
+    if not (report_dir / "ground_truth.json").exists():
+        raise HTTPException(status_code=404, detail="no analysis for this architecture")
+
+    def _load(name):
+        p = report_dir / name
+        return json.loads(p.read_text()) if p.exists() else None
+
+    scorer = _load_tatb_scorer()
+    try:
+        gt, moe, sm = (_load(n) for n in ("ground_truth.json", "07_moe_orchestrator.json", "08_scrum_master.json"))
+    except (OSError, ValueError) as exc:
+        return {"verdict": "not checked", "reject": [], "doubtful": [], "facts": {},
+                "not_checked": [f"everything: a report file could not be read ({type(exc).__name__})"]}
+    return scorer.integrity(gt, moe, sm)
+
+
 @router.get("/tatb-corpus")
 async def get_tatb_corpus():
     """
@@ -1776,15 +1813,7 @@ async def get_tatb_corpus():
     if not report_base.exists():
         return {"architectures": [], "avg": {}}
 
-    # Import scoring functions from the skill script
-    import importlib.util as _ilu
-    _skill_path = Path(__file__).parent.parent.parent.parent / ".claude/skills/tatb-score/scripts/tatb-score.py"
-    if not _skill_path.exists():
-        raise HTTPException(status_code=500, detail="tatb-score skill not found")
-
-    _spec = _ilu.spec_from_file_location("tatb_score_skill", _skill_path)
-    _mod  = _ilu.module_from_spec(_spec)
-    _spec.loader.exec_module(_mod)
+    _mod = _load_tatb_scorer()
 
     arch_dirs = sorted(
         [d for d in report_base.iterdir() if d.is_dir() and (d / "ground_truth.json").exists()],
@@ -1833,6 +1862,7 @@ async def get_tatb_corpus():
                 "ttp":     ttp.get("score"),
                 "risk":    r_s.get("score"),
                 "plan":    p_s.get("score"),
+                "integrity": _mod.integrity(gt, moe, sm),
             })
         except Exception:
             pass

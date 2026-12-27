@@ -13738,6 +13738,32 @@ class Dashboard {
         }
     }
 
+    // The integrity verdict decides how far the score may be trusted, so it is read first.
+    // Anything other than a known verdict counts as not checked, never as clean.
+    _tatbVerdictStyle(integrity) {
+        const styles = {
+            'reject':         { label: 'Rejected',       color: '#dc2626', hint: 'Parts of this report are provably wrong. Do not use the score.' },
+            'doubtful':       { label: 'Doubtful',       color: '#ca8a04', hint: 'The score counts shape, and this report failed a check on its content.' },
+            'no fault found': { label: 'No fault found', color: '#64748b', hint: 'Nothing provably wrong. This is not a quality verdict.' },
+            'not checked':    { label: 'Not checked',    color: '#64748b', hint: 'The score has not been checked against the diagram or MITRE.' },
+        };
+        const verdict = integrity && styles[integrity.verdict] ? integrity.verdict : 'not checked';
+        return { verdict, ...styles[verdict] };
+    }
+
+    _renderTatbVerdict(integrity) {
+        const v = this._tatbVerdictStyle(integrity);
+        const reasons = [...((integrity && integrity.reject) || []), ...((integrity && integrity.doubtful) || [])];
+        const unchecked = (integrity && integrity.not_checked) || ['everything: the verdict could not be loaded'];
+        return `
+        <div id="tatb-verdict" style="margin-bottom:0.75rem; border:1px solid ${v.color}66; border-left:4px solid ${v.color}; border-radius:2px; padding:0.6rem 1rem; background:${v.color}0f;">
+            <div style="font-size:0.85rem;"><strong style="color:${v.color};">Integrity check: ${v.label}</strong>
+                <span style="color:var(--text-secondary);"> · ${v.hint}</span></div>
+            ${reasons.length ? `<ul style="margin:0.35rem 0 0; padding-left:1.1rem; font-size:0.78rem; color:var(--text-secondary);">${reasons.map(r => `<li>${this._esc(r)}</li>`).join('')}</ul>` : ''}
+            <div style="margin-top:0.35rem; font-size:0.7rem; color:var(--text-tertiary);">Not checked: ${unchecked.map(u => this._esc(u)).join('; ')}</div>
+        </div>`;
+    }
+
     _renderTatbCorpus(data) {
         const archs = data.architectures || [];
         const avg   = data.avg || {};
@@ -13762,16 +13788,25 @@ class Dashboard {
                     style="padding:0.28rem 0.6rem; border:none; background:var(--primary-color); color:#fff; cursor:pointer; font-weight:600;">Corpus</button>
             </div>`;
 
+        const verdictCell = (integrity) => {
+            const v = this._tatbVerdictStyle(integrity);
+            const why = [...((integrity && integrity.reject) || []), ...((integrity && integrity.doubtful) || [])].join('; ') || v.hint;
+            return `<td title="${_esc(why)}" style="padding:0.3rem 0.6rem;text-align:center;font-size:0.72rem;color:${v.color};">${v.label}</td>`;
+        };
+        const flagged = archs.filter(a => ['reject', 'doubtful'].includes(this._tatbVerdictStyle(a.integrity).verdict)).length;
+
         const avgRow = `
             <tr style="background:var(--nav-hover-bg); border-top:2px solid var(--border-color);">
                 <td style="padding:0.35rem 0.6rem; font-size:0.8rem; font-weight:700; color:var(--text-color);">Corpus avg (${avg.count || archs.length} archs)</td>
                 ${scoreCell(avg.overall)}${scoreCell(avg.threat)}${scoreCell(avg.ttp)}${scoreCell(avg.risk)}${scoreCell(avg.plan)}
+                <td style="padding:0.35rem 0.6rem;text-align:center;font-size:0.72rem;color:var(--text-secondary);">${flagged} flagged</td>
             </tr>`;
 
         const archRows = archs.map(a => `
             <tr style="border-bottom:1px solid var(--border-color)22;">
                 <td style="padding:0.3rem 0.6rem; font-size:0.78rem; color:var(--text-secondary); font-family:monospace;">${_esc(a.name)}</td>
                 ${scoreCell(a.overall)}${scoreCell(a.threat)}${scoreCell(a.ttp)}${scoreCell(a.risk)}${scoreCell(a.plan)}
+                ${verdictCell(a.integrity)}
             </tr>`).join('');
 
         return `
@@ -13782,7 +13817,7 @@ class Dashboard {
                     <span style="font-size:0.72rem; color:var(--text-tertiary);">/100 corpus avg</span>
                     <span style="font-size:0.95rem; font-weight:700; color:${avgBand.color};">${avgBand.label}</span>
                 </div>
-                <div style="flex:1; font-size:0.75rem; color:var(--text-secondary);">Average across ${avg.count || archs.length} scored architectures</div>
+                <div style="flex:1; font-size:0.75rem; color:var(--text-secondary);">Average across ${avg.count || archs.length} scored architectures${flagged ? ` · ${flagged} flagged by the integrity check` : ''}</div>
                 ${toggleButtons}
             </div>
             <div style="display:flex; gap:0.5rem; margin-bottom:1rem; flex-wrap:wrap;">
@@ -13806,6 +13841,7 @@ class Dashboard {
                             <th style="padding:0.4rem 0.6rem; text-align:center; font-size:0.72rem; color:var(--text-tertiary); font-weight:600;">🎭 TTP</th>
                             <th style="padding:0.4rem 0.6rem; text-align:center; font-size:0.72rem; color:var(--text-tertiary); font-weight:600;">⚖️ Risk</th>
                             <th style="padding:0.4rem 0.6rem; text-align:center; font-size:0.72rem; color:var(--text-tertiary); font-weight:600;">✅ Plan</th>
+                            <th style="padding:0.4rem 0.6rem; text-align:center; font-size:0.72rem; color:var(--text-tertiary); font-weight:600;">Check</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -13892,8 +13928,10 @@ class Dashboard {
         const prev = isRefresh ? this._lastTatbScores : null;
 
         const _nc = { cache: 'no-store' };
-        let gt = null, gov = null, moe = null, sm = null, perf = null;
+        let gt = null, gov = null, moe = null, sm = null, perf = null, integrity = null;
         await Promise.all([
+            fetch(`/api/v1/reports/${encodeURIComponent(archName)}/integrity`, _nc)
+                .then(r => r.ok ? r.json() : null).then(d => { integrity = d; }).catch(() => {}),
             fetch(`/api/v1/reports/${encodeURIComponent(archName)}/files/ground_truth.json`, _nc)
                 .then(r => r.ok ? r.json() : null).then(d => { gt = d; }).catch(() => {}),
             fetch(`/api/v1/reports/${encodeURIComponent(archName)}/files/governance_signals.json`, _nc)
@@ -13957,7 +13995,7 @@ class Dashboard {
         try {
             scores = this._computeTatbScores({ gt, gov, moe, sm, mitreMitigations, mitreNames });
             this._lastTatbScores = { threat: scores.threat.score, ttp: scores.ttp.score, risk: scores.risk.score, plan: scores.plan.score, overall: scores.overall };
-            html = this._renderTatbScorecard(archName, scores, { gt, gov, moe, sm, perf, mitreMitigations, mitreNames }, prev, corpusRows, currentArchHasLabels);
+            html = this._renderTatbScorecard(archName, scores, { gt, gov, moe, sm, perf, integrity, mitreMitigations, mitreNames }, prev, corpusRows, currentArchHasLabels);
         } catch (e) {
             container.innerHTML = `<div style="padding:1.5rem; color:var(--error-color); font-size:0.85rem;">
                 <strong>TATB render error:</strong> ${this._esc(e.message)}<br>
@@ -14611,12 +14649,16 @@ class Dashboard {
 
         // Rating band for overall score
         const bandFor = (s) => {
-            if (s >= 85) return { label: 'Excellent',   color: '#16a34a', hint: 'This TM would pass an external audit.' };
+            if (s >= 85) return { label: 'Excellent',   color: '#16a34a', hint: 'Every section is well filled in. This does not show the content is right.' };
             if (s >= 70) return { label: 'Solid',       color: '#65a30d', hint: 'Usable for internal decisions.' };
             if (s >= 50) return { label: 'Weak',        color: '#ca8a04', hint: 'Improve before sharing externally.' };
             return { label: 'Draft',       color: '#dc2626', hint: 'TM is skeletal — re-run with fuller inputs.' };
         };
-        const overallBand = bandFor(overall);
+        // A score on a flagged or unchecked report must not wear a quality label.
+        const check = this._tatbVerdictStyle(sources.integrity);
+        const overallBand = check.verdict === 'no fault found' ? bandFor(overall)
+            : { label: check.label, color: check.color, hint: check.hint };
+        const shownOverall = check.verdict === 'reject' ? '—' : overall;
 
         // Delta chip if we have prior scores
         const delta = (key, cur) => {
@@ -15462,7 +15504,7 @@ class Dashboard {
         <div style="margin-bottom:1rem; background:var(--card-bg); border:1px solid ${overallBand.color}44; border-radius:2px; overflow:hidden;">
             <div style="display:flex; align-items:center; gap:0.75rem; padding:0.75rem 1rem; background:${overallBand.color}14; border-bottom:1px solid ${overallBand.color}33;">
                 <div style="display:flex; align-items:baseline; gap:0.5rem;">
-                    <span style="font-size:2rem; font-weight:800; color:${overallBand.color}; line-height:1;">${overall}</span>
+                    <span style="font-size:2rem; font-weight:800; color:${overallBand.color}; line-height:1;">${shownOverall}</span>
                     <span style="font-size:0.72rem; color:var(--text-tertiary);">/100</span>
                     <span style="font-size:0.95rem; font-weight:700; color:${overallBand.color};">${overallBand.label}</span>
                     ${delta('overall', overall)}
@@ -15528,6 +15570,7 @@ class Dashboard {
                 <h2 style="font-size:1.05rem; font-weight:700; margin:0 0 0.15rem;">🧪 TATB Scorecard — <span style="color:var(--text-secondary); font-weight:500;">${_esc(archName)}</span></h2>
                 <p style="font-size:0.75rem; color:var(--text-tertiary); margin:0;">Threat-Model quality assessment across four rubrics. Warn-only — no analysis is blocked. All scores derive from files this run already produced.</p>
             </div>
+            ${this._renderTatbVerdict(sources.integrity)}
             ${overallHeader}
             ${philosophy}
             ${_rubric('threat', '🎯', 'Threat-Relevant',  threat.score, delta('threat', threat.score),
