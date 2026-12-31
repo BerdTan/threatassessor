@@ -152,6 +152,10 @@ def find_entry_points(nodes: Dict[str, Dict], edges: List[Dict] = None) -> List[
 
         # Skip nodes that are clearly backend/data nodes
         is_backend = any(kw in label_lower for kw in backend_exclusions)
+        # An agent that nothing feeds starts the calls; "LLM" in its name says what drives it,
+        # not that it is a model behind something else (Entry 365)
+        if edges and in_degree.get(node_id, 0) == 0 and "agent" in label_lower:
+            is_backend = any(kw in label_lower for kw in backend_exclusions if kw != "llm")
 
         # High-confidence: External entry points (not gated by backend exclusion)
         if any(kw in label_lower for kw in high_keywords):

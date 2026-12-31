@@ -4,6 +4,20 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 365 — An agent that nothing feeds is a way in (2026-12-31)
+
+**Problem:** `Autonomous Agent LLM-driven` was never an entry point ("llm" marks a backend component). On the `agt_tool_bypass` diagram the only entry left was a sink, so it got 0 attack paths. Its saved reports had shown 8 paths only because the diagram had been misread into duplicate components, and the integrity check passed them.
+
+**Decided:** for a node that nothing feeds and whose label says "agent", "llm" no longer counts as a backend marker. The other markers (log, store, gateway and the rest) still do.
+
+**Measured:** of 126 diagram files (test diagrams and saved reports' own), entry points change only on the three copies of `agt_tool_bypass`: 0 to 9 paths, risk 96 to 100. All 88 saved reports then show no fault found.
+
+**Limits:** it goes by the label: an agent not called "agent" is still missed, and an agent with a link into it (from a scheduler, say) is not an entry point.
+
+**Rejected:** removing "llm" from the backend markers for every node (a model behind an application is not a way in).
+
+---
+
 ### Entry 364 — A VPN is a way in, and a repeated plan is doubtful (2026-12-27)
 
 **Problem:** `VPN Gateway` was never an entry point ("gateway" marks a backend component), so no path started there and no check could ask for one. And one generic sentence with a different component named each time passed every check (0 of 29 flagged).
