@@ -91,7 +91,7 @@ Open work: [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 ## Build story
 
-48 posts on how it was built, including what went wrong. [Full index](docs/BLOG_INDEX.md). Latest:
+49 posts on how it was built, including what went wrong. [Full index](docs/BLOG_INDEX.md). Latest:
 
-- Part 47: [My audit trail could not replay its own decision](https://medium.com/@breadtan/my-audit-trail-could-not-replay-its-own-decision-90d0e7978445)
 - Part 48: [My roadmap let three decisions drift for weeks, so I made it fail](https://medium.com/@breadtan/my-roadmap-let-three-decisions-drift-for-weeks-so-i-made-it-fail-35658c9c12c5)
+- Part 49: [My sandbox passed every test I wrote. It still had a hole](https://medium.com/@breadtan/my-sandbox-passed-every-test-i-wrote-it-still-had-a-hole-456c925f3699)

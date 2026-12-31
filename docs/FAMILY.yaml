@@ -105,7 +105,7 @@ members:
   - {name: TAcommander, branch: Know, kind: tool, status: planned, roadmap: [CM-*], entries: [331], needs: [TAdash, TAexport, TAprover, TAleakguard, TAregime]}  # single pane of glass organised by user task; replaces TAdash when it has beaten it on CM-6
   - {name: TAdocs, branch: Know, kind: housekeeping, status: built, roadmap: [],
      skills: [docs-health, session-cleanup, repo-organise, report-prune, decisions-archive, priorities, recall, bughunt]}
-  - {name: TAblog, branch: Know, kind: content, status: built, roadmap: [P4*, BL-*], needs: [TAdocs, TAgym],
+  - {name: TAblog, branch: Know, kind: content, status: built, roadmap: [BL-*], needs: [TAdocs, TAgym],
      skills: [gen-blog, readme-forge, anti-slop-web]}
 
 # EXTENSIONS (Entry 315): a part that is not its own member but extends one main actor.
