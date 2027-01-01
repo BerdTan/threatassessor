@@ -4,6 +4,20 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 368 — A path the plan proposes to add is not a missing one (2027-01-01)
+
+**Problem:** the integrity check rejected `19_blockchain_node` because its action plan names AP-5. The plan was asking for AP-5 to be added.
+
+**Decided:** a missing path ID is accepted when an action proposes it with the route written out ("Add AP-5 (A → B)"). Later mentions of that ID are then accepted too. Any other unknown ID still rejects.
+
+**Measured:** of 88 saved reports, one verdict changes (`19_blockchain_node`, reject to no fault found). On the planted fakes, 0 of 29 real reports are flagged (was 1), and each kind of fake is caught on one more report because `19` is now counted.
+
+**Limits:** it goes by the wording: a proposal written another way still rejects. The proposed route is not checked against the diagram.
+
+**Rejected:** accepting any ID one above the highest path (an invented path would pass).
+
+---
+
 ### Entry 367 — The file analysed does not decide cloud or AI controls (2027-01-01)
 
 **Problem:** the cloud and AI checks read the name of the file being analysed. A saved copy is always `before.mmd`, so `03_aws_3tier` got 20 controls from its copy and 30 from the original. Attack paths and risk scores were the same, so nothing showed the loss.

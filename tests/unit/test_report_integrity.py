@@ -72,6 +72,17 @@ def test_reference_to_a_missing_path_is_rejected():
     assert check(CLEAN, sm={"action_plan": [{"action": "close AP-7"}]})["verdict"] == "reject"
 
 
+def test_a_path_the_plan_proposes_to_add_is_not_a_missing_one():
+    plan = {"action_plan": [{"action": "Add AP-5 (A → B) with an allow-list"},
+                            {"action": "enforce mTLS", "rationale": "closes the gap raised as AP-5"}]}
+    assert check(CLEAN, sm=plan)["reject"] == []
+
+
+@pytest.mark.parametrize("action", ["close AP-7", "Add controls for AP-7 (A → B)", "Add AP-7 monitoring"])
+def test_only_a_written_out_proposal_excuses_a_missing_path(action):
+    assert check(CLEAN, sm={"action_plan": [{"action": action}]})["verdict"] == "reject"
+
+
 def test_unbacked_controls_are_doubtful():
     r = _with(lambda g: g["control_recommendations"][0].update(mitigations=["M1053"]))
     assert r["verdict"] == "doubtful"
