@@ -4,6 +4,20 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 369 — A re-run keeps the old reviews until new ones exist (2027-01-01)
+
+**Problem:** `rerun_moe.py` deleted the saved reviews before running. Two diagrams stopped by the safety gate lost theirs.
+
+**Decided:** the report folder is copied first. The run counts only if it succeeds, writes every review that existed before and has no critic marked ERROR. Otherwise the whole folder is restored, so the analysis and the reviews stay matched. The history log is not rolled back. A killed run is restored by the next one.
+
+A run that falls short after writing reviews is held in `.new_run/`, not deleted: a person keeps it (`--keep-new`) or drops it (`--drop-new`), and the diagram is not re-run until then.
+
+**Limits:** keeping a held run takes all of it, failed critic included; reviews cannot be mixed from old and new. A diagram whose critic is now blocked by policy is held each time.
+
+**Rejected:** keeping old and new side by side (the orchestrator would load the old ones and skip the model).
+
+---
+
 ### Entry 368 — A path the plan proposes to add is not a missing one (2027-01-01)
 
 **Problem:** the integrity check rejected `19_blockchain_node` because its action plan names AP-5. The plan was asking for AP-5 to be added.
