@@ -10,7 +10,9 @@ Read this file at the start of every session. After any significant decision abo
 
 **Decided:** the report folder is copied first. The run counts only if it succeeds, writes every review that existed before and has no critic marked ERROR. Otherwise the whole folder is restored, so the analysis and the reviews stay matched. The history log is not rolled back. A killed run is restored by the next one.
 
-**Limits:** one failed critic discards the whole run, including the model calls that answered. A diagram whose critic is now blocked by policy will not replace a folder that has that critic's review.
+A run that falls short after writing reviews is held in `.new_run/`, not deleted: a person keeps it (`--keep-new`) or drops it (`--drop-new`), and the diagram is not re-run until then.
+
+**Limits:** keeping a held run takes all of it, failed critic included; reviews cannot be mixed from old and new. A diagram whose critic is now blocked by policy is held each time.
 
 **Rejected:** keeping old and new side by side (the orchestrator would load the old ones and skip the model).
 

@@ -47,6 +47,8 @@ def rerun(tmp_path, monkeypatch):
         monkeypatch.setitem(sys.modules, "chatbot.harness.controller", controller)
         return module._run_one("shop")
 
+    run.decide = lambda keep: module._decide("shop", keep)
+
     return run, folder
 
 
@@ -56,7 +58,7 @@ def _reviews(folder):
 
 def _unchanged(folder):
     return (_reviews(folder) == OLD and (folder / "ground_truth.json").read_text() == '{"v": "old"}'
-            and not list(folder.glob(".before_rerun*")))
+            and not list(folder.glob(".before_rerun*")))  # a held run may remain
 
 
 @pytest.mark.parametrize("outcome", [
@@ -105,3 +107,23 @@ def test_a_half_made_copy_is_never_restored(rerun):
     (folder / ".before_rerun.partial").mkdir()
     assert not run(writes=[], success=False)["ok"]
     assert _unchanged(folder)
+
+
+@pytest.mark.parametrize("keep", [True, False])
+def test_a_short_run_is_held_until_a_person_decides(rerun, keep):
+    run, folder = rerun
+    assert not run(writes=list(OLD), combined=BAD)["ok"]
+    assert (folder / ".new_run" / "07_moe_orchestrator.json").read_text() == BAD
+    again = run(writes=list(OLD))  # would write over the held run
+    assert not again["ok"] and "--keep-new" in again["error"]
+    run.decide(keep)
+    assert (folder / "07_moe_orchestrator.json").read_text() == (BAD if keep else '"old"')
+    assert (folder / "ground_truth.json").read_text() == ('{"v": "new"}' if keep else '{"v": "old"}')
+    assert not (folder / ".new_run").exists()
+    assert (folder / "governance_signals_history.jsonl").read_text() == "run\n"
+
+
+def test_nothing_is_held_when_no_review_was_written(rerun):
+    run, folder = rerun
+    assert not run(writes=[], error=RuntimeError("blocked"))["ok"]
+    assert not (folder / ".new_run").exists()

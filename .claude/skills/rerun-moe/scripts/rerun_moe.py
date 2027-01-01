@@ -78,39 +78,64 @@ def _ai_archs() -> list:
 # ── Runner ───────────────────────────────────────────────────────────────────
 
 SET_ASIDE = ".before_rerun"  # copy of the report folder, until the new run succeeds
+HELD = ".new_run"            # a run that fell short, until a person keeps or drops it
 KEEP = "governance_signals_history.jsonl"  # the log stays, so a failed run is still recorded
+OWN = shutil.ignore_patterns(SET_ASIDE + "*", HELD + "*")
+
+
+def _snapshot(arch_dir: Path, name: str) -> None:
+    """Copy the folder into itself. Only a complete copy gets the name that is read back."""
+    partial = arch_dir / (name + ".partial")
+    shutil.rmtree(partial, ignore_errors=True)
+    shutil.copytree(arch_dir, partial, ignore=OWN)
+    partial.rename(arch_dir / name)
+
+
+def _overlay(arch_dir: Path, name: str) -> None:
+    """Make the folder match a copy, log aside. Safe to repeat if killed."""
+    for item in arch_dir.iterdir():
+        if item.name == KEEP or item.name.startswith((SET_ASIDE, HELD)):
+            continue
+        shutil.rmtree(item) if item.is_dir() else item.unlink()
+    log = (KEEP,) if (arch_dir / KEEP).exists() else ()
+    shutil.copytree(arch_dir / name, arch_dir, ignore=shutil.ignore_patterns(*log), dirs_exist_ok=True)
+
+
+def _discard(arch_dir: Path, name: str) -> None:
+    """Drop a copy. Renamed first, so a half-deleted one is never read back."""
+    gone = arch_dir / (name + ".gone")
+    shutil.rmtree(gone, ignore_errors=True)
+    (arch_dir / name).rename(gone)
+    shutil.rmtree(gone)
 
 
 def _restore(arch_dir: Path) -> None:
-    """Make the folder what it was before the unfinished run. Safe to repeat if killed."""
-    aside = arch_dir / SET_ASIDE
-    if not aside.is_dir():
+    """Put the folder back as it was, first holding any review the unfinished run paid for."""
+    if not (arch_dir / SET_ASIDE).is_dir():
         return
-    for item in arch_dir.iterdir():
-        if item.name in (SET_ASIDE, KEEP):
-            continue
-        shutil.rmtree(item) if item.is_dir() else item.unlink()
-    skip = shutil.ignore_patterns(KEEP) if (arch_dir / KEEP).exists() else None
-    shutil.copytree(aside, arch_dir, ignore=skip, dirs_exist_ok=True)
-    _discard(arch_dir)
-
-
-def _discard(arch_dir: Path) -> None:
-    """Drop the copy. Renamed first, so a half-deleted one is never restored from."""
-    gone = arch_dir / (SET_ASIDE + ".gone")
-    (arch_dir / SET_ASIDE).rename(gone)
-    shutil.rmtree(gone)
+    if not (arch_dir / HELD).exists() and any((arch_dir / f).exists() for f in CRITIC_FILES_TO_CLEAR):
+        _snapshot(arch_dir, HELD)
+    _overlay(arch_dir, SET_ASIDE)
+    _discard(arch_dir, SET_ASIDE)
 
 
 def _set_aside(arch_dir: Path) -> None:
     """Copy the folder, then remove the critic files so the orchestrator makes fresh LLM calls."""
-    partial = arch_dir / (SET_ASIDE + ".partial")
-    for leftover in (partial, arch_dir / (SET_ASIDE + ".gone")):
-        shutil.rmtree(leftover, ignore_errors=True)
-    shutil.copytree(arch_dir, partial, ignore=shutil.ignore_patterns(SET_ASIDE + "*"))
-    partial.rename(arch_dir / SET_ASIDE)  # only a complete copy gets the name that is restored
+    _snapshot(arch_dir, SET_ASIDE)
     for fname in CRITIC_FILES_TO_CLEAR:
         (arch_dir / fname).unlink(missing_ok=True)
+
+
+def _decide(arch: str, keep_new: bool) -> str:
+    """The person's choice on a held run: put it in place, or delete it."""
+    arch_dir = REPORT_DIR / arch
+    _restore(arch_dir)
+    if not (arch_dir / HELD).is_dir():
+        return f"{arch}: no held run"
+    if keep_new:
+        _overlay(arch_dir, HELD)
+    _discard(arch_dir, HELD)
+    return f"{arch}: " + ("held run is now the report" if keep_new else "held run deleted")
 
 
 def _shortfall(arch_dir: Path) -> str:
@@ -145,6 +170,9 @@ def _run_one(arch: str, dry_run: bool = False, force: bool = True) -> dict:
 
         report_dir = REPORT_DIR / arch
         _restore(report_dir)  # a run that was killed left its copy behind
+        if force and (report_dir / HELD).exists():
+            return {"arch": arch, "ok": False, "elapsed": time.time() - t0,
+                    "error": f"a held run awaits you: --keep-new or --drop-new --arch {arch}"}
         mmd_path = report_dir / "before.mmd"
         if not mmd_path.exists():
             mmd_path = report_dir / f"{arch}.mmd"
@@ -183,9 +211,12 @@ def _run_one(arch: str, dry_run: bool = False, force: bool = True) -> dict:
                 ok = not why
         finally:  # also on Ctrl-C
             if force and ok:
-                _discard(report_dir)
+                _discard(report_dir, SET_ASIDE)
             elif force:
                 _restore(report_dir)
+                if (report_dir / HELD).exists():
+                    print(f"\n  {arch}: old report kept, new one held in {report_dir / HELD}\n"
+                          f"  choose with --keep-new or --drop-new --arch {arch}")
 
         elapsed = time.time() - t0
         raw_conf = response.confidence if response else None
@@ -232,7 +263,17 @@ def main():
     parser.add_argument("--dry-run",     action="store_true", help="Show what would run, no API calls")
     parser.add_argument("--no-force",    action="store_true", help="Keep cached critic files (use orchestrator resume)")
     parser.add_argument("--tatb",        action="store_true", help="Run tatb-corpus after completion")
+    choice = parser.add_mutually_exclusive_group()
+    choice.add_argument("--keep-new", action="store_true", help="Replace the report with the held run (needs --arch)")
+    choice.add_argument("--drop-new", action="store_true", help="Delete the held run (needs --arch)")
     args = parser.parse_args()
+
+    if args.keep_new or args.drop_new:
+        if not args.arch:
+            parser.error("--keep-new and --drop-new need --arch")
+        for name in args.arch.split(","):
+            print(_decide(name.strip(), args.keep_new))
+        return
 
     # Resolve arch list
     if args.arch:
