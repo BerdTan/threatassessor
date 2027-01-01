@@ -4,6 +4,20 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 367 — The file analysed does not decide cloud or AI controls (2027-01-01)
+
+**Problem:** the cloud and AI checks read the name of the file being analysed. A saved copy is always `before.mmd`, so `03_aws_3tier` got 20 controls from its copy and 30 from the original. Attack paths and risk scores were the same, so nothing showed the loss.
+
+**Decided:** both checks use the architecture's own name. The cloud check also reads the words in the diagram, group labels included, as whole words, with comment lines left out.
+
+**Measured:** 38 test diagrams. A saved copy differs from the original on 0 (was 7). `26_healthcare_api_hybrid` goes from 20 to 34 controls and `29_iot_edge_hybrid` from 18 to 21, because both say "cloud".
+
+**Limits:** a file renamed with no architecture name given still differs on 5 (was 8); for four of them the only cloud clue is in the name. The extra cloud controls on `03` and `14` had technique claims without MITRE backing, which this does not fix.
+
+**Rejected:** substring matching on the diagram text ("claims" would read as "aws").
+
+---
+
 ### Entry 366 — Split injection is a warning; only numbered prose regions are read (2026-12-31)
 
 **Problem:** two gaps were kept as expected test failures: an injection phrase split over two node labels, and a region written as "US East 1".

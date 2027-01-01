@@ -17,6 +17,7 @@ VERSION: 1.0 - Initial implementation wrapping deterministic engine
 
 import json
 import logging
+import re
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
@@ -763,9 +764,9 @@ class ThreatAnalyst(AnalystAgent):
             return True
 
         # Method 2: Check filename
-        arch_name = Path(architecture_path).stem.lower()
+        arch_name = self._name_clue(architecture_path, ground_truth)
         if any(kw in arch_name for kw in ai_keywords):
-            logger.info(f"AI architecture detected via filename: {arch_name}")
+            logger.info(f"AI architecture detected via name: {arch_name}")
             return True
 
         # Method 3: Check for AI components in description
@@ -789,6 +790,21 @@ class ThreatAnalyst(AnalystAgent):
 
         return False
 
+    @staticmethod
+    def _name_clue(architecture_path: str, ground_truth: Dict) -> str:
+        """The architecture's own name, not the file analysed: a saved copy is always before.mmd."""
+        return Path(str(ground_truth.get("architecture") or architecture_path)).stem.lower()
+
+    @staticmethod
+    def _diagram_words(architecture_path: str) -> set:
+        """Lower-case words written in the diagram, %% comment lines left out."""
+        try:
+            lines = Path(architecture_path).read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError:
+            return set()
+        text = " ".join(l for l in lines if not l.lstrip().startswith("%%"))
+        return set(re.split(r"[^a-z0-9]+", text.lower()))
+
     def _is_cloud_architecture(self, architecture_path: str, ground_truth: Dict) -> bool:
         """Detect if architecture contains cloud components."""
         cloud_keywords = [
@@ -802,9 +818,16 @@ class ThreatAnalyst(AnalystAgent):
             logger.info("Cloud architecture detected via metadata")
             return True
 
-        arch_name = Path(architecture_path).stem.lower()
+        arch_name = self._name_clue(architecture_path, ground_truth)
         if any(kw in arch_name for kw in cloud_keywords):
-            logger.info(f"Cloud architecture detected via filename: {arch_name}")
+            logger.info(f"Cloud architecture detected via name: {arch_name}")
+            return True
+
+        # What the diagram itself says, group labels included. Whole words only:
+        # "claims" is not "aws", "leaks" is not "aks".
+        said = self._diagram_words(architecture_path) & set(cloud_keywords)
+        if said:
+            logger.info(f"Cloud architecture detected via diagram text: {sorted(said)}")
             return True
 
         description = ground_truth.get("description", "").lower()
