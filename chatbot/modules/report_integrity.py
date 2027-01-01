@@ -33,6 +33,8 @@ PLAN_DISTINCT_DOUBTFUL = 0.40
 ANSWER_KEYS = Path(__file__).resolve().parents[2] / "docs" / "judge" / "answer_key"
 
 _ATLAS = "AML."
+# A plan may name a path it asks to have added, if it writes the route out: "Add AP-5 (A → B)".
+_PROPOSED_PATH = re.compile(r"\badd (AP-\d+) \([^()]*(?:→|->)[^()]*\)", re.I)
 _CATALOGUE = None  # control name -> mitigation IDs, built on first use
 
 
@@ -234,7 +236,10 @@ def check(gt, moe=None, sm=None):
         reject.append(f"{dangling} control reference(s) to attack paths that do not exist")
     if sm:
         ids = {p.get("id") for p in paths}
-        lost = set(re.findall(r"AP-\d+", str(sm.get("action_plan")))) - ids
+        plan = sm.get("action_plan")
+        proposed = {m for i in plan or [] if isinstance(i, dict)
+                    for m in _PROPOSED_PATH.findall(str(i.get("action") or ""))}
+        lost = set(re.findall(r"AP-\d+", str(plan))) - ids - proposed
         if lost:
             reject.append(f"action plan names {len(lost)} attack path(s) that do not exist")
 
