@@ -4,6 +4,20 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 366 — Split injection is a warning; only numbered prose regions are read (2026-12-31)
+
+**Problem:** two gaps were kept as expected test failures: an injection phrase split over two node labels, and a region written as "US East 1".
+
+**Decided:** labels of two linked nodes are read together; a phrase that only appears that way is listed as `split_injection_suspect`, lifts severity to MEDIUM at most, never blocks and names no injection category. A prose region is read only with its number.
+
+**Measured:** on 173 diagram files neither change flags anything outside its own fixture. Of 5 innocent label pairs written to trip the split check, 4 do. Of 5 innocent lines, bare region names ("Southeast Asia") flag 3.
+
+**Limits:** unlinked nodes and phrases split over three nodes are missed. A suspect counts in the audit policy and the AIVSS score like any injection match. The files are mostly test material, and the innocent cases are mine.
+
+**Rejected:** raising a split phrase to HIGH (ordinary names would fire DETECT rules); reading bare region names (a region feeds the cross-boundary rules).
+
+---
+
 ### Entry 365 — An agent that nothing feeds is a way in (2026-12-31)
 
 **Problem:** `Autonomous Agent LLM-driven` was never an entry point ("llm" marks a backend component). On the `agt_tool_bypass` diagram the only entry left was a sink, so it got 0 attack paths. Its saved reports had shown 8 paths only because the diagram had been misread into duplicate components, and the integrity check passed them.
