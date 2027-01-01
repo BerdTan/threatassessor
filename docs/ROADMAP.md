@@ -13,7 +13,6 @@ Status: `todo`, `doing`, `review` (blog draft under the author's read: recall li
 - [V-6] todo | TA's mitigation tables name controls that do not fit the mitigation: M1027 (Password Policies) and M1017 (User Training) are listed under patching and vulnerability scanning, so the integrity check accepts those claims. Review the tables against ATT&CK | chatbot/modules/threat_driven_controls.py | needs: — | why: cap
 - [V-5] todo | Old saved reports: decide whether to regenerate (no model) the 37 without the off-path section, the 15 with empty headings and those with broken node names, then run the checks again | report/ | needs: — | why: cap
 - [V-7] todo | The engine is not repeatable on two diagrams: technique T1486 appears or disappears between runs on `id001_sso_federation` and `on_prem_ad_domain`. Cause not traced (found with Entry 367) | chatbot/modules/agents/analysts/threat_analyst.py | needs: — | why: cap
-- [V-9] todo | The review re-run script deletes old reviews before the new run has succeeded; the two diagrams the safety gate blocked lost theirs until restored | .claude/skills/rerun-moe/ | needs: — | why: cap
 
 ## Next build: ManagedAgentHarness (gates AgentBench and flywheel)
 First check whether managed-agent model-calling paths are spend-gated; apply Entry 226 constraints (bounded context, knowledge at rest) before the interface is set.

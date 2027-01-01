@@ -139,8 +139,8 @@ d9cac88f01fa63f12cde09523e37f75feb281f4903e92300a50a3454f50f0924  .claude/skills
 701e36ad0fe5622d602d420ea37a21fe49c139e866f42f2e3132a81890c06ac8  .claude/skills/report-prune/scripts/report_prune.py
 37d57939eecf4a454a8e1a97319a6cebd773f0fa887615decd5ee75fff7765a8  .claude/skills/rerun-corpus/SKILL.md
 1e6a3825adba6885fbad12943210b23fcf4ea71a9572ce166cfc95407e5e4b46  .claude/skills/rerun-corpus/scripts/rerun-corpus.py
-52cc4abde39e06a6ff7feb77acb91dd2627d53891c41ec38008e437d224668a7  .claude/skills/rerun-moe/SKILL.md
-5cf2645c42854a3b7b3407c2460189eed654c857c043b63b53e5b156cef09a84  .claude/skills/rerun-moe/scripts/rerun_moe.py
+1cfe75c9ecb86fa688e5f8c1cab49122495b52bf17a94e28199724be49708901  .claude/skills/rerun-moe/SKILL.md
+6bf19aa81c4fe4626bc9bfd9aab1e9e1e3c7af4ad7f2152f2350ba6a93b8272d  .claude/skills/rerun-moe/scripts/rerun_moe.py
 bf16fc89341ac81179634718a4192ba13d8367d949ead284c0c34db14d979e30  .claude/skills/review-unsure/SKILL.md
 6957e780540eddc9988b1d171f84ccbfdb287fe3db77ffc34f09ea312c376c68  .claude/skills/review-unsure/scripts/review-unsure.py
 d152b8b3cfdacf324573559fb482871733b2d6949949de465087337b90e4172d  .claude/skills/run-er/SKILL.md

@@ -9,6 +9,7 @@ architectures and polls each to completion.
 import argparse
 import json
 import os
+import shutil
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -29,7 +30,7 @@ except ImportError:
     pass
 REPORT_DIR = ROOT / "report"
 
-# Critic files written by the MoE orchestrator — cleared before rerun so the
+# Critic files written by the MoE orchestrator — set aside during a rerun so the
 # orchestrator doesn't load cached results and skip LLM calls.
 CRITIC_FILES_TO_CLEAR = [
     "04_architect_critique.json",
@@ -76,16 +77,53 @@ def _ai_archs() -> list:
 
 # ── Runner ───────────────────────────────────────────────────────────────────
 
-def _clear_critic_files(arch: str) -> int:
-    """Delete existing critic JSON files so orchestrator runs fresh LLM calls."""
-    arch_dir = REPORT_DIR / arch
-    deleted = 0
+SET_ASIDE = ".before_rerun"  # copy of the report folder, until the new run succeeds
+KEEP = "governance_signals_history.jsonl"  # the log stays, so a failed run is still recorded
+
+
+def _restore(arch_dir: Path) -> None:
+    """Make the folder what it was before the unfinished run. Safe to repeat if killed."""
+    aside = arch_dir / SET_ASIDE
+    if not aside.is_dir():
+        return
+    for item in arch_dir.iterdir():
+        if item.name in (SET_ASIDE, KEEP):
+            continue
+        shutil.rmtree(item) if item.is_dir() else item.unlink()
+    skip = shutil.ignore_patterns(KEEP) if (arch_dir / KEEP).exists() else None
+    shutil.copytree(aside, arch_dir, ignore=skip, dirs_exist_ok=True)
+    _discard(arch_dir)
+
+
+def _discard(arch_dir: Path) -> None:
+    """Drop the copy. Renamed first, so a half-deleted one is never restored from."""
+    gone = arch_dir / (SET_ASIDE + ".gone")
+    (arch_dir / SET_ASIDE).rename(gone)
+    shutil.rmtree(gone)
+
+
+def _set_aside(arch_dir: Path) -> None:
+    """Copy the folder, then remove the critic files so the orchestrator makes fresh LLM calls."""
+    partial = arch_dir / (SET_ASIDE + ".partial")
+    for leftover in (partial, arch_dir / (SET_ASIDE + ".gone")):
+        shutil.rmtree(leftover, ignore_errors=True)
+    shutil.copytree(arch_dir, partial, ignore=shutil.ignore_patterns(SET_ASIDE + "*"))
+    partial.rename(arch_dir / SET_ASIDE)  # only a complete copy gets the name that is restored
     for fname in CRITIC_FILES_TO_CLEAR:
-        p = arch_dir / fname
-        if p.exists():
-            p.unlink()
-            deleted += 1
-    return deleted
+        (arch_dir / fname).unlink(missing_ok=True)
+
+
+def _shortfall(arch_dir: Path) -> str:
+    """Why the new run cannot replace the old reviews, or "" if it can."""
+    needed = {f for f in CRITIC_FILES_TO_CLEAR if (arch_dir / SET_ASIDE / f).exists()}
+    needed.add("07_moe_orchestrator.json")
+    missing = sorted(f for f in needed if not (arch_dir / f).exists())
+    if missing:
+        return f"not written again: {', '.join(missing)}"
+    combined = json.loads((arch_dir / "07_moe_orchestrator.json").read_text())
+    failed = sorted(name for name, entry in (combined.get("expert_validations") or {}).items()
+                    if (entry or {}).get("validation_status") == "ERROR")
+    return f"critic(s) failed: {', '.join(failed)}" if failed else ""
 
 
 def _run_one(arch: str, dry_run: bool = False, force: bool = True) -> dict:
@@ -100,15 +138,13 @@ def _run_one(arch: str, dry_run: bool = False, force: bool = True) -> dict:
         existing = sum(1 for f in CRITIC_FILES_TO_CLEAR if (REPORT_DIR / arch / f).exists())
         return {"arch": arch, "ok": True, "elapsed": 0, "dry_run": True, "would_clear": existing}
     try:
-        if force:
-            _clear_critic_files(arch)
-
         sys.path.insert(0, str(ROOT))
         from chatbot.harness.controller import (
             ThreatAssessorHarness, PipelineRequest, ScenarioConfig
         )
 
         report_dir = REPORT_DIR / arch
+        _restore(report_dir)  # a run that was killed left its copy behind
         mmd_path = report_dir / "before.mmd"
         if not mmd_path.exists():
             mmd_path = report_dir / f"{arch}.mmd"
@@ -135,16 +171,28 @@ def _run_one(arch: str, dry_run: bool = False, force: bool = True) -> dict:
             architecture_name=arch,
         )
 
-        harness = ThreatAssessorHarness(scenario=ScenarioConfig.FULL_MOE)
-        response = harness.run_typed(request)
+        ok, why = False, "harness returned failure"
+        try:
+            if force:
+                _set_aside(report_dir)
+            harness = ThreatAssessorHarness(scenario=ScenarioConfig.FULL_MOE)
+            response = harness.run_typed(request)
+            ok = bool(response and response.success)
+            if ok and force:
+                why = _shortfall(report_dir)
+                ok = not why
+        finally:  # also on Ctrl-C
+            if force and ok:
+                _discard(report_dir)
+            elif force:
+                _restore(report_dir)
 
         elapsed = time.time() - t0
-        ok = bool(response and response.success)
         raw_conf = response.confidence if response else None
         # confidence is a 0-1 float from harness — display as percentage
         conf = round(float(raw_conf) * 100, 1) if raw_conf is not None and float(raw_conf) <= 1 else raw_conf
         return {"arch": arch, "ok": ok, "elapsed": elapsed, "confidence": conf,
-                "error": None if ok else "harness returned failure"}
+                "error": None if ok else why}
 
     except Exception as exc:
         return {"arch": arch, "ok": False, "elapsed": time.time() - t0, "error": str(exc)}
@@ -182,7 +230,7 @@ def main():
     parser.add_argument("--concurrency", type=int, default=1,
                         help="Concurrent jobs (default 1 — sequential)")
     parser.add_argument("--dry-run",     action="store_true", help="Show what would run, no API calls")
-    parser.add_argument("--no-force",    action="store_true", help="Skip clearing cached critic files (use orchestrator resume)")
+    parser.add_argument("--no-force",    action="store_true", help="Keep cached critic files (use orchestrator resume)")
     parser.add_argument("--tatb",        action="store_true", help="Run tatb-corpus after completion")
     args = parser.parse_args()
 
@@ -231,7 +279,7 @@ def main():
             print(f"{prefix} {arch:<40} ", end="", flush=True)
             r = _run_one(arch, dry_run=args.dry_run, force=force)
             if args.dry_run:
-                print(DIM(f"(dry run — would clear {r.get('would_clear',0)} critic files)"))
+                print(DIM(f"(dry run — would replace {r.get('would_clear',0)} critic files)"))
             elif r["ok"]:
                 conf_str = f"conf={r['confidence']:.1f}%" if r.get("confidence") else ""
                 print(GRN(f"✓ {r['elapsed']:.0f}s {conf_str}"))

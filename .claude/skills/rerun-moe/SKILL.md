@@ -45,6 +45,13 @@ python3 .claude/skills/rerun-moe/scripts/rerun_moe.py --arch 10_complex_enterpri
 python3 .claude/skills/rerun-moe/scripts/rerun_moe.py --arch 01_minimal_vulnerable,10_complex_enterprise
 ```
 
+## Old reviews
+
+The report folder is copied to `report/<arch>/.before_rerun/` first. Unless the run succeeds,
+writes every review that existed before and has no failed critic, the whole folder is restored,
+so analysis and reviews stay matched. The history log is kept. A run with one failed critic is
+thrown away, including the model calls that did answer.
+
 ## Output
 
 Per-arch progress with job status and elapsed time. On completion:
