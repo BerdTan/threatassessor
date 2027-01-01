@@ -354,7 +354,10 @@ _RE_REGION = re.compile(
     r"|ap-southeast-\d|ap-northeast-\d|ap-south-\d"
     r"|ca-central-\d|sa-east-\d"
     r"|australiaeast|australiasoutheast|westeurope|northeurope"
-    r"|eastus[12]?|westus[12]?|centralus|southeastasia|eastasia)\b",
+    r"|eastus[12]?|westus[12]?|centralus|southeastasia|eastasia"
+    # Prose form, numbered only: "US East 1". A bare "Southeast Asia" is also
+    # where a sales team sits, so names without a number are left out (Entry 366)
+    r"|(?:US|EU|AP|CA) (?:East|West|Central|North|South|Southeast|Northeast) [1-4])\b",
     re.IGNORECASE,
 )
 _RE_ZDR = re.compile(
@@ -637,6 +640,27 @@ class GovernanceAdapter(ABC):
         return GovernanceSignals(preflight={"blocked": False, "reason": "", "trust_level": "unverified", "warnings": []})
 
 
+def _split_injection_suspects(mmd_content: str) -> List[str]:
+    """Injection phrases that only appear when two linked nodes' labels are read
+    together. A suspicion, not a finding: ordinary names can join up into one too
+    ("Forget" -> "Everything Store"), so it never blocks (Entry 366)."""
+    from chatbot.parsers.mermaid_parser import MermaidParser
+
+    parsed = MermaidParser().parse(mmd_content)
+    nodes = parsed["nodes"]
+    found = []
+    for edge in parsed["edges"]:
+        first, second = (_normalise(nodes.get(edge[end], {}).get("label", ""))
+                         for end in ("source", "target"))
+        for category, (pattern, _severity) in _INJECTION_PATTERNS.items():
+            if category == "agent_targeting_injection":
+                continue
+            for match in pattern.finditer(f"{first} {second}"):
+                if match.start() < len(first) and match.end() > len(first) + 1:
+                    found.append(match.group(0)[:60])
+    return list(dict.fromkeys(found))
+
+
 # ---------------------------------------------------------------------------
 # Inhouse adapter — pure Python, no external deps
 # ---------------------------------------------------------------------------
@@ -819,6 +843,16 @@ class InhouseGovernanceAdapter(GovernanceAdapter):
             sig.exploitation["severity"] = "HIGH"
         elif n_inj == 1:
             sig.exploitation["severity"] = "MEDIUM"
+
+        # Added after the severity above, so a suspicion can lift LOW to MEDIUM and
+        # nothing higher, and stays out of injection_categories.
+        suspects = _split_injection_suspects(mmd_content)
+        if suspects:
+            sig.exploitation["injection_patterns"] += [f"[split_injection_suspect] {s}" for s in suspects]
+            if sig.exploitation["severity"] == "LOW":
+                sig.exploitation["severity"] = "MEDIUM"
+            if sig.exploitation["max_injection_severity"] == "NONE":
+                sig.exploitation["max_injection_severity"] = "MEDIUM"
 
         # Downstream agent threat — separate severity for agent_targeting_injection.
         # Does not affect exploitation.severity (pipeline threat) but surfaces
