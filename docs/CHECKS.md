@@ -2,6 +2,23 @@
 
 Moved out of CLAUDE.md (2026-11-22) to keep it short. Every command here is also a skill; `/skill-name` is the usual way to run it.
 
+## When to run which check
+
+Sort by what goes wrong if the check is skipped. Give each roadmap item one of these rows before building it.
+
+| If it goes wrong | Examples | When to check |
+|---|---|---|
+| Cannot be undone | leaked key, an agent running commands, spending money, publishing a claim | before, and block |
+| Wrong but fixable | a report misses a path | in CI on each pull request |
+| Only after certain changes | report re-runs | when the engine changes |
+| Costs money or much time | Expert Review, red-team runs | before a release or a published figure |
+
+While working, run the tests for what changed and leave the full suite to CI. A break elsewhere then shows up on the pull request, before merge, not before the push.
+
+Measured 2027-01-01: CI `tests` 3.5 to 4 min, CI `guard` under 1 min, full suite locally about 8.5 min (`test_answer_key.py` 137 s of it), re-running all 88 reports roughly 15 min. The pre-commit secret scan stays on every commit.
+
+A green check earns trust once it has been shown to fail on a planted fault (CR-5).
+
 ## Regression and health checks
 
 ```bash
