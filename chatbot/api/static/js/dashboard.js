@@ -1476,9 +1476,10 @@ class Dashboard {
                 const gate = bundle.gate || {};
                 const result = gate.result || 'UNKNOWN';
                 const isBlock = result === 'BLOCK';
-                const gateColor  = isBlock ? '#dc2626' : '#16a34a';
-                const gateLabel  = isBlock ? '⛔ BLOCK' : '✅ PASS';
-                const gateBg     = isBlock ? '#dc262612' : '#16a34a12';
+                const isPass = result === 'PASS';
+                const gateColor  = isBlock ? '#dc2626' : isPass ? '#16a34a' : '#d97706';
+                const gateLabel  = isBlock ? '⛔ BLOCK' : isPass ? '✅ PASS' : '⚠️ NOT ASSESSED';
+                const gateBg     = `${gateColor}12`;
                 const blocking   = (gate.blocking_signals || []).join(' · ') || '';
                 const archType   = bundle.architecture?.type || '';
                 const isAgentic  = bundle.architecture && archType.includes('ai') || archType.includes('agent');
@@ -22194,7 +22195,7 @@ class Dashboard {
                 headers: {'Content-Type': 'application/json', 'TM-API-KEY': localStorage.getItem('tm_api_key') || ''},
                 body: JSON.stringify({arch_name: arch, component, finding: {type: ftype, id: fid}}),
             }).then(r => r.ok ? r.json() : r.json().then(e => { throw new Error(e.detail || JSON.stringify(e)); }));
-            const gateColor = data.ta_export_gate === 'BLOCK' ? '#ef4444' : '#22c55e';
+            const gateColor = data.ta_export_gate === 'BLOCK' ? '#ef4444' : data.ta_export_gate === 'PASS' ? '#22c55e' : '#d97706';
             result.innerHTML = `
                 <div style="border:1px solid var(--border-color);border-radius:6px;padding:1rem;background:var(--card-bg);">
                     <div style="display:flex;align-items:center;gap:0.75rem;margin-bottom:0.75rem;">

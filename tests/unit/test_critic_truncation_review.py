@@ -255,7 +255,8 @@ def test_a_recovered_critic_is_named_in_the_coverage():
 
 def test_the_gate_warns_about_a_missing_critic_without_blocking():
     from chatbot.modules.ta_exporter import _build_gate
-    gate = _build_gate({}, [], {"expert_validations": _validations(red_team="x")})
+    gt = {"metadata": {"node_count": 2}, "expected_attack_paths": [{"id": "AP-1"}]}
+    gate = _build_gate(gt, {"exploitation": {}}, [], {"expert_validations": _validations(red_team="x")})
     assert gate["result"] == "PASS" and gate["warnings"] == ["critic_not_assessed:red_team"]
 
 

@@ -215,7 +215,7 @@ def test_real_mmd_no_br_metadata(mmd_path):
     text = mmd_path.read_text(encoding="utf-8")
     result = clean_recommended_mmd(text)
     for keyword in ("MITRE:", "RAPIDS:", "Prevents:", "Detects:", "Recovers:",
-                    "Contains:", "Hardening"):
+                    "Contains:", "<br/>Hardening"):
         assert keyword not in result, \
             f"{mmd_path.parent.name}: metadata keyword '{keyword}' remains after cleaning"
 

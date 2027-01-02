@@ -190,8 +190,10 @@ def gate(
     risk = bundle.get("gate", {}).get("risk_level", "")
     signals = bundle.get("gate", {}).get("blocking_signals", [])
 
-    color = "green" if gate_result == "PASS" else "red"
+    color = {"PASS": "green", "NOT ASSESSED": "yellow"}.get(gate_result, "red")
     rprint(f"[{color}]Gate: {gate_result}[/{color}]  Risk: {risk}  Arch: {arch}")
+    for reason in bundle.get("gate", {}).get("not_assessed", []):
+        rprint(f"[yellow]Not assessed: {reason}[/yellow]")
     if signals:
         rprint("Blocking signals:")
         for s in signals:
@@ -227,7 +229,7 @@ def report(
     tatb = bundle.get("tatb", {})
     gov = bundle.get("governance", {})
 
-    color = "green" if gate_result == "PASS" else "red"
+    color = {"PASS": "green", "NOT ASSESSED": "yellow"}.get(gate_result, "red")
     panel_text = (
         f"Gate: [{color}]{gate_result}[/{color}]   Risk: {risk}\n"
         f"AIVSS: {gov.get('aivss_composite', 'N/A')}   "
