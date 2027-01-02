@@ -58,19 +58,19 @@ Every design decision, written up as it happened. Posts are on Medium; the draft
 
 ## Not yet published, by readiness
 
-Proposed order, for the author to change. Detail and status live in [`ROADMAP.md`](ROADMAP.md) under each id; update a row here when a post moves.
+Proposed order, for the author to change. Detail and status live in [`ROADMAP.md`](ROADMAP.md) under each id; update a row here when a post moves. This table is the source of truth for post numbers: `Post` names the draft file and figures folder, `Roadmap id` tracks the work.
 
-| Order | Id | Working subject | Tag | Waits on |
-|---|---|---|---|---|
-| 1 | FW-J (P51) | Nonsense scored 100 on my benchmark | `draft` | author read |
-| 2 | BL-12 (P50) | I pasted my own keys into the chat | `draft` | author read (held) |
-| 3 | BL-13 | Tuning an outside scorer per use case | `ready` | nothing |
-| 4 | BL-2 | An outside taxonomy against my detection rules | `check` | may overlap post 45; drop or narrow |
-| 5 | SY-1 | Lost and found in TA | `blocked` | the lookup directory |
-| 6 | BL-5, BL-4 | Family graph; agent hygiene (pair or merge) | `blocked` | CH-1c; one Entry 309 check |
-| 7 | BL-7 | Defending against an AI attacker | `blocked` | AS-1 result |
-| 8 | BL-10 | Which model for which task | `blocked` | RT-4 result |
-| 9 | BL-11 | An outside factory-security model | `blocked` | SF-1, SF-4 results |
-| 10 | BL-6 | Match against an outside toolkit | `blocked` | TM-3 result |
-| 11 | AB-D | AgentBench leaderboard | `blocked` | AB-C |
+| Order | Post | Roadmap id | Working subject | Tag | Waits on |
+|---|---|---|---|---|---|
+| 1 | p50 | BL-12 | I pasted my own keys into the chat | `draft` | read and publish (held) |
+| 2 | p52 | BL-13 | One switch was not enough for a second opinion | `draft` | read |
+| 3 | p51 | FW-J | Nonsense scored 100 on my benchmark | `blocked` | control-claim fix merged, reports rebuilt, figures redone |
+| 4 | — | BL-2 | An outside taxonomy against my detection rules | `check` | may overlap post 45; drop or narrow |
+| 5 | — | SY-1 | Lost and found in TA | `blocked` | the lookup directory |
+| 6 | — | BL-5, BL-4 | Family graph; agent hygiene (pair or merge) | `blocked` | CH-1c; one Entry 309 check |
+| 7 | — | BL-7 | Defending against an AI attacker | `blocked` | AS-1 result |
+| 8 | — | BL-10 | Which model for which task | `blocked` | RT-4 result |
+| 9 | — | BL-11 | An outside factory-security model | `blocked` | SF-1, SF-4 results |
+| 10 | — | BL-6 | Match against an outside toolkit | `blocked` | TM-3 result |
+| 11 | — | AB-D | AgentBench leaderboard | `blocked` | AB-C |
 
