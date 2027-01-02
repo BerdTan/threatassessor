@@ -62,7 +62,7 @@ Proposed order, for the author to change. Detail and status live in [`ROADMAP.md
 
 | Order | Id | Working subject | Tag | Waits on |
 |---|---|---|---|---|
-| 1 | FW-J (P51) | Nonsense scored 100 on my benchmark | `draft` | figures for the current tables, author read |
+| 1 | FW-J (P51) | Nonsense scored 100 on my benchmark | `draft` | author read |
 | 2 | BL-12 (P50) | I pasted my own keys into the chat | `draft` | author read (held) |
 | 3 | BL-13 | Tuning an outside scorer per use case | `ready` | nothing |
 | 4 | BL-2 | An outside taxonomy against my detection rules | `check` | may overlap post 45; drop or narrow |
