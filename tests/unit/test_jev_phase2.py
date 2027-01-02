@@ -43,6 +43,18 @@ def _make_ap(techs=("T1078", "T1190", "T1059"), path=("n1", "n2", "n3")):
     }
 
 
+@pytest.fixture(autouse=True)
+def _filter_on(monkeypatch):
+    monkeypatch.setenv("JEV_TECHNIQUE_FILTER", "1")
+
+
+def test_technique_filter_is_off_unless_asked_for(monkeypatch):
+    monkeypatch.delenv("JEV_TECHNIQUE_FILTER")
+    with patch("chatbot.modules.jev_client.get_jev_client") as client:
+        _jev_filter_ap_techniques({"techniques": ["T1486"]}, {}, "cloud")
+    client.assert_not_called()
+
+
 def _make_nodes():
     return {
         "n1": {"label": "Internet Gateway"},

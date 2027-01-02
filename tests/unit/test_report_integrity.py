@@ -91,7 +91,9 @@ def test_unbacked_controls_are_doubtful():
 @pytest.mark.parametrize("control, mitigations, verdict", [
     ("waf", ["M1050", "M1027"], "doubtful"),             # one real control claiming one too many
     ("purple banana lamp", ["M1050"], "doubtful"),       # a name TA does not know
-    ("least privilege", ["M1015", "M1016", "M1026"], "no fault found"),  # TA's own grouping
+    ("least privilege", ["M1015", "M1018", "M1026"], "no fault found"),  # TA's own grouping
+    ("patching", ["M1051", "M1027"], "doubtful"),        # patching is not a password policy (Entry 370)
+    ("vulnerability scanning", ["M1016", "M1017"], "doubtful"),  # nor is scanning user training
     ("Rate_Limiting", ["M1035"], "no fault found"),      # same name, other spelling
 ])
 def test_a_control_may_claim_only_what_its_name_accounts_for(control, mitigations, verdict):

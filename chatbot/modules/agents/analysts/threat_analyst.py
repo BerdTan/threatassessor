@@ -243,7 +243,7 @@ class ThreatAnalyst(AnalystAgent):
                 nodes = []
                 for path in attack_paths:
                     nodes.extend(path.get("path", []))
-                nodes = list(set(nodes))
+                nodes = sorted(set(nodes))
 
                 logger.info(f"{self.role}: Extracted {len(nodes)} unique nodes for AI assessment")
 
@@ -300,7 +300,7 @@ class ThreatAnalyst(AnalystAgent):
                 csp = self._detect_csp(ground_truth)
 
                 if not nodes:
-                    nodes = list({
+                    nodes = sorted({
                         n for path in attack_paths for n in path.get("path", [])
                     })
 
@@ -549,7 +549,7 @@ class ThreatAnalyst(AnalystAgent):
             for cat in categories:
                 if cat in ai_threats:
                     affected_nodes.extend(ai_threats[cat].get("affected_nodes", []))
-            affected_nodes = list(set(affected_nodes))  # Unique
+            affected_nodes = sorted(set(affected_nodes))  # Unique
 
             # Build placement string
             if affected_nodes:
@@ -563,7 +563,7 @@ class ThreatAnalyst(AnalystAgent):
                 if cat in ai_threats:
                     cat_techniques = ai_threats[cat].get("techniques", [])
                     atlas_techniques.extend(cat_techniques)
-            atlas_techniques = list(set(atlas_techniques))  # Unique
+            atlas_techniques = sorted(set(atlas_techniques))  # Unique
 
             # Map control to ATLAS mitigations
             atlas_mitigations = self._get_atlas_mitigations_for_control(ctrl_name)

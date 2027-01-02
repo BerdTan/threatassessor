@@ -28,26 +28,26 @@ logger = logging.getLogger(__name__)
 # Map MITRE Mitigation IDs to implementable security controls
 # Reference: https://attack.mitre.org/mitigations/enterprise/
 MITIGATION_TO_CONTROLS = {
-    "M1013": ["application isolation", "sandbox"],  # Application Developer Guidance
+    "M1013": ["secure development training"],  # Application Developer Guidance
     "M1015": ["active directory hardening", "least privilege"],  # Active Directory Configuration
-    "M1016": ["least privilege"],  # Privileged Account Management (deprecated, use M1026)
-    "M1017": ["patching", "vulnerability scanning"],  # User Training
+    "M1016": ["vulnerability scanning"],  # Vulnerability Scanning
+    "M1017": ["user training", "phishing simulation"],  # User Training
     "M1018": ["user account management", "least privilege"],  # User Account Management
     "M1019": ["threat intelligence"],  # Threat Intelligence Program
-    "M1020": ["tls", "encryption in transit", "certificate pinning"],  # SSL/TLS Inspection
-    "M1021": ["application whitelisting"],  # Restrict Web-Based Content
+    "M1020": ["tls inspection"],  # SSL/TLS Inspection
+    "M1021": ["web content filtering"],  # Restrict Web-Based Content
     "M1022": ["least privilege", "iam"],  # Restrict File and Directory Permissions
     "M1024": ["least privilege", "iam"],  # Restrict Registry Permissions
     "M1025": ["least privilege", "iam"],  # Privileged Process Integrity
     "M1026": ["least privilege", "iam", "rbac"],  # Privileged Account Management
-    "M1027": ["patching", "vulnerability scanning"],  # Password Policies
+    "M1027": ["password policy"],  # Password Policies
     "M1028": ["os hardening", "host firewall"],  # Operating System Configuration
-    "M1029": ["remote access controls", "vpn", "zero trust"],  # Remote Data Storage
+    "M1029": ["cloud backup"],  # Remote Data Storage
     "M1030": ["network segmentation", "vlan", "micro-segmentation"],  # Network Segmentation
     "M1031": ["ids/ips", "network intrusion prevention"],  # Network Intrusion Prevention
     "M1032": ["mfa", "2fa"],  # Multi-factor Authentication
-    "M1033": ["rate limiting", "api gateway"],  # Limit Software Installation
-    "M1034": ["least privilege", "iam"],  # Limit Hardware Installation
+    "M1033": ["application whitelisting"],  # Limit Software Installation
+    "M1034": ["hardware restrictions"],  # Limit Hardware Installation
     "M1035": ["api gateway", "rate limiting"],  # Limit Access to Resource Over Network
     "M1036": ["least privilege", "iam"],  # Account Use Policies
     "M1037": ["firewall", "waf", "rate limiting", "ids/ips"],  # Filter Network Traffic
@@ -59,16 +59,16 @@ MITIGATION_TO_CONTROLS = {
     "M1043": ["least privilege", "iam"],  # Credential Access Protection
     "M1044": ["least privilege", "iam"],  # Restrict Library Loading
     "M1045": ["code signing", "integrity monitoring"],  # Code Signing
-    "M1046": ["antivirus", "edr"],  # Boot Integrity
+    "M1046": ["secure boot"],  # Boot Integrity
     "M1047": ["logging", "audit log", "siem"],  # Audit
     "M1048": ["sandbox", "container isolation", "vm isolation"],  # Application Isolation and Sandboxing
     "M1049": ["edr", "antivirus"],  # Antivirus/Antimalware
     "M1050": ["waf", "input validation", "parameterized queries"],  # Exploit Protection
     "M1051": ["patching", "vulnerability management"],  # Update Software
-    "M1052": ["user training", "phishing simulation"],  # User Account Control
+    "M1052": ["user account control"],  # User Account Control (Windows)
     "M1053": ["backup", "database replication", "disaster recovery"],  # Data Backup
-    "M1054": ["patching", "auto-update"],  # Software Configuration
-    "M1055": ["application control", "waf"],  # Do Not Mitigate
+    "M1054": ["secure configuration"],  # Software Configuration
+    "M1055": [],  # Do Not Mitigate: no control belongs here
 }
 
 
@@ -134,7 +134,7 @@ def generate_threat_driven_controls(
     logger.info(f"Found {len(set(all_techniques))} unique MITRE techniques across {len(attack_paths)} attack paths")
 
     # Step 2: Get MITRE mitigations for these techniques
-    mitigations_data = mitre.get_mitigations_for_techniques(list(set(all_techniques)))
+    mitigations_data = mitre.get_mitigations_for_techniques(sorted(set(all_techniques)))
 
     logger.info(f"MITRE recommends {len(mitigations_data)} mitigations for these techniques")
 
@@ -154,7 +154,7 @@ def generate_threat_driven_controls(
 
         # Map to implementable controls
         controls = MITIGATION_TO_CONTROLS.get(mit_id, [])
-        if not controls:
+        if not controls and mit_id not in MITIGATION_TO_CONTROLS:
             # Fallback: try to extract control from mitigation name
             controls = [mit_name.lower()]
 
@@ -230,7 +230,7 @@ def generate_threat_driven_controls(
             priority = "medium"
 
         # Build rationale
-        sample_techniques = list(data["techniques"])[:3]
+        sample_techniques = sorted(data["techniques"])[:3]
         technique_names = []
         for tech_id in sample_techniques:
             tech = mitre.find_technique(tech_id)

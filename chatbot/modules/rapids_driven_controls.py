@@ -444,13 +444,13 @@ def generate_rapids_driven_controls(
                 f"No MITRE ATT&CK techniques (preventive control for {threat_type})"
             )
         else:
-            for tech_id in data["techniques"]:
+            for tech_id in sorted(data["techniques"]):
                 # Get MITRE official mitigations for this technique
                 tech_mits = mitre.get_technique_mitigations(tech_id)
                 official_mit_ids = {m["mitigation_id"] for m in tech_mits}
 
                 # Find which of our control's mitigations are valid for this technique
-                valid_mits = [m for m in data["mitigations"] if m in official_mit_ids]
+                valid_mits = [m for m in sorted(data["mitigations"]) if m in official_mit_ids]
                 technique_coverage[tech_id] = valid_mits
 
         results.append({
