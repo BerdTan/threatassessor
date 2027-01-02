@@ -63,7 +63,7 @@ class EnrichResponse(BaseModel):
     techniques_mapped: List[str]
     controls_recommended: List[str]
     risk_narrative: str
-    ta_export_gate: Optional[str]        # "PASS" | "BLOCK" | None
+    ta_export_gate: Optional[str]        # "PASS" | "BLOCK" | "NOT ASSESSED"
 
 
 # ── helpers ───────────────────────────────────────────────────────────────────
@@ -187,10 +187,8 @@ async def enrich_finding(
         controls = [c.get("control", "") for c in controls_raw[:10] if c.get("control")]
 
     # 6. Gate from governance signals
-    gate: Optional[str] = None
-    if gov:
-        blocked = gov.get("exploitation", {}).get("blocked", False)
-        gate = "BLOCK" if blocked else "PASS"
+    from chatbot.modules.ta_exporter import _build_gate
+    gate: str = _build_gate(gt, gov or {}, [])["result"]
 
     # 7. Risk narrative (deterministic — no LLM)
     risk_level = gov.get("overall_risk_level", "UNKNOWN") if gov else "UNKNOWN"

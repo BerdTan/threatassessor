@@ -637,7 +637,7 @@ def export_assessment(arch_name: str, save: bool = False) -> str:
 
     The bundle is a single JSON object designed for pipeline consumption:
 
-      gate             — CI/CD result (PASS|BLOCK) + blocking signals
+      gate             — CI/CD result (PASS|BLOCK|NOT ASSESSED) + blocking signals
       assessment       — risk scores, attack paths, MITRE techniques, controls
       tatb             — quality benchmark (threat/ttp/risk/plan scores)
       governance       — AIVSS composite + signal summary

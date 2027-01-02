@@ -4,6 +4,20 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 375 — The export gate says NOT ASSESSED when nothing was reviewed (2027-01-02)
+
+**Problem:** the gate answered PASS for an empty diagram, so `ta gate` and MCP passed what nobody had reviewed. Entry 359 fixed only the PR review (CI-3).
+
+**Decided:** a third result, `NOT ASSESSED`, when no components could be read, no attack paths were found, or the governance screen did not run. BLOCK still wins. `ta gate` exits 1. The PR review also waits and retries on a rate limit (429) instead of marking the diagram unassessed.
+
+**Measured:** of 88 saved reports none lacks components or paths; 2 have no governance file and would now read NOT ASSESSED.
+
+**Limits:** the schema stays `ta-export/1.0` with a new value in it, so a consumer that expects only PASS or BLOCK must be updated. The gate does not judge how good a review was.
+
+**Rejected:** answering BLOCK (says a threat was found when none was looked for); keeping PASS with a warning (`ta gate` would still pass).
+
+---
+
 ### Entry 374 — A control claims only what its mitigations cover (2027-01-02)
 
 **Problem:** 570 of 2,953 control-to-technique claims on 25 saved reports had no MITRE backing (19%). All were on controls with no mitigation ID: cloud catalogue and hand-written AI and detection controls listed every technique in their category. The old and new mitigation tables give the same 570.

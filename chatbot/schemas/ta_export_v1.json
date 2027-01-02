@@ -233,10 +233,17 @@
         "result": {
           "enum": [
             "PASS",
-            "BLOCK"
+            "BLOCK",
+            "NOT ASSESSED"
           ],
           "title": "Result",
           "type": "string"
+        },
+        "not_assessed": {
+          "default": [],
+          "items": {"type": "string"},
+          "title": "Not Assessed",
+          "type": "array"
         },
         "risk_level": {
           "title": "Risk Level",

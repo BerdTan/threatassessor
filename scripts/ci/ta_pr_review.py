@@ -46,6 +46,8 @@ GH_HEADERS  = {
 }
 
 ANALYSIS_TIMEOUT = 120  # seconds to wait for analyze-stream to complete
+RATE_WAIT = 61          # analyze-stream is limited per minute
+RATE_RETRIES = 3
 
 # Only these two words mean the diagram was reviewed.
 VERDICTS = ("PASS", "BLOCK")
@@ -118,19 +120,24 @@ def governance_check(mmd_text: str, arch_name: str) -> dict:
 
 def run_analysis(mmd_text: str, arch_name: str) -> dict | None:
     """Stream the SSE analysis and return the 'complete' event data."""
-    resp = requests.post(
-        f"{API_URL}/api/v1/analyze-stream",
-        data={
-            "mmd_text": mmd_text,
-            "mmd_name": arch_name,
-            "include_validation": "true",
-            "ssp_profile": "low_risk_cloud",
-            "enable_ssp": "true",
-        },
-        headers={**API_HEADERS, "Accept": "text/event-stream"},
-        stream=True,
-        timeout=ANALYSIS_TIMEOUT,
-    )
+    for attempt in range(RATE_RETRIES + 1):
+        resp = requests.post(
+            f"{API_URL}/api/v1/analyze-stream",
+            data={
+                "mmd_text": mmd_text,
+                "mmd_name": arch_name,
+                "include_validation": "true",
+                "ssp_profile": "low_risk_cloud",
+                "enable_ssp": "true",
+            },
+            headers={**API_HEADERS, "Accept": "text/event-stream"},
+            stream=True,
+            timeout=ANALYSIS_TIMEOUT,
+        )
+        if resp.status_code != 429 or attempt == RATE_RETRIES:
+            break
+        print(f"rate limited, waiting {RATE_WAIT}s...", end=" ", flush=True)
+        time.sleep(RATE_WAIT)
     if not resp.ok:
         print(f"  analyze-stream error {resp.status_code}: {resp.text[:200]}")
         return {"error": {"detail": f"server answered {resp.status_code}"}}
@@ -316,6 +323,8 @@ def review_one(mmd_path: Path) -> dict:
         return _not_assessed(result, "the governance screen did not run")
 
     gate = export.get("gate", {})
+    if gate.get("result") == NOT_ASSESSED:
+        return _not_assessed(result, "; ".join(gate.get("not_assessed") or []) or "the gate did not assess it")
     if gate.get("result") not in VERDICTS:
         return _not_assessed(result, f"unknown gate result: {gate.get('result')!r}")
     result["gate_result"] = gate["result"]

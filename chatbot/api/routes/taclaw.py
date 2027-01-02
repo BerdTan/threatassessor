@@ -56,7 +56,7 @@ class TAClawJobStatus(BaseModel):
     message: str
     artifacts_found: Optional[int] = None
     graphs_merged: Optional[int] = None
-    gate: Optional[str] = None   # "PASS" | "BLOCK"
+    gate: Optional[str] = None   # "PASS" | "BLOCK" | "NOT ASSESSED"
     arch_name: Optional[str] = None
     result: Optional[dict] = None
     error: Optional[str] = None
@@ -364,7 +364,7 @@ async def _run_taclaw_job(
             )
         except Exception as exc:
             logger.warning("TAclaw: export bundle failed: %s", exc)
-            export_data = {"gate": {"result": gate}}
+            export_data = {"gate": {"result": "BLOCK" if gate == "BLOCK" else "NOT ASSESSED"}}
 
         # 6c. Inject agent passport provenance into export bundle
         if passport:
@@ -373,6 +373,9 @@ async def _run_taclaw_job(
         # Override gate from pipeline if we got a BLOCK exception
         if gate == "BLOCK":
             export_data.setdefault("gate", {})["result"] = "BLOCK"
+        else:
+            # The bundle knows whether anything was reviewed; the job must not say PASS over it (CI-3)
+            gate = export_data.get("gate", {}).get("result") or "NOT ASSESSED"
 
         # 7. Auto brain-ingest (incremental — skips if arch already in corpus)
         store.update(job.job_id, progress=90, message="Ingesting into TA Brain")

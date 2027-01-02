@@ -15,9 +15,10 @@ from pydantic import BaseModel, Field
 # ── gate ──────────────────────────────────────────────────────────────────────
 
 class GateResult(BaseModel):
-    result: Literal["PASS", "BLOCK"]
+    result: Literal["PASS", "BLOCK", "NOT ASSESSED"]
     risk_level: str
     blocking_signals: List[str] = Field(default_factory=list)
+    not_assessed: List[str] = Field(default_factory=list)
 
 
 # ── assessment ────────────────────────────────────────────────────────────────

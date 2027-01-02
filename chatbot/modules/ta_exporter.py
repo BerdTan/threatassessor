@@ -5,7 +5,7 @@ Produces a single, versioned JSON file from all artefacts for one architecture.
 Schema: ta-export/1.0
 
 Consumers:
-  - CI/CD gate: read gate.result (PASS|BLOCK) + gate.blocking_signals
+  - CI/CD gate: read gate.result (PASS|BLOCK|NOT ASSESSED) + gate.blocking_signals
   - Downstream threat tools: read otm.threats / otm.mitigations (OTM-compatible)
   - SIEM/SOAR: read detect_findings (OCSF DetectionFinding 2004)
   - Dashboards: read assessment, tatb, governance
@@ -60,7 +60,19 @@ def _build_architecture(arch_name: str, gt: Dict) -> Dict:
     }
 
 
-def _build_gate(gov: Dict, ocsf: List[Dict], moe: Optional[Dict] = None) -> Dict:
+def _not_assessed_reasons(gt: Dict, gov: Dict) -> List[str]:
+    """Why nothing was reviewed. Any one of these means the gate cannot answer PASS (CI-3)."""
+    reasons = []
+    if not (gt.get("metadata") or {}).get("node_count"):
+        reasons.append("no components could be read from the diagram")
+    elif not gt.get("expected_attack_paths"):
+        reasons.append("the analysis found no attack paths")
+    if not gov:
+        reasons.append("the governance screen did not run")
+    return reasons
+
+
+def _build_gate(gt: Dict, gov: Dict, ocsf: List[Dict], moe: Optional[Dict] = None) -> Dict:
     exp = gov.get("exploitation", {})
     blocked = exp.get("blocked", False) or exp.get("severity") == "CRITICAL"
     risk = gov.get("overall_risk_level", "UNKNOWN")
@@ -76,8 +88,10 @@ def _build_gate(gov: Dict, ocsf: List[Dict], moe: Optional[Dict] = None) -> Dict
         if sev in ("CRITICAL", "HIGH") and rule:
             blocking.append(f"detect:{rule}")
 
+    reasons = _not_assessed_reasons(gt, gov)
     return {
-        "result":           "BLOCK" if blocked else "PASS",
+        "result":           "BLOCK" if blocked else "NOT ASSESSED" if reasons else "PASS",
+        "not_assessed":     reasons,
         "risk_level":       risk,
         "blocking_signals": list(dict.fromkeys(blocking)),  # dedupe, preserve order
         "warnings":         _review_warnings(moe),
@@ -360,7 +374,7 @@ def build_export(
         "schema":       "ta-export/1.0",
         "exported_at":  datetime.now(timezone.utc).isoformat(),
         "architecture": _build_architecture(arch_name, gt),
-        "gate":         _build_gate(gov, ocsf, moe),
+        "gate":         _build_gate(gt, gov, ocsf, moe),
         "assessment":   _build_assessment(gt),
         "tatb":         _build_tatb(tatb_scores, arch_name),
         "brain_quality": brain_quality or {},
