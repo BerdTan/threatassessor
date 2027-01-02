@@ -55,3 +55,22 @@ Every design decision, written up as it happened. Posts are on Medium; the draft
 | 47 | [My audit trail could not replay its own decision](https://medium.com/@breadtan/my-audit-trail-could-not-replay-its-own-decision-90d0e7978445) | A record you cannot re-derive is a claim, not evidence: the decision record and its replay from policy hash and stored inputs (Entry 304), tested the way outside design checks suggest |
 | 48 | [My roadmap let three decisions drift for weeks, so I made it fail](https://medium.com/@breadtan/my-roadmap-let-three-decisions-drift-for-weeks-so-i-made-it-fail-35658c9c12c5) | A warning is not a gate: three open decisions drifted 26 to 41 days past a printed flag, so a registry check now exits 1; what a roadmap shaped like a story cannot grow, and an AWS wording I had to retract |
 | 49 | [My sandbox passed every test I wrote. It still had a hole](https://medium.com/@breadtan/my-sandbox-passed-every-test-i-wrote-it-still-had-a-hole-456c925f3699) | A sandbox is a measurement, not a feature: 11 of 14 hostile cases contained at first, 55 of 56 later, including a nested user namespace hole my own tests missed; what a sandbox cannot stop, and choosing the wall that fits the code you run |
+
+## Not yet published, by readiness
+
+Proposed order, for the author to change. Detail and status live in [`ROADMAP.md`](ROADMAP.md) under each id; update a row here when a post moves. This table is the source of truth for post numbers: `Post` names the draft file and figures folder, `Roadmap id` tracks the work.
+
+| Order | Post | Roadmap id | Working subject | Tag | Waits on |
+|---|---|---|---|---|---|
+| 1 | p50 | BL-12 | I pasted my own keys into the chat | `draft` | read and publish (held) |
+| 2 | p52 | BL-13 | One switch was not enough for a second opinion | `draft` | read |
+| 3 | p51 | FW-J | Nonsense scored 100 on my benchmark | `blocked` | control-claim fix merged, reports rebuilt, figures redone |
+| 4 | — | BL-2 | An outside taxonomy against my detection rules | `check` | may overlap post 45; drop or narrow |
+| 5 | — | SY-1 | Lost and found in TA | `blocked` | the lookup directory |
+| 6 | — | BL-5, BL-4 | Family graph; agent hygiene (pair or merge) | `blocked` | CH-1c; one Entry 309 check |
+| 7 | — | BL-7 | Defending against an AI attacker | `blocked` | AS-1 result |
+| 8 | — | BL-10 | Which model for which task | `blocked` | RT-4 result |
+| 9 | — | BL-11 | An outside factory-security model | `blocked` | SF-1, SF-4 results |
+| 10 | — | BL-6 | Match against an outside toolkit | `blocked` | TM-3 result |
+| 11 | — | AB-D | AgentBench leaderboard | `blocked` | AB-C |
+

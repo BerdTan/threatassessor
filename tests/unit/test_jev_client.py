@@ -122,3 +122,53 @@ def test_get_jev_client_returns_same_instance():
     c2 = get_jev_client()
     assert c1 is c2
     mod._DEFAULT_CLIENT = None  # cleanup
+
+
+# ── per-use switches (Entry 373) ──────────────────────────────────────────────
+
+def _opt_in(monkeypatch):
+    from chatbot.modules.jev_client import JEV_USES
+    monkeypatch.setenv("JEV_ENABLED", "1")
+    monkeypatch.setenv("JEV_API_KEY", "placeholder")
+    for use in JEV_USES:
+        monkeypatch.delenv(f"JEV_{use}", raising=False)
+        monkeypatch.delenv(f"JEV_{use}_THRESHOLD", raising=False)
+    JevClient.reset_circuit()
+
+
+def test_master_off_beats_a_use_switched_on(monkeypatch):
+    _opt_in(monkeypatch)
+    monkeypatch.setenv("JEV_ENABLED", "0")
+    monkeypatch.setenv("JEV_TECHNIQUE_FILTER", "1")
+    assert JevClient.is_enabled("TECHNIQUE_FILTER") is False
+
+
+def test_one_use_switched_off_leaves_the_others(monkeypatch):
+    _opt_in(monkeypatch)
+    monkeypatch.setenv("JEV_ROUTING", "0")
+    assert JevClient.is_enabled("ROUTING") is False
+    assert JevClient.is_enabled("MCP_GATE") is True
+    assert JevClient.is_enabled("TECHNIQUE_FILTER") is False
+
+
+def test_unreadable_switch_keeps_the_default(monkeypatch):
+    _opt_in(monkeypatch)
+    monkeypatch.setenv("JEV_MCP_GATE", "flase")
+    assert JevClient.is_enabled("MCP_GATE") is True
+
+
+def test_threshold_override_and_bad_value(monkeypatch):
+    from chatbot.modules.jev_client import jev_threshold
+    _opt_in(monkeypatch)
+    monkeypatch.setenv("JEV_MCP_GATE_THRESHOLD", "0.4")
+    assert jev_threshold("MCP_GATE") == 0.4
+    for bad in ("high", "7", "nan"):
+        monkeypatch.setenv("JEV_MCP_GATE_THRESHOLD", bad)
+        assert jev_threshold("MCP_GATE") == 0.10
+
+
+def test_env_example_lists_every_use():
+    from pathlib import Path
+    from chatbot.modules.jev_client import JEV_USES
+    text = (Path(__file__).resolve().parents[2] / ".env.example").read_text()
+    assert [u for u in JEV_USES if f"# JEV_{u}=" not in text] == []

@@ -4,6 +4,32 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 374 — A control claims only what its mitigations cover (2027-01-02)
+
+**Problem:** 570 of 2,953 control-to-technique claims on 25 saved reports had no MITRE backing (19%). All were on controls with no mitigation ID: cloud catalogue and hand-written AI and detection controls listed every technique in their category. The old and new mitigation tables give the same 570.
+
+**Decided:** where the control list is final, a control first picks up a linked mitigation from TA's own tables, then claims only the techniques its mitigations are linked to. The rest move to `related_techniques`.
+
+**Measured:** applied to those 25 reports: 0 of 2,465 unbacked, 488 technique entries moved to related, 59 mitigation IDs added, 47 controls claim nothing. No technique on an attack path lost its last backed control (835 path techniques).
+
+**Limits:** the unbacked count is now zero by construction, so it no longer measures engine quality. A link in ATT&CK does not show the control works in this system. A technique with no mitigation at all can still be claimed. Reports do not yet show the related list. Saved reports keep the old claims until rebuilt.
+
+**Rejected:** deleting the extra techniques (loses what the source catalogue said); teaching the check to accept the catalogue as backing (changes the judge to improve the number).
+
+---
+
+### Entry 373 — Each Jev use has its own switch and threshold in .env (2027-01-02)
+
+**Problem:** one switch turned every Jev use on or off, and each use's threshold was written into the code.
+
+**Decided:** `JEV_ENABLED` stays the master switch. One table in `jev_client.py` lists the uses; `JEV_<USE>` and `JEV_<USE>_THRESHOLD` override one. Defaults are unchanged. A value that cannot be read keeps the default.
+
+**Limits:** the switches are read from the environment, so a running API needs a restart.
+
+**Rejected:** a policy YAML (a second place to configure Jev); switches only, with thresholds left in the code.
+
+---
+
 ### Entry 372 — Jev's technique filter has its own switch, off by default (2027-01-02)
 
 **Problem:** the filter made attack paths differ between runs, and `JEV_ENABLED=0` turns off every Jev use to stop it.

@@ -30,9 +30,9 @@ def detect_adapter(filename: str, content: bytes) -> BaseAdapter:
             return adapter
 
     # Jev fallback — try choice when no adapter claims the file
-    from chatbot.modules.jev_client import get_jev_client as _get_jev
+    from chatbot.modules.jev_client import get_jev_client as _get_jev, jev_threshold
     _jev = _get_jev()
-    if _jev.is_enabled():
+    if _jev.is_enabled("ADAPTER_CHOICE"):
         try:
             _sample = content[:800].decode("utf-8", errors="replace")
         except Exception:
@@ -55,7 +55,7 @@ def detect_adapter(filename: str, content: bytes) -> BaseAdapter:
             )
             _choice = _answers.get("adapter", {}).get("choice")
             _conf = float(_answers.get("adapter", {}).get("confidence", 0.0))
-            if _choice and _conf >= 0.80:
+            if _choice and _conf >= jev_threshold("ADAPTER_CHOICE"):
                 for adapter in _ADAPTERS:
                     if type(adapter).__name__ == _choice:
                         return adapter

@@ -145,9 +145,9 @@ class PolicyBroker:
 
         # ── Jev noul critic pre-screen (additive — can only add blocks, never remove) ─
         if arch_description:
-            from chatbot.modules.jev_client import get_jev_client as _get_jev
+            from chatbot.modules.jev_client import get_jev_client as _get_jev, jev_threshold
             _jev = _get_jev()
-            if _jev.is_enabled():
+            if _jev.is_enabled("CRITIC_SCREEN"):
                 _answers = _jev.ask(
                     state={"arch_description": arch_description[:1500]},
                     questions={
@@ -163,12 +163,13 @@ class PolicyBroker:
                 )
                 _needs_red = float(_answers.get("needs_red_team", {}).get("noul", 1.0))
                 _needs_cloud = float(_answers.get("needs_cloud_expert", {}).get("noul", 1.0))
-                # Only block when Jev is very confident the critic is NOT needed (< 0.15)
+                # Only block when Jev is very confident the critic is NOT needed
+                _limit = jev_threshold("CRITIC_SCREEN")
                 _jev_blocks = []
-                if _needs_red < 0.15 and "red_team" not in decision.blocked_agents:
+                if _needs_red < _limit and "red_team" not in decision.blocked_agents:
                     decision.blocked_agents.append("red_team")
                     _jev_blocks.append(f"red_team (jev_prob={_needs_red:.2f})")
-                if _needs_cloud < 0.15 and "architect" not in decision.blocked_agents:
+                if _needs_cloud < _limit and "architect" not in decision.blocked_agents:
                     decision.blocked_agents.append("architect")
                     _jev_blocks.append(f"architect (jev_prob={_needs_cloud:.2f})")
                 if _jev_blocks:

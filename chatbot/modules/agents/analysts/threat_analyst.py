@@ -353,6 +353,9 @@ class ThreatAnalyst(AnalystAgent):
             except Exception as e:
                 logger.warning(f"{self.role}: Cloud pattern failed: {e}")
 
+        from chatbot.modules.report_integrity import back_technique_claims
+        back_technique_claims(control_recommendations)
+
         # Build AnalysisResult (AnalysisResult is a dataclass, not using AgentResult pattern)
         # Note: AnalysisResult doesn't inherit from AgentResult, it's standalone
         result = AnalysisResult(

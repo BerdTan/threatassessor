@@ -354,9 +354,9 @@ Your final answer after calling synthesize_remediation should be the JSON output
 
         # Jev gate (point 9): is investigation worth the token cost?
         try:
-            from chatbot.modules.jev_client import get_jev_client
+            from chatbot.modules.jev_client import get_jev_client, jev_threshold
             jev = get_jev_client()
-            if jev.is_enabled():
+            if jev.is_enabled("INVESTIGATION_GATE"):
                 r = jev.noul(
                     instructions="Should a full managed investigation agent be launched to analyse this security block and produce a remediation plan?",
                     state={
@@ -366,7 +366,7 @@ Your final answer after calling synthesize_remediation should be the JSON output
                         "arch_type": context.get("arch_type", ""),
                     },
                 )
-                if r.noul < 0.30:
+                if r.noul < jev_threshold("INVESTIGATION_GATE"):
                     return False, f"jev_gate:noul={r.noul:.2f}"
                 logger.debug("TAclawInvestigator: Jev gate passed noul=%.2f", r.noul)
         except Exception as exc:

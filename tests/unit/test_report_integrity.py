@@ -149,3 +149,16 @@ def test_different_actions_on_the_same_component_are_not_repetition():
 
 def test_no_plan_is_reported_as_not_checked():
     assert any("plan is about this diagram" in n for n in check(CLEAN)["not_checked"])
+
+
+def test_a_control_claims_only_what_its_mitigations_cover(monkeypatch):
+    from chatbot.modules import report_integrity as ri
+    links = {"T1": ["M1041"], "T2": ["M9"], "T3": []}
+    monkeypatch.setattr(ri, "mitre_maps", lambda ids: ({t: links[t] for t in ids}, {}))
+    monkeypatch.setattr(ri, "catalogued_mitigations", lambda name: {"M1041"} if name == "encryption" else set())
+    controls = [{"control": "encryption", "mitigations": [], "techniques": ["T1", "T2", "T3"]},
+                {"control": "unknown", "techniques": ["T1"]}]
+    ri.back_technique_claims(controls)
+    assert controls[0]["mitigations"] == ["M1041"]
+    assert controls[0]["techniques"] == ["T1", "T3"] and controls[0]["related_techniques"] == ["T2"]
+    assert controls[1]["techniques"] == [] and controls[1]["related_techniques"] == ["T1"]

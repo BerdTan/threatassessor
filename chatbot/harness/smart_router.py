@@ -191,9 +191,9 @@ def select_mode(
     if signals is None:
         # Jev cold-start augmentation — override default_no_data when confident
         if arch_description:
-            from chatbot.modules.jev_client import get_jev_client as _get_jev
+            from chatbot.modules.jev_client import get_jev_client as _get_jev, jev_threshold
             _jev = _get_jev()
-            if _jev.is_enabled():
+            if _jev.is_enabled("ROUTING"):
                 _answers = _jev.ask(
                     state={"arch_description": arch_description[:1500], "arch_name": arch_name},
                     questions={
@@ -209,7 +209,7 @@ def select_mode(
                 )
                 _jev_mode = _answers.get("routing_mode", {}).get("choice")
                 _jev_conf = float(_answers.get("routing_mode", {}).get("confidence", 0.0))
-                if _jev_mode in ("brain_fast", "api_only", "full_moe") and _jev_conf >= 0.85:
+                if _jev_mode in ("brain_fast", "api_only", "full_moe") and _jev_conf >= jev_threshold("ROUTING"):
                     _alias, _mid = _select_model(_jev_mode, "", policy)
                     _record_jev_routing(arch_name, _jev_mode, _jev_conf, default_no_data)
                     return RoutingDecision(

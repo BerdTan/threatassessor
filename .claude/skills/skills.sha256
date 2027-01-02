@@ -92,8 +92,8 @@ a878065ccb8947bd740ed04d4c2fbd1cae88e938bd46b9eec3de49fa74e57b45  .claude/skills
 a36d568eac4698d13ce2466e5e8247ba3c9e8efcc92a2a290068ad74a2fb4b62  .claude/skills/factcheck/INSTALL.md
 b3e7b1aaf61ac690f04f7968f924797be3ce97a8b08a16b90044e0392dd44be0  .claude/skills/factcheck/SKILL.md
 5fa9f24659be8e682e09a4f6c9f34b4bb300f87419328bbf23deb557784ec1a1  .claude/skills/factcheck/factcheck-trigger.md
-dc3aa822508199fc3d579ccc36b3e309e81df98c3df83310d8e1ae166ccdad4b  .claude/skills/gen-blog/SKILL.md
-cc135399fb6faf12f56e1eaebffcdea67c93bd7e2cfd4a740263dc87882ce807  .claude/skills/gen-blog/scripts/gen-blog.py
+8135e40b0752c9d4aef32ff41094037f5388eef21552da68de3758ac852ade53  .claude/skills/gen-blog/SKILL.md
+8a32c2cfbaaa204e7b831fb7501181e454a472524e2d1ffbe51b6b26f0621be9  .claude/skills/gen-blog/scripts/gen-blog.py
 897662244c2aca9e425caad85fc1d211c2cb16ab3d9a0c3f5c745da91e16987b  .claude/skills/harden-audit/SKILL.md
 e7729b30ebcdf168eeb46e227ae5085e9bba05230c1c196263446a7e485aa32a  .claude/skills/harden-audit/references/report-template.md
 6c088bdb7bf45e154017bbc1dc956ab146c3af3713056dc74e5f733a58b01de0  .claude/skills/harden-audit/references/webpage.md
