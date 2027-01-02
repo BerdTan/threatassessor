@@ -100,6 +100,31 @@ def _name_key(name):
     return str(name or "").lower().replace("_", " ").strip()
 
 
+def back_technique_claims(controls):
+    """A control claims a technique only if one of its mitigations is linked to it (Entry 374).
+
+    A linked mitigation from TA's own tables is added first. Other techniques move to
+    related_techniques. A technique with no mitigation at all is left as it was: the
+    check does not count it, and a detection control may be the only cover it has.
+    """
+    mits = mitre_maps(sorted({t for c in controls for t in c.get("techniques") or []}))[0]
+    for c in controls:
+        techniques = list(c.get("techniques") or [])
+        have = set(c.get("mitigations") or [])
+        table = catalogued_mitigations(c.get("control"))
+        added = set()
+        for t in techniques:
+            if mits.get(t) and not have & set(mits[t]):
+                added |= table & set(mits[t])
+        if added:
+            c["mitigations"] = list(c.get("mitigations") or []) + sorted(added)
+            have |= added
+        backed = [t for t in techniques if not mits.get(t) or have & set(mits[t])]
+        if len(backed) < len(techniques):
+            c["techniques"] = backed
+            c["related_techniques"] = [t for t in techniques if t not in backed]
+
+
 def unexplained_mitigations(control):
     """Claimed ATT&CK mitigations the control's name does not account for. ATLAS
     mitigations are not judged: TA has no name-to-mitigation table for them."""
