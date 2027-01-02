@@ -84,7 +84,7 @@ class JevTATBLabeller:
         Never raises — falls back to neutral 0.5 on API failure or when Jev is disabled.
         """
         state = _build_state(instance)
-        answers = self._client.ask(state, _QUESTIONS)
+        answers = self._client.ask(state, _QUESTIONS) if self._client.switched_on("LABELLER") else {}
         if not answers:
             return {d: 0.5 for d in _DIMS} | {"composite": 0.5, "error": "jev disabled or failed"}
 

@@ -1233,21 +1233,18 @@ def refine_control_priorities(
 # JEV PHASE 2 — ❻ TECHNIQUE APPLICABILITY FILTER
 # ============================================================================
 
-_JEV_APPLICABILITY_THRESHOLD = 0.25  # only drop clearly inapplicable techniques
 _JEV_QUESTION_CAP = 15               # max techniques per Jev call
 
 
 def _jev_filter_ap_techniques(ap: dict, nodes: dict, arch_type: str) -> None:
     """Jev Phase 2 ❻: noul filter — removes techniques scoring below threshold.
-    Needs JEV_TECHNIQUE_FILTER=1 as well as Jev itself: scores near the threshold
+    Off unless JEV_TECHNIQUE_FILTER=1: scores near the threshold
     differ between runs (Entry 372). Fails silently; techniques are then unchanged.
     """
-    if os.environ.get("JEV_TECHNIQUE_FILTER", "").strip().lower() not in ("1", "true", "on", "yes"):
-        return
     try:
-        from chatbot.modules.jev_client import get_jev_client
+        from chatbot.modules.jev_client import get_jev_client, jev_threshold
         _jev = get_jev_client()
-        if not _jev.is_enabled():
+        if not _jev.is_enabled("TECHNIQUE_FILTER"):
             return
 
         techs = list(ap.get("techniques", []))
@@ -1284,7 +1281,7 @@ def _jev_filter_ap_techniques(ap: dict, nodes: dict, arch_type: str) -> None:
 
         dropped = {
             t for t in sample
-            if answers.get(t, {}).get("noul", 1.0) < _JEV_APPLICABILITY_THRESHOLD
+            if answers.get(t, {}).get("noul", 1.0) < jev_threshold("TECHNIQUE_FILTER")
         }
         if not dropped:
             return

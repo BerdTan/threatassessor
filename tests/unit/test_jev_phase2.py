@@ -50,9 +50,11 @@ def _filter_on(monkeypatch):
 
 def test_technique_filter_is_off_unless_asked_for(monkeypatch):
     monkeypatch.delenv("JEV_TECHNIQUE_FILTER")
-    with patch("chatbot.modules.jev_client.get_jev_client") as client:
-        _jev_filter_ap_techniques({"techniques": ["T1486"]}, {}, "cloud")
-    client.assert_not_called()
+    monkeypatch.setenv("JEV_ENABLED", "1")
+    monkeypatch.setenv("JEV_API_KEY", "placeholder")
+    with patch("chatbot.modules.jev_client.JevClient.ask") as ask:
+        _jev_filter_ap_techniques({"techniques": ["T1486"], "path": []}, {}, "cloud")
+    ask.assert_not_called()
 
 
 def _make_nodes():
@@ -179,11 +181,11 @@ def test_filter_keeps_all_when_all_above_threshold():
 
 
 def test_filter_at_threshold_boundary_keeps_technique():
-    from chatbot.modules.ground_truth_generator import _JEV_APPLICABILITY_THRESHOLD
+    from chatbot.modules.jev_client import jev_threshold
     mock_jev = MagicMock()
     mock_jev.is_enabled.return_value = True
     mock_jev.ask.return_value = {
-        "T1078": {"noul": _JEV_APPLICABILITY_THRESHOLD},  # exactly at threshold — keep
+        "T1078": {"noul": jev_threshold("TECHNIQUE_FILTER")},  # exactly at threshold — keep
         "T1190": {"noul": 0.90},
         "T1059": {"noul": 0.90},
     }

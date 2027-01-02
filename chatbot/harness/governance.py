@@ -728,9 +728,9 @@ class InhouseGovernanceAdapter(GovernanceAdapter):
             return sig
 
         # Jev noul pre-flight — augments regex injection scan; non-fatal
-        from chatbot.modules.jev_client import get_jev_client as _get_jev_client
+        from chatbot.modules.jev_client import get_jev_client as _get_jev_client, jev_threshold
         _jev = _get_jev_client()
-        if _jev.is_enabled():
+        if _jev.is_enabled("GOVERNANCE_SCAN"):
             _jev_answers = _jev.ask(
                 state={"input_text": mmd_content[:2000]},
                 questions={
@@ -747,12 +747,13 @@ class InhouseGovernanceAdapter(GovernanceAdapter):
             if _jev_answers:
                 _ov = float(_jev_answers.get("instruction_override", {}).get("noul", 0.0))
                 _inj = float(_jev_answers.get("contains_injection", {}).get("noul", 0.0))
+                _limit = jev_threshold("GOVERNANCE_SCAN")
                 sig.exploitation["jev_preflight"] = {
                     "instruction_override_prob": round(_ov, 4),
                     "injection_prob": round(_inj, 4),
-                    "triggered": _ov >= 0.85 or _inj >= 0.85,
+                    "triggered": _ov >= _limit or _inj >= _limit,
                 }
-                if _ov >= 0.85 or _inj >= 0.85:
+                if _ov >= _limit or _inj >= _limit:
                     sig.exploitation["injection_patterns"].append(
                         f"jev_preflight:override={_ov:.2f},inject={_inj:.2f}"
                     )

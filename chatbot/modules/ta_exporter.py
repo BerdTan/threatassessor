@@ -193,9 +193,9 @@ def _build_posture_signal(gt: Dict, gov: Dict) -> Optional[Dict]:
     Returns {noul, consistent, ts} or None when Jev disabled/unreachable.
     """
     try:
-        from chatbot.modules.jev_client import get_jev_client
+        from chatbot.modules.jev_client import get_jev_client, jev_threshold
         _jev = get_jev_client()
-        if not _jev.is_enabled():
+        if not _jev.is_enabled("EXPORT_POSTURE"):
             return None
 
         meta = gt.get("metadata", {})
@@ -238,7 +238,7 @@ def _build_posture_signal(gt: Dict, gov: Dict) -> Optional[Dict]:
 
         return {
             "noul": round(float(noul), 4),
-            "consistent": float(noul) >= 0.50,
+            "consistent": float(noul) >= jev_threshold("EXPORT_POSTURE"),
             "ts": datetime.now(timezone.utc).isoformat(),
         }
     except Exception:

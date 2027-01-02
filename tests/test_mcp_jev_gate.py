@@ -10,6 +10,7 @@ _mcp_jev_gate: Layer 2 — Jev noul semantic consistency check. Catches
 The mcp package is not installed in the test environment, so server.py is
 imported with a lightweight stub for mcp.server.fastmcp.
 """
+from chatbot.modules.jev_client import jev_threshold
 import sys
 import types
 import os
@@ -159,7 +160,7 @@ def test_high_risk_tools_excludes_read_tier():
 
 
 def test_threshold_is_conservative():
-    assert server._JEV_GATE_THRESHOLD <= 0.15
+    assert jev_threshold("MCP_GATE") <= 0.15
 
 
 # ---------------------------------------------------------------------------
@@ -222,7 +223,7 @@ def test_gate_denies_when_noul_below_threshold():
 def test_gate_allows_when_noul_at_threshold():
     mock_jev = MagicMock()
     mock_jev.is_enabled.return_value = True
-    mock_jev.ask.return_value = {"invocation_authorized": {"noul": server._JEV_GATE_THRESHOLD}}
+    mock_jev.ask.return_value = {"invocation_authorized": {"noul": jev_threshold("MCP_GATE")}}
     with patch("chatbot.modules.jev_client.get_jev_client", return_value=mock_jev):
         result = server._mcp_jev_gate("run_taclaw", "arch", "ctx")
     assert result is None  # < threshold → deny; == threshold → allow

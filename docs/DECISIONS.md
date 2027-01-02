@@ -4,6 +4,18 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 373 — Each Jev use has its own switch and threshold in .env (2027-01-02)
+
+**Problem:** one switch turned every Jev use on or off, and each use's threshold was written into the code.
+
+**Decided:** `JEV_ENABLED` stays the master switch. One table in `jev_client.py` lists the uses; `JEV_<USE>` and `JEV_<USE>_THRESHOLD` override one. Defaults are unchanged. A value that cannot be read keeps the default.
+
+**Limits:** the switches are read from the environment, so a running API needs a restart.
+
+**Rejected:** a policy YAML (a second place to configure Jev); switches only, with thresholds left in the code.
+
+---
+
 ### Entry 372 — Jev's technique filter has its own switch, off by default (2027-01-02)
 
 **Problem:** the filter made attack paths differ between runs, and `JEV_ENABLED=0` turns off every Jev use to stop it.

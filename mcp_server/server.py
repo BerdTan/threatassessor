@@ -102,7 +102,6 @@ _HIGH_RISK_TOOLS: frozenset[str] = frozenset({
 
 # Block when noul < threshold. Set conservatively (< 0.10) to minimise false positives —
 # mirrors policy_broker's 0.15 pattern but tighter given the block-vs-allow semantics here.
-_JEV_GATE_THRESHOLD: float = 0.10
 
 
 def _mcp_content_trust_check(tool_name: str, mmd_content: str) -> str | None:
@@ -206,7 +205,7 @@ def _mcp_jev_gate(tool_name: str, arch_name: str, operation_summary: str = "") -
 
     Catches confused agents (semantic anomalies) rather than adversarial callers —
     the behavioral gate (_mcp_behavioral_gate) handles adversarial patterns.
-    Returns an error string if noul < _JEV_GATE_THRESHOLD, else None.
+    Returns an error string if noul < the MCP_GATE threshold, else None.
     Fails open: Jev disabled, circuit open, or API failure → None (allow).
     Additive — can only deny, never bypass.
 
@@ -215,9 +214,9 @@ def _mcp_jev_gate(tool_name: str, arch_name: str, operation_summary: str = "") -
     if tool_name not in _HIGH_RISK_TOOLS:
         return None
     try:
-        from chatbot.modules.jev_client import get_jev_client as _get_jev  # noqa: PLC0415
+        from chatbot.modules.jev_client import get_jev_client as _get_jev, jev_threshold  # noqa: PLC0415
         _jev = _get_jev()
-        if not _jev.is_enabled():
+        if not _jev.is_enabled("MCP_GATE"):
             return None
         _answers = _jev.ask(
             state={
@@ -240,10 +239,11 @@ def _mcp_jev_gate(tool_name: str, arch_name: str, operation_summary: str = "") -
             },
         )
         _noul = float(_answers.get("invocation_authorized", {}).get("noul", 1.0))
-        if _noul < _JEV_GATE_THRESHOLD:
+        _limit = jev_threshold("MCP_GATE")
+        if _noul < _limit:
             return (
                 f"MCP Jev consistency gate: invocation_authorized noul={_noul:.3f} "
-                f"< threshold {_JEV_GATE_THRESHOLD} for tool '{tool_name}'. "
+                f"< threshold {_limit} for tool '{tool_name}'. "
                 "Tool call denied. If this is a false positive, check JEV_ENABLED and "
                 "review the operation context."
             )
