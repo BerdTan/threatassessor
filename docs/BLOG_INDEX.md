@@ -64,7 +64,7 @@ Proposed order, for the author to change. Detail and status live in [`ROADMAP.md
 |---|---|---|---|---|---|
 | 1 | p50 | BL-12 | I pasted my own keys into the chat | `draft` | read and publish (held) |
 | 2 | p52 | BL-13 | One switch was not enough for a second opinion | `draft` | read |
-| 3 | p51 | FW-J | Nonsense scored 100 on my benchmark | `blocked` | control-claim fix merged, reports rebuilt, figures redone |
+| 3 | p51 | FW-J | Nonsense scored 100 on my benchmark | `draft` | author read |
 | 4 | — | BL-2 | An outside taxonomy against my detection rules | `check` | may overlap post 45; drop or narrow |
 | 5 | — | SY-1 | Lost and found in TA | `blocked` | the lookup directory |
 | 6 | — | BL-5, BL-4 | Family graph; agent hygiene (pair or merge) | `blocked` | CH-1c; one Entry 309 check |
