@@ -21,6 +21,7 @@ Usage:
 
 import re
 import json
+import os
 import logging
 from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
@@ -1238,8 +1239,11 @@ _JEV_QUESTION_CAP = 15               # max techniques per Jev call
 
 def _jev_filter_ap_techniques(ap: dict, nodes: dict, arch_type: str) -> None:
     """Jev Phase 2 ❻: noul filter — removes techniques scoring below threshold.
-    Fails silently; technique assignment unchanged when Jev disabled/unreachable.
+    Needs JEV_TECHNIQUE_FILTER=1 as well as Jev itself: scores near the threshold
+    differ between runs (Entry 372). Fails silently; techniques are then unchanged.
     """
+    if os.environ.get("JEV_TECHNIQUE_FILTER", "").strip().lower() not in ("1", "true", "on", "yes"):
+        return
     try:
         from chatbot.modules.jev_client import get_jev_client
         _jev = get_jev_client()
@@ -1620,7 +1624,7 @@ def generate_ground_truth(
 
     control_recommendations = augment_with_exhaustive_mitigations(
         control_recommendations=control_recommendations,
-        all_techniques=list(all_techniques),
+        all_techniques=sorted(all_techniques),
         controls_present=controls_present,
         rapids_assessment=rapids_assessment,
         mitre=mitre,

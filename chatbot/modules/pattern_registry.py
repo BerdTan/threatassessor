@@ -256,7 +256,7 @@ class PatternRegistry:
             try:
                 # Assess each node
                 all_threats = {}
-                all_controls = set()
+                all_controls: Dict[str, None] = {}  # ordered, so the same diagram lists them the same way
 
                 for node in nodes:
                     node_context = {**context, "current_node": node}
@@ -275,7 +275,7 @@ class PatternRegistry:
 
                 # Recommend controls
                 controls = pattern.recommend_controls(all_threats, context)
-                all_controls.update(controls)
+                all_controls.update(dict.fromkeys(controls))
 
                 # Validate (if ground truth available)
                 validation = {}

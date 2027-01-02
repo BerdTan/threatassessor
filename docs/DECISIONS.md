@@ -4,6 +4,48 @@ Read this file at the start of every session. After any significant decision abo
 
 ---
 
+### Entry 372 — Jev's technique filter has its own switch, off by default (2027-01-02)
+
+**Problem:** the filter made attack paths differ between runs, and `JEV_ENABLED=0` turns off every Jev use to stop it.
+
+**Decided:** the filter also needs `JEV_TECHNIQUE_FILTER=1`. The other Jev uses are unchanged.
+
+**Measured:** with Jev on and the filter off, 38 test diagrams over 2 hash seeds give the same attack paths and control recommendations.
+
+**Limits:** anyone who relied on the filter must now set the switch.
+
+**Rejected:** turning Jev off altogether (loses the governance and MCP action checks); raising or lowering the threshold (moves the unstable scores, does not remove them).
+
+---
+
+### Entry 371 — The engine gives the same result for the same diagram (2027-01-02)
+
+**Problem:** attack paths, techniques and control order changed between runs. Two causes: Jev's technique filter, which scores can tip either side of its threshold, and set iteration order, which differs in each Python process.
+
+**Decided:** sets are sorted (or kept in insertion order) before they affect output. Repeatability is promised with Jev off; Jev stays opt-in.
+
+**Measured:** with Jev off, 38 test diagrams over 4 hash seeds give the same attack paths and control recommendations. `test_engine_repeatable.py` checks three of them and fails on the old code.
+
+**Limits:** other output fields are not compared. With Jev on, results can still differ. The test takes about 3 minutes.
+
+**Rejected:** fixing `PYTHONHASHSEED` for the process (hides the order dependence and misses callers that start Python themselves).
+
+---
+
+### Entry 370 — Mitigation tables follow what ATT&CK says each mitigation is (2027-01-01)
+
+**Problem:** TA listed controls under mitigations that mean something else: patching under Password Policies and User Training, least privilege under Vulnerability Scanning, rate limiting under Limit Software Installation, among others. The integrity check reads the same tables, so it accepted those claims.
+
+**Decided:** pairs that ATT&CK's description contradicts are replaced (M1013, M1016, M1017, M1020, M1021, M1027, M1029, M1033, M1034, M1046, M1052, M1054, M1060). Do Not Mitigate (M1055) names no control.
+
+**Measured:** on 38 test diagrams the control list changes on 7, and control-to-mitigation claims fall from 1353 to 1145. All 88 saved reports, made with the old tables, are now doubtful.
+
+**Limits:** borderline pairs are kept (for example least privilege under Restrict Library Loading). The judgement is from the descriptions, not reviewed by a second person. Figures measured before this change, P51's included, describe the old tables.
+
+**Rejected:** changing the check alone (the engine would go on making the claims).
+
+---
+
 ### Entry 369 — A re-run keeps the old reviews until new ones exist (2027-01-01)
 
 **Problem:** `rerun_moe.py` deleted the saved reviews before running. Two diagrams stopped by the safety gate lost theirs.

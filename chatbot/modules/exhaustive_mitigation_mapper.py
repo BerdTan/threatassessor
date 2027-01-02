@@ -100,7 +100,7 @@ MITIGATION_TO_CONTROL = {
     "M1039": "environment hardening",  # Environment Variable Permissions
 
     # === CLOUD & CONTAINER (M1060, M1025, M1034) ===
-    "M1060": "container security",  # Out-of-Band Communications Channel (repurposed for containers)
+    "M1060": "out-of-band communications",  # Out-of-Band Communications Channel
     "M1025": "process integrity",  # Privileged Process Integrity
     "M1034": "hardware restrictions",  # Limit Hardware Installation
 
@@ -290,6 +290,7 @@ def rank_mitigations_by_priority(
         logger.debug(f"{mit_id}: frequency={frequency}, priority={priority_score:.1f}")
 
     # Sort descending by priority
+    ranked.sort(key=lambda x: x[0])  # ties would otherwise keep whatever order they arrived in
     ranked.sort(key=lambda x: x[2], reverse=True)
 
     logger.info(f"Ranked {len(ranked)} mitigations by priority")
@@ -320,7 +321,7 @@ def build_technique_coverage_map(
     """
     technique_coverage = defaultdict(list)
 
-    for mit_id, mit_data in mitigation_map.items():
+    for mit_id, mit_data in sorted(mitigation_map.items()):
         for tech_id in mit_data["techniques"]:
             technique_coverage[tech_id].append(mit_id)
 
@@ -399,7 +400,7 @@ def map_mitigations_to_controls(
         for tech_id in techniques:
             # Find which mitigations from this control are valid for this technique
             valid_mitigations = []
-            for mit_id, mit_data in group_data["mitigation_data"].items():
+            for mit_id, mit_data in sorted(group_data["mitigation_data"].items()):
                 if tech_id in mit_data["techniques"]:
                     valid_mitigations.append(mit_id)
 
@@ -831,13 +832,13 @@ def augment_with_exhaustive_mitigations(
     logger.info(f"   Finding gap-filling controls...")
 
     # Get mitigations for remaining uncovered techniques (after manual injection)
-    gap_mitigations = get_all_mitigations_for_techniques(list(uncovered_techniques), mitre)
+    gap_mitigations = get_all_mitigations_for_techniques(sorted(uncovered_techniques), mitre)
 
     # Inject manual detection controls for techniques MITRE intentionally leaves unmapped
     # Also inject ATLAS-specific controls for AML.T* techniques (not in ATT&CK database)
     manual_controls = []
     still_uncovered = set()
-    for tid in list(uncovered_techniques):
+    for tid in sorted(uncovered_techniques):
         if tid in DETECTION_ONLY_TECHNIQUES:
             entry = DETECTION_ONLY_TECHNIQUES[tid]
             ctrl_name = entry["control"]
